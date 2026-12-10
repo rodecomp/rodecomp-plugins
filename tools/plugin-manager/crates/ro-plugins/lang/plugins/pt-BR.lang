@@ -507,6 +507,9 @@ EnhancedGraphics.SmoothAnimations.description=Objetos animados do mapa (moinhos,
 EnhancedGraphics.SmoothSprites.label=AnimaÃ§Ãµes de personagens suaves
 EnhancedGraphics.SmoothSprites.description=Monstros, NPCs e personagens dos jogadores se movem passando por imagens intermediÃ¡rias extras geradas a partir dos quadros da prÃ³pria animaÃ§Ã£o, de modo que suas animaÃ§Ãµes ficam vÃ¡rias vezes mais suaves; os quadros desenhados nÃ£o sÃ£o alterados e as imagens intermediÃ¡rias usam apenas as cores do prÃ³prio sprite. AnimaÃ§Ãµes cujos quadros sÃ£o diferentes demais para serem ligados mantÃªm a animaÃ§Ã£o do jogo. Ativado por padrÃ£o.
 
+# FixMissInitialScale
+FixMissInitialScale.description=O sprite «Miss» aparece no tamanho normal desde o primeiro quadro de um ataque que erra.
+
 # HatEffectDepth
 HatEffectDepth.description=Efeitos STR de espaço de tela que seguem um personagem no mundo, como os efeitos de chapéu, passam por teste de profundidade na profundidade do personagem, então paredes, modelos e personagens mais próximos os escondem.
 HatEffectDepth.ActorDepth.label=Teste de profundidade nos efeitos STR de tela

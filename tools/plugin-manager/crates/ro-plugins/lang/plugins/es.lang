@@ -507,6 +507,9 @@ EnhancedGraphics.SmoothAnimations.description=Los objetos animados del mapa (mol
 EnhancedGraphics.SmoothSprites.label=Animaciones de personajes fluidas
 EnhancedGraphics.SmoothSprites.description=Los monstruos, los NPC y los personajes de los jugadores se mueven pasando por imÃ¡genes intermedias adicionales generadas a partir de los fotogramas de su propia animaciÃ³n, de modo que sus animaciones se ven varias veces mÃ¡s fluidas; los fotogramas dibujados no se tocan y las imÃ¡genes intermedias solo usan los colores del propio sprite. Las animaciones cuyos fotogramas son demasiado distintos para enlazarse mantienen la animaciÃ³n del juego. Activado por defecto.
 
+# FixMissInitialScale
+FixMissInitialScale.description=El sprite «Miss» aparece a tamaño normal desde el primer fotograma de un ataque fallido.
+
 # HatEffectDepth
 HatEffectDepth.description=Los efectos STR en espacio de pantalla que siguen a un actor en el mundo, como los efectos de sombrero, se prueban en profundidad a la del actor, así que las paredes, los modelos y los personajes más cercanos los tapan.
 HatEffectDepth.ActorDepth.label=Prueba de profundidad para efectos STR de pantalla
