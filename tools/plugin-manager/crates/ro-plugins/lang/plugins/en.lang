@@ -510,6 +510,9 @@ EnhancedGraphics.SmoothAnimations.description=Animated map objects (windmills, f
 EnhancedGraphics.SmoothSprites.label=Smooth character animations
 EnhancedGraphics.SmoothSprites.description=Monsters, NPCs and player characters move through extra in-between images generated from their own animation frames, so their animations look several times smoother; the drawn frames are untouched and the in-betweens use only the sprite's own colours. Animations whose frames are too different to connect keep the game's animation. On by default.
 
+# FixMissInitialScale
+FixMissInitialScale.description=The Miss sprite appears at its normal size from the first frame of a missed attack.
+
 # HatEffectDepth
 HatEffectDepth.description=Screen-space STR effects that follow an actor in the world, such as hat effects, are depth tested at the actor's depth, so walls, models and closer characters hide them.
 HatEffectDepth.ActorDepth.label=Depth-test screen STR effects

@@ -1,0 +1,4 @@
+name = "FixMissInitialScale"
+category = "Graphics"
+version = "1.0.0"
+description = "The Miss sprite appears at its normal size from the first frame of a missed attack."
