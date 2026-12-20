@@ -1,0 +1,11 @@
+-- Rename this file to layout.lua to activate customization for 'skill'.
+-- While named layout.lua.example, the original C++ interface is used untouched.
+
+function OnApply(window)
+  -- Uncomment to inspect all child control IDs, names, and positions in RoPluginHost.log:
+  -- window:DumpTree()
+
+  -- Example:
+  -- window:SetOpacity(0.95)
+  -- window:SetBorder("#3E4A63", 1)
+end

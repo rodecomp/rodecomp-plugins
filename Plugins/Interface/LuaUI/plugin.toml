@@ -1,0 +1,64 @@
+name = "LuaUI"
+category = "Interface"
+version = "1.0.0"
+description = "Customize the visual layout, colors, images, and control placement of any game window using Lua scripts and external images under data/Interface/, while keeping all original C++ game logic intact. Supports live reloading with /reloadui."
+
+[settings.Enabled]
+type = "bool"
+label = "Enable Lua interface layouts"
+description = "Load and apply visual layouts from data/Interface/<window>/layout.lua when windows open. Turn off to use the original interface."
+default = true
+
+[settings.RootFolder]
+type = "string"
+label = "Interface folder"
+description = "Subfolder inside data/ where Lua layouts and images live (default: Interface, resolving to data/Interface/)."
+default = "Interface"
+
+[settings.ReloadCommand]
+type = "string"
+label = "Reload slash command"
+description = "Chat command used to hot-reload Lua interface layouts without restarting the client (e.g. /reloadui or /reloadui inventory)."
+default = "/reloadui"
+
+[settings.LogDebug]
+type = "bool"
+label = "Verbose layout logging"
+description = "Log discovered windows, control trees, and layout applications to RoPluginHost.log."
+default = false
+
+[vendor]
+sources = [
+  "rodecomp/ThirdParty/lua/src/lapi.c",
+  "rodecomp/ThirdParty/lua/src/lauxlib.c",
+  "rodecomp/ThirdParty/lua/src/lbaselib.c",
+  "rodecomp/ThirdParty/lua/src/lcode.c",
+  "rodecomp/ThirdParty/lua/src/ldblib.c",
+  "rodecomp/ThirdParty/lua/src/ldebug.c",
+  "rodecomp/ThirdParty/lua/src/ldo.c",
+  "rodecomp/ThirdParty/lua/src/ldump.c",
+  "rodecomp/ThirdParty/lua/src/lfunc.c",
+  "rodecomp/ThirdParty/lua/src/lgc.c",
+  "rodecomp/ThirdParty/lua/src/linit.c",
+  "rodecomp/ThirdParty/lua/src/liolib.c",
+  "rodecomp/ThirdParty/lua/src/llex.c",
+  "rodecomp/ThirdParty/lua/src/lmathlib.c",
+  "rodecomp/ThirdParty/lua/src/lmem.c",
+  "rodecomp/ThirdParty/lua/src/loadlib.c",
+  "rodecomp/ThirdParty/lua/src/lobject.c",
+  "rodecomp/ThirdParty/lua/src/lopcodes.c",
+  "rodecomp/ThirdParty/lua/src/loslib.c",
+  "rodecomp/ThirdParty/lua/src/lparser.c",
+  "rodecomp/ThirdParty/lua/src/lstate.c",
+  "rodecomp/ThirdParty/lua/src/lstring.c",
+  "rodecomp/ThirdParty/lua/src/lstrlib.c",
+  "rodecomp/ThirdParty/lua/src/ltable.c",
+  "rodecomp/ThirdParty/lua/src/ltablib.c",
+  "rodecomp/ThirdParty/lua/src/ltm.c",
+  "rodecomp/ThirdParty/lua/src/lundump.c",
+  "rodecomp/ThirdParty/lua/src/lvm.c",
+  "rodecomp/ThirdParty/lua/src/lzio.c",
+]
+includes = ["rodecomp/ThirdParty/lua/src"]
+defines = ["_CRT_SECURE_NO_WARNINGS"]
+std = "c++17"

@@ -1338,6 +1338,17 @@ KoreanNotices.PlayTimeNotice.description=Every full hour after login the game sh
 # KoreanText
 KoreanText.description=Draws the map-name banner shown on map entry (map name and region line from mapInfo_true.lub) with a Korean font and codepage when its text is Korean, so non-Korean service types show Hangul instead of garbled Latin characters.
 
+# LuaUI
+LuaUI.description=Customize the visual layout, colors, images, and control placement of any game window using Lua scripts and external images under data/Interface/, while keeping all original C++ game logic intact. Supports live reloading with /reloadui.
+LuaUI.Enabled.label=Enable Lua interface layouts
+LuaUI.Enabled.description=Load and apply visual layouts from data/Interface/<window>/layout.lua when windows open. Turn off to use the original interface.
+LuaUI.RootFolder.label=Interface folder
+LuaUI.RootFolder.description=Subfolder inside data/ where Lua layouts and images live (default: Interface, resolving to data/Interface/).
+LuaUI.ReloadCommand.label=Reload slash command
+LuaUI.ReloadCommand.description=Chat command used to hot-reload Lua interface layouts without restarting the client (e.g. /reloadui or /reloadui inventory).
+LuaUI.LogDebug.label=Verbose layout logging
+LuaUI.LogDebug.description=Log discovered windows, control trees, and layout applications to RoPluginHost.log.
+
 # MenuButtons
 MenuButtons.description=Shows the Battleground and party booking buttons, hides chosen buttons of the menu below the HP/SP bars and adds buttons of your own.
 MenuButtons.Battleground.label=Battleground button

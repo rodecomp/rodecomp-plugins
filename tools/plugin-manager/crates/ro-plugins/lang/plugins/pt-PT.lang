@@ -1338,6 +1338,17 @@ KoreanNotices.PlayTimeNotice.description=A cada hora completa após o início de
 # KoreanText
 KoreanText.description=Desenha a faixa com o nome do mapa mostrada ao entrar num mapa (nome do mapa e linha da região do mapInfo_true.lub) com um tipo de letra e uma página de código coreanos quando o texto é coreano, para que os tipos de serviço não coreanos mostrem Hangul em vez de caracteres latinos baralhados.
 
+# LuaUI
+LuaUI.description=Personaliza o aspeto, as cores, as imagens e a posição dos controlos de qualquer janela do jogo através de scripts Lua e imagens externas em data/Interface/, mantendo intacta toda a lógica original em C++. Suporta recarregamento em tempo real com /reloadui.
+LuaUI.Enabled.label=Ativar layouts de interface em Lua
+LuaUI.Enabled.description=Carrega e aplica layouts visuais de data/Interface/<janela>/layout.lua quando as janelas abrem. Desative para usar a interface original.
+LuaUI.RootFolder.label=Pasta de interfaces
+LuaUI.RootFolder.description=Subpasta dentro de data/ onde ficam os layouts Lua e as imagens (predefinição: Interface, correspondente a data/Interface/).
+LuaUI.ReloadCommand.label=Comando de recarregamento
+LuaUI.ReloadCommand.description=Comando de chat usado para recarregar layouts Lua em tempo real sem reiniciar o cliente (ex.: /reloadui ou /reloadui inventory).
+LuaUI.LogDebug.label=Registo detalhado de layouts
+LuaUI.LogDebug.description=Regista janelas detetadas, árvore de controlos e aplicação de layouts em RoPluginHost.log.
+
 # MenuButtons
 MenuButtons.description=Mostra os botões de Campo de Batalha e de recrutamento de grupo, esconde os botões escolhidos do menu por baixo das barras de HP/SP e acrescenta botões próprios.
 MenuButtons.Battleground.label=Botão Battleground
