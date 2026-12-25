@@ -99,6 +99,10 @@ namespace {
 
 // Only the hooks remain, which the host removes; the search results they filled are the game's own lists.
 RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+// Optional consumers query this after plugin loading, independent of hook order.
+RO_PLUGIN_EXPORT bool CaseInsensitiveSearch_CashShopEnabled() {
+  return g_cashShopSendMsg != nullptr;
+}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
