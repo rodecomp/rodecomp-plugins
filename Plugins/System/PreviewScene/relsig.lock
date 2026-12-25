@@ -263,7 +263,7 @@ _lua_settop f4f4fbae9484195a
 _lua_tolstring f73b14ff9a8775aa
 _lua_tonumber 7e29dc9defc247d5
 _lua_type b3019664bd51d904
-# source 93940c2f07ec45a0
+# source 24dc6a71eb42cf57
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHUSubChatWndInfo@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z 9b80a98707e04c5b
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@I@std@@V?$_Vector_val@U?$_Simple_types@I@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -2157,7 +2157,7 @@ _lua_type b3019664bd51d904
 @ static:?Answer@Server@?A@@QAE_NHPBX@Z 9d22f940404079cc
 @ static:?AnswerMessageBox@?A@@YGHPAUHWND__@@PBD1I@Z 6fe0fa74e4abfce1
 @ static:?Appearance@?A@@YAXAAVCGameMode@@@Z c9f32d5c27ae3598
-@ static:?ApplySwitch@?A@@YAXXZ 83d9210408172d77
+@ static:?ApplySwitch@?A@@YAXXZ eb9be22742bf4439
 @ static:?At@?A@@YA?AUCell@1@HH@Z 1937dc88c2305626
 @ static:?Attacks@?A@@YAIAAVCGameMode@@@Z 5851be7b85e7788c
 @ static:?BackToReplays@LocalLogin@?A@preview@@QAEXXZ 747818fbdb072393
@@ -2188,7 +2188,7 @@ _lua_type b3019664bd51d904
 @ static:?ConfirmDetour@Questions@?A@@QAEHPBDHHHH0HHE@Z 7665175f4d6164a9
 @ static:?ConfirmName@NamePreview@?A@preview@@QAEHPBDHHHH0HHE@Z c3fd23d7e83239a1
 @ static:?ConnectDetour@Offline@?A@preview@@QAE_NABUConnectionEndpoint@@@Z 65cb9bcfacb576e1
-@ static:?ConstructDetour@SceneStart@?A@@QAEPAVCLoginMode@@XZ 1ad339820be0143e
+@ static:?ConstructDetour@SceneStart@?A@@QAEPAVCLoginMode@@XZ 47ed4ab78867daa8
 @ static:?Conversation@?A@@YAXAAVCGameMode@@@Z 818e1a44e45f58a2
 @ static:?Corpses@?A@@YAXPAVCGameMode@@I@Z 859b7412cc0e9bb3
 @ static:?CountCoins@?A@preview@@YAXH@Z 3927ce60e123644c

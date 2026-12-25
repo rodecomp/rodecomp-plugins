@@ -179,6 +179,8 @@ void ScrollThumb(HDC dc, int x, int top, int bottom, int scroll, int total) {
 // The manager's preview has no palette window: PreviewScene draws the same page inside the frame (OverlayApi.h).
 bool embedded, dirty;
 bool embeddedHidden;   // Pause or the close button hid it
+bool embeddedEnabled;  // the settings as the preview shows them: they start no server there, so they change live
+int embeddedPort;
 bool embeddedTouched;  // the user took over from the page tour
 void Redraw() {
   if(embedded) dirty=true;
@@ -284,7 +286,7 @@ void TitleBar(HDC dc) {
   Glyph(dc,{12,0,36,titleH},0xE9E9,accent,iconsSmall);
   Label(dc,{42,0,240,titleH},L"GameControl",ink,bold);
   wchar_t text[96];
-  const int port=embedded?int(hostApi->SettingInt(kName,"Port")):ServerPort();
+  const int port=embedded?embeddedPort:ServerPort();
   swprintf_s(text,L"MCP 127.0.0.1:%d   \u00B7   PID %lu   \u00B7   Pause hides",port,GetCurrentProcessId());
   Label(dc,{240,0,width-58,titleH},text,dim,regular,DT_RIGHT);
   const RECT close={width-46,0,width,titleH};
@@ -856,11 +858,16 @@ LRESULT CALLBACK Intercept(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
   }
   return nextProc(window,msg,wp,lp);
 }
+void ReadEmbeddedSettings() {
+  embeddedEnabled=hostApi->SettingBool(kName,"Enabled");
+  embeddedPort=static_cast<int>(hostApi->SettingInt(kName,"Port"));
+}
 } // namespace
 
 bool InstallPanel(const RoHostApi* host,bool preview) {
   hostApi=host;
   embedded=preview;
+  if(embedded) ReadEmbeddedSettings();
   // The folder of GameControl.dll, with its trailing backslash: every plugin DLL is loaded from there.
   const DWORD length=GetModuleFileNameW(GetModuleHandleW(L"GameControl.dll"),pluginFolder,MAX_PATH);
   const wchar_t* slash=wcsrchr(pluginFolder,L'\\');
@@ -998,7 +1005,7 @@ POINT embeddedAt;
 bool PanelOff() {
   char setting[16];
   const DWORD length=GetEnvironmentVariableA("RO_PREVIEW_SETTING",setting,sizeof(setting));
-  return length==7 && !strcmp(setting,"Enabled") && !hostApi->SettingBool(kName,"Enabled");
+  return length==7 && !strcmp(setting,"Enabled") && !embeddedEnabled;
 }
 // The palette where Toggle puts it over the game, without a window or the server. It shows each page in turn until
 // the user takes over.
@@ -1066,6 +1073,17 @@ bool EmbeddedInput(int index,UINT msg,WPARAM wp,int x,int y) {
 }
 } // namespace gamecontrol
 
+extern "C" __declspec(dllexport) bool PreviewSettingV1(CGameMode*,const char* key,int value,bool reset) {
+  using namespace gamecontrol;
+  if(!embedded) return false;
+  if(reset) ReadEmbeddedSettings();
+  else if(!key) return false;
+  else if(!strcmp(key,"Enabled")) embeddedEnabled=value!=0;
+  else if(!strcmp(key,"Port")) embeddedPort=value;
+  else return false;
+  Redraw();
+  return true;
+}
 extern "C" __declspec(dllexport) bool PreviewOverlayV1(int index,int viewportWidth,int viewportHeight,preview::Overlay* out) {
   using namespace gamecontrol;
   return embedded && index==0 && EmbeddedPalette(viewportWidth,viewportHeight,*out);

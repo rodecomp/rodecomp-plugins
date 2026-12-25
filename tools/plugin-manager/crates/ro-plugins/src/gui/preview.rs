@@ -240,7 +240,6 @@ impl Preview {
             ui.ctx().request_repaint_after(Duration::from_millis(15));
             return false;
         }
-        if self.reload_when_rested(ui.ctx(), exe) { return false; }
         ui.allocate_ui(size, |ui| { self.show(ui, frame, exe, false); });
         if self.closing_window && self.session.is_none() {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -268,27 +267,21 @@ impl Preview {
             && self.session.as_ref().is_some_and(|s| s.control.changes.is_empty() && s.control.pending.is_none_or(|(command, _)| command != 8))
     }
 
-    /// Loads the scene again once the edits that need it have rested. True when it did.
-    fn reload_when_rested(&mut self, ctx: &egui::Context, exe: &Path) -> bool {
-        if !self.ready() || !self.needs_reload() { return false; }
+    /// The preview to show instead, with the edited settings, once the edits that need the plugin loaded again (or
+    /// another scene) have rested. The caller finds it a worker.
+    pub(super) fn reload_due(&mut self, ctx: &egui::Context) -> Option<Self> {
+        if !self.ready() || !self.needs_reload() { return None; }
         let rest = RELOAD_AFTER.saturating_sub(self.edited.elapsed());
         if !rest.is_zero() {
             ctx.request_repaint_after(rest);
-            return false;
+            return None;
         }
-        self.reload(exe);
-        ctx.request_repaint();
-        true
-    }
-
-    /// Loads the plugin again with the edited settings: in place when the host can, else in a new worker.
-    fn reload(&mut self, exe: &Path) {
-        let Some(name) = self.provider.clone() else { return };
+        let name = self.provider.clone()?;
         let other = self.other_scene();
         let scene = other.unwrap_or_else(|| self.scene_name()).to_owned();
         let mut next = match Self::scene(&name, &scene, &self.drafts) {
             Ok(next) => next,
-            Err(error) => { self.failure = Some(error); return; }
+            Err(error) => { self.failure = Some(error); return None; }
         };
         next.focus_setting = self.focus_setting.clone();
         if other.is_none() {
@@ -296,7 +289,8 @@ impl Preview {
             if let Some(session) = &self.session { next.camera = session.control.camera; }
             (next.looping, next.resume) = (self.looping, self.resume);
         }
-        *self = match self.retarget(exe, next) { Ok(next) | Err(next) => next };
+        ctx.request_repaint();
+        Some(next)
     }
 
     pub(super) fn change(&mut self, name: &str, setting: &settings::Setting, value: &Value) {
@@ -330,7 +324,7 @@ impl Preview {
 
     pub(super) fn park(&mut self) -> bool {
         let Some(session) = self.session.as_mut() else { return false };
-        if !session.embedded || self.restart || self.comparison.is_some() || !self.drafts.is_empty() { return false; }
+        if !session.embedded || self.restart || self.comparison.is_some() { return false; }
         // SAFETY: this is our own STATIC, not the client HWND. A hidden container suspends the native loop.
         unsafe { ShowWindow(session.container.0, SW_HIDE) };
         session.hidden = true;
@@ -368,7 +362,9 @@ impl Preview {
 
     pub(super) fn workspace(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, exe: &Path, plugin: Option<&manifest::Manifest>) -> bool {
         let mut exit = false;
-        self.reload_when_rested(ui.ctx(), exe);
+        if let Some(next) = self.reload_due(ui.ctx()) {
+            *self = match self.retarget(exe, next) { Ok(next) | Err(next) => next };
+        }
         let narrow = ui.available_width() < 790.0;
         egui::Panel::top("preview_header").frame(egui::Frame::new().fill(theme::CHROME).inner_margin(Margin::symmetric(16, 12)))
             .show(ui, |ui| {

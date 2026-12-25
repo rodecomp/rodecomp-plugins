@@ -898,6 +898,9 @@ namespace {
     const ULONGLONG start = GetTickCount64();
     // The replay that was playing is still open; OpenReplayFile would leak it when the next scene is opened.
     if (g_replayMode) Replay::Instance().CloseFile();
+    // A restart-only plugin stays loaded: its live edits must not reach the next preview. The others load again, and
+    // refuse this without a game mode.
+    if (g_setting) g_setting(nullptr, "", 0, true);
     if (!g_host->SetPlugins(g_switchPlugins)) {
       g_host->Log("%s: switch refused by the host, stopping (a new worker is needed)", kName);
       g_modalImmediate = 1;

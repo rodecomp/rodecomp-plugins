@@ -1594,12 +1594,22 @@ impl App {
     /// there is none, or it is still starting (`Some(false)`: worth waiting for).
     #[cfg(windows)]
     fn take_worker(&mut self, name: &str, scene: &str) -> Option<bool> {
-        let mut next = preview::Preview::scene(name, scene, &self.drafts).ok()?;
-        let group = next.group(&self.snapshot.as_ref()?.found, &self.exe)?;
+        let next = preview::Preview::scene(name, scene, &self.drafts).ok()?;
+        match self.swap_in(next) {
+            Ok(()) => Some(true),
+            Err((_, starting)) => starting.then_some(false),
+        }
+    }
+
+    /// Shows `next` in the visible worker or a ready hidden one that can take it; the worker it replaces is kept hidden.
+    /// Else gives `next` back, and whether a hidden worker that can take it is still starting.
+    #[cfg(windows)]
+    fn swap_in(&mut self, mut next: preview::Preview) -> Result<(), (preview::Preview, bool)> {
+        let Some(group) = self.snapshot.as_ref().and_then(|s| next.group(&s.found, &self.exe)) else { return Err((next, false)) };
         let mut old = self.live.take();
         if let Some(mut worker) = old.take_if(|worker| worker.takes(&group)) {
             match worker.retarget(&self.exe, next) {
-                Ok(switched) => { self.live = Some(switched); return Some(true); }
+                Ok(switched) => { self.live = Some(switched); return Ok(()); }
                 Err(refused) => { next = refused; old = Some(worker); }
             }
         }
@@ -1609,8 +1619,8 @@ impl App {
         let ready = found.filter(|&i| self.pool[i].0.ready()).map(|i| self.pool.remove(i).0);
         if let Some(mut old) = old && old.park() { self.pool_insert(old); }
         match ready {
-            Some(mut worker) => { self.live = worker.retarget(&self.exe, next).ok(); self.live.is_some().then_some(true) }
-            None => found.map(|_| false),
+            Some(mut worker) => { self.live = Some(worker.retarget(&self.exe, next).map_err(|next| (next, false))?); Ok(()) }
+            None => Err((next, found.is_some())),
         }
     }
 
@@ -1748,9 +1758,13 @@ impl App {
             if self.take_worker(name, scene) == Some(false) { self.preview_selection = Some((name.clone(), Instant::now() + Duration::from_millis(100))); }
             ui.ctx().request_repaint_after(Duration::from_millis(15));
         }
+        let blocked = self.uninstall.is_some() || self.setup.is_some() || self.import.is_some() || self.translation_dialog;
+        if !self.static_tab && !blocked && let Some(next) = self.live.as_mut().and_then(|live| live.reload_due(ui.ctx())) {
+            // Without a worker for it, inline() below starts one.
+            if let Err((fresh, _)) = self.swap_in(next) { self.live = Some(fresh); }
+        }
         let Some((m, scene)) = self.snapshot.as_ref().zip(selection.as_ref())
             .and_then(|(s, (name, scene))| Some((s.found.get(name)?, scene.as_str()))) else { return };
-        let blocked = self.uninstall.is_some() || self.setup.is_some() || self.import.is_some() || self.translation_dialog;
         let height = (ui.available_height() * 0.42).clamp(145.0, 440.0);
         egui::Frame::new().fill(theme::CHROME).inner_margin(Margin::symmetric(24, 10)).show(ui, |ui| {
             ui.horizontal(|ui| {
