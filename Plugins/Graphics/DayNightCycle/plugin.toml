@@ -1,6 +1,6 @@
 name = "DayNightCycle"
 category = "Graphics"
-version = "2.6.1"
+version = "3.0.0"
 unload = "live"
 description = "Moves the sun across outdoor maps, changing the light, shadows and water from dawn to night. Choose Real time, Fast cycle or Fixed time to start."
 
@@ -20,7 +20,7 @@ default = "Off"
 
 [settings.TimeOfDay.choices]
 Off = { label = "Off", description = "Each map keeps its own light, as in the game." }
-RealTime = { label = "Real time", description = "The real hour in the chosen time zone; nights are longer in winter and shorter in summer." }
+RealTime = { label = "Real time", description = "Day and night follow the real sun at the chosen place; nights are longer in winter and shorter in summer." }
 Cycle = { label = "Fast cycle", description = "A full day lasts a set number of real minutes." }
 Fixed = { label = "Fixed time", description = "The sun stays at one hour of the day." }
 
@@ -72,28 +72,6 @@ default = 120
 min = 1
 max = 1440
 when = { TimeOfDay = "Cycle" }
-
-[settings.UtcOffset]
-type = "float"
-label = "Time zone (hours from UTC)"
-description = "The time zone whose clock sets the hour, without summer time: 1 for Paris, 0 for London, -5 for New York, -3 for São Paulo."
-default = 1.0
-min = -12.0
-max = 14.0
-step = 0.5
-when = { TimeOfDay = "RealTime" }
-
-[settings.SummerTime]
-type = "enum"
-label = "Summer time"
-values = ["None", "Europe", "NorthAmerica"]
-default = "Europe"
-when = { TimeOfDay = "RealTime" }
-
-[settings.SummerTime.choices]
-None = { label = "None", description = "The clock never changes." }
-Europe = { label = "Europe", description = "One hour ahead from the last Sunday of March to the last Sunday of October." }
-NorthAmerica = { label = "North America", description = "One hour ahead from the second Sunday of March to the first Sunday of November." }
 
 [settings.Latitude]
 type = "float"

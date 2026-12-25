@@ -1,4 +1,4 @@
-// Every client computes the same hour from UTC. RealTime follows daylight in a fixed time zone; Cycle counts
+// Every client computes the same hour from UTC. RealTime follows daylight at a fixed place on Earth; Cycle counts
 // DayMinutes-long days from 1970-01-01. The sun's elevation sets the light, sky and shadows together.
 // In the plugin manager's preview a day passes in 24 seconds (Cycle, and Off until a setting is edited), as neither the
 // mode's own pace nor a sky left alone shows what the plugin does; Cycle's DayMinutes makes that day longer or shorter.
@@ -28,16 +28,12 @@ namespace daynight {
     constexpr float kPi = 3.14159265f;
     constexpr float kDegree = kPi / 180.0f;
 
-    enum class SummerTime { None, Europe, NorthAmerica };
-
     struct {
       bool realTime;
       int dayMinutes;
       int fixedMinutes = -1;  // Fixed: the visual hour never moves
       bool manual;            // ManualSun: light from azimuth/elevation instead of the hour's sun
       int azimuth, elevation;
-      float utcOffset;  // hours
-      SummerTime summer;
       float latitude, longitude;  // degrees: where RealTime's sunrise and sunset are taken
     } g_config;
 
@@ -123,18 +119,6 @@ namespace daynight {
       y = static_cast<int>(yoe + era * 400 + (m <= 2));
     }
 
-    // Day (days since 1970) of the n-th (1-based; 5 = last) given weekday (0 Sunday) of a month.
-    long long NthWeekday(int year, unsigned month, int n, int weekday) {
-      if (n == 5) {
-        const long long last = DaysFromCivil(month == 12 ? year + 1 : year, month == 12 ? 1 : month + 1, 1) - 1;
-        const int lastWeekday = static_cast<int>(((last + 4) % 7 + 7) % 7);  // 1970-01-01 was a Thursday
-        return last - ((lastWeekday - weekday + 7) % 7);
-      }
-      const long long first = DaysFromCivil(year, month, 1);
-      const int firstWeekday = static_cast<int>(((first + 4) % 7 + 7) % 7);
-      return first + (weekday - firstWeekday + 7) % 7 + (n - 1) * 7;
-    }
-
     double UtcSeconds() {
       FILETIME time;
       GetSystemTimeAsFileTime(&time);
@@ -142,32 +126,11 @@ namespace daynight {
       return static_cast<double>(ticks - 116444736000000000ull) / 1e7;
     }
 
-    // The time zone's offset from UTC at `utc`, summer time included, in hours.
-    double ZoneOffset(double utc) {
-      double offset = g_config.utcOffset;
-      if (g_config.summer == SummerTime::None) return offset;
-      int year;
-      unsigned month, day;
-      CivilFromDays(static_cast<long long>(std::floor(utc / 86400.0)), year, month, day);
-      double start, end;  // UTC seconds
-      if (g_config.summer == SummerTime::Europe) {
-        // Last Sunday of March to last Sunday of October, 01:00 UTC.
-        start = NthWeekday(year, 3, 5, 0) * 86400.0 + 3600.0;
-        end = NthWeekday(year, 10, 5, 0) * 86400.0 + 3600.0;
-      } else {
-        // Second Sunday of March to first Sunday of November, 02:00 local time.
-        start = NthWeekday(year, 3, 2, 0) * 86400.0 + (2.0 - offset) * 3600.0;
-        end = NthWeekday(year, 11, 1, 0) * 86400.0 + (1.0 - offset) * 3600.0;
-      }
-      return utc >= start && utc < end ? offset + 1.0 : offset;
-    }
-
-    // RealTime: the hour on the zone's clock, with today's real daylight span mapped onto the look's summer day
-    // (sunrise about 05:00, sunset about 19:00), so a December evening is night at 18:00 and a June evening still
-    // dusk at 21:30.
+    // RealTime: the solar hour at the place (the sun is highest at 12), with today's real daylight span mapped onto the
+    // look's summer day (sunrise about 05:00, sunset about 19:00), so nights are long in December and short in June.
+    // No time zone: it would move the clock and the sunrise alike.
     float RealHour(double utc) {
-      const double zone = ZoneOffset(utc);
-      const double local = utc + zone * 3600.0;
+      const double local = utc + g_config.longitude * 240.0;  // the sun crosses a degree in 240 seconds
       const double hour = std::fmod(local, 86400.0) / 3600.0;
       int year;
       unsigned month, day;
@@ -177,11 +140,10 @@ namespace daynight {
       const double latitude = g_config.latitude * kDegree;
       const double cosH = (std::sin(-0.833 * kDegree) - std::sin(latitude) * std::sin(declination)) / (std::cos(latitude) * std::cos(declination));
       const double halfDay = std::acos(std::clamp(cosH, -1.0, 1.0)) / kDegree / 15.0;  // hours
-      const double noon = 12.0 + zone - g_config.longitude / 15.0;
-      const double sunrise = noon - halfDay, sunset = noon + halfDay;
+      const double sunrise = 12.0 - halfDay;
       // Hours since sunrise, onto 05:00-19:00 by day and 19:00-05:00 by night.
       double since = std::fmod(hour - sunrise + 48.0, 24.0);
-      const double daylight = sunset - sunrise;
+      const double daylight = 2.0 * halfDay;
       double visual;
       if (daylight >= 24.0) {
         visual = 5.0 + since * 14.0 / 24.0;
@@ -479,16 +441,10 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_config.realTime = std::strcmp(mode, "RealTime") == 0;
   const bool interactive = ::preview::Interactive();
   if (g_config.realTime || interactive) {
-    g_config.utcOffset = static_cast<float>(std::clamp(host->SettingFloat(kName, "UtcOffset"), -12.0, 14.0));
-    const char* summer = host->SettingString(kName, "SummerTime");
-    g_config.summer = std::strcmp(summer, "Europe") == 0 ? SummerTime::Europe
-                      : std::strcmp(summer, "NorthAmerica") == 0 ? SummerTime::NorthAmerica
-                                                                 : SummerTime::None;
     g_config.latitude = static_cast<float>(std::clamp(host->SettingFloat(kName, "Latitude"), -66.0, 66.0));
     g_config.longitude = static_cast<float>(std::clamp(host->SettingFloat(kName, "Longitude"), -180.0, 180.0));
     if (g_config.realTime) {
-      host->Log("%s: time of day: real time, UTC%+.1f, summer time %s, daylight at latitude %.2f longitude %.2f", kName,
-                g_config.utcOffset, summer, g_config.latitude, g_config.longitude);
+      host->Log("%s: time of day: real time, daylight at latitude %.2f longitude %.2f", kName, g_config.latitude, g_config.longitude);
     }
   }
   if (std::strcmp(mode, "Cycle") == 0) {

@@ -516,13 +516,13 @@ technique GrassWorld {
         for (int h = 0; h < kHeads; ++h) {
           const Blade& b = blades[order[h]];
           const float cx = b.root + b.lean + b.bend, cy = b.top * H + 3.0f;
-          const float pr = 2.8f, offset = 2.5f;
+          const float pr = 4.6f, offset = 4.4f;  // any smaller, a blossom is lost among the blades at the game's distance
           const float baseAngle = next() * 1.57f;
           for (int p = 0; p < 5; ++p) {
             const float ang = baseAngle + p * 1.2566f;
             const float px = p == 4 ? cx : cx + std::cos(ang) * offset;
             const float py = p == 4 ? cy : cy + std::sin(ang) * offset;
-            const float r = p == 4 ? 2.1f : pr;
+            const float r = p == 4 ? 3.4f : pr;
             for (int y = static_cast<int>(py - r - 1); y <= static_cast<int>(py + r + 1); ++y)
               for (int x = static_cast<int>(px - r - 1); x <= static_cast<int>(px + r + 1); ++x) {
                 if (y < 0 || y >= H || x < 0 || x >= kVariant) continue;

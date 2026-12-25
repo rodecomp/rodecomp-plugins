@@ -9,7 +9,7 @@
 ?LoadEmbedFont@@YAHPAPAXPBDH@Z 5fffd48f481089cb
 ?RemovePrivateFont@FontEntry@@QBEXXZ 2407f28fe5f453bc
 ?SetFont@TextContext@@QAEXHHEE@Z f88a0fb3f40ac9bc
-# source cc16a8d7c00c3149
+# source 22900183494c1f6f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@$$QAV10@QBD@Z 5f803b84bfeb94a0
@@ -213,7 +213,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 3017c7ffdf4798c0
+@ _RoPlugin_Init a48e388cc834afec
 @ _RoPlugin_Shutdown 6cdbcb185b7dd1d0
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
@@ -247,9 +247,9 @@
 @ static:??__Fg_skippedFonts@?A@@YAXXZ 94e662e5218a67c8
 @ static:?AddTrueTypeFonts@?A@@YAXXZ 15c299a340ff2bc2
 @ static:?AdjustHeight@?A@@YAHH@Z 2e9c1b007313d1c1
-@ static:?AdjustWeight@?A@@YAHH@Z 15e7d6c1675a884a
+@ static:?AdjustWeight@?A@@YAHH@Z 044c1adea26444b2
 @ static:?ChangeLanguage@?A@@YAXXZ 05b91ba771dd5a36
-@ static:?CreateFontHook@?A@@YGPAUHFONT__@@HHHHHKKKKKKKKPBD@Z 28bede541a1c4d9d
+@ static:?CreateFontHook@?A@@YGPAUHFONT__@@HHHHHKKKKKKKKPBD@Z b3993ff4107962d2
 @ static:?CreateFontIndirectHook@?A@@YGPAUHFONT__@@PBUtagLOGFONTA@@@Z 8a207cabc82abdf5
 @ static:?CreateSystemFont@FontEntryHook@?A@@QAEXXZ f2984ff9a5d7d17d
 @ static:?InitClientData@SessionHook@?A@@QAEXXZ 1abee7167f63287c
@@ -259,7 +259,7 @@
 @ static:?LoadEmbedFontHook@?A@@YAHPAPAXPBDH@Z 212bd25833245b44
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?RepaintText@?A@@YAXXZ 2879612656087d86
-@ static:?SampleValues@?A@@YAXXZ 6eef9e411e3167ca
+@ static:?SampleValues@?A@@YAXXZ ebe509ce61a59c37
 @ static:?SetFont@TextContextHook@?A@@QAEXHHEE@Z 4618a92bb1a9422d
 @ static:?_Calculate_growth@?$vector@UEmbeddedFont@?A@@V?$allocator@UEmbeddedFont@?A@@@std@@@std@@ABEII@Z a69bbc9fe680bf74
 @ static:?_Change_array@?$vector@UEmbeddedFont@?A@@V?$allocator@UEmbeddedFont@?A@@@std@@@std@@AAEXQAUEmbeddedFont@?A@@II@Z b54d693280f4777f

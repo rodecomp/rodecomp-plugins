@@ -177,7 +177,7 @@ namespace critters {
         }
         Point p = x.at;
         p.y = f.waterLevel - x.altitude - 0.15f * std::sin(float(f.now) * 7.0f + x.phase * 0.01f);
-        Sprite s = Make(Dragonfly, p, 0.85f, 1.0f);
+        Sprite s = Make(Dragonfly, p, 1.5f, 1.0f);
         s.p1 = x.phase;
         s.headingX = std::cos(x.heading);
         s.headingZ = std::sin(x.heading);

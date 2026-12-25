@@ -9,7 +9,7 @@
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?Resolve@@YAPBDPBD@Z b5f92417c114353e
 ?ShutdownManagers@@YAXXZ fa946f207d938172
-# source b0b4d5f568932e03
+# source 4d7a8939ed6db43f
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z b723590b05a4df6e
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAHAAVCGameMode@@@Z 2d2c2287fc29a34b
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCGameMode@@H@Z 4c4c1dd91129ea39
@@ -2488,7 +2488,7 @@
 @ static:?Hash@?A@grass@@YA_K_KPBXI@Z 1c5e7a0029cb22d7
 @ static:?InView@GrassFrustum@?A@grass@@QBE_NPBMAAM@Z fc7e3d1c9958d5f3
 @ static:?Load@?A@grass@@YA_NPB_W_KAAV?$shared_ptr@UGrassChunk@grass@@@std@@@Z cdcf2fc36801685e
-@ static:?MakeCard@?A@grass@@YA?AV?$vector@EV?$allocator@E@std@@@std@@XZ ecf3691b0d4e97c9
+@ static:?MakeCard@?A@grass@@YA?AV?$vector@EV?$allocator@E@std@@@std@@XZ 58c3e45411d9a808
 @ static:?MaskOf@?A@grass@@YAPBUMask@12@AAUSnapshot@12@PBVCTexture@@@Z d79aa09867b5c2f1
 @ static:?Maximum@Plane@GrassFrustum@?A@grass@@QBEMPBM@Z 96b9617ea22a2d1b
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

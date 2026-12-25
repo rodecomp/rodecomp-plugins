@@ -1,6 +1,6 @@
 name = "Fonts"
 category = "Interface"
-version = "2.3.1"
+version = "3.0.0"
 unload = "live"
 description = "Changes the face, height, weight and charset of the game's system fonts and the client's text codepage, and makes the official custom fonts (RixSquirrel, RixLoveangel, ...) work from TrueType files with the service type's charset."
 libs = ["gdi32.lib"]
@@ -74,7 +74,7 @@ default = "Unchanged"
 Unchanged = { label = "As the game does", description = "Each font keeps the game's weight." }
 All = { label = "One weight for all", description = "Every font gets Weight below." }
 Offset = { label = "Bolder or thinner", description = "Weight offset is added to every font's weight." }
-Separate = { label = "Normal and bold apart", description = "Normal fonts get Normal font weight, bold fonts Bold font weight." }
+Separate = { label = "Bold fonts only", description = "Bold fonts get Bold font weight; the others keep the game's." }
 
 [settings.Weight]
 type = "int"
@@ -93,15 +93,6 @@ when = { WeightMode = "Offset" }
 default = 0
 min = -1000
 max = 1000
-
-[settings.NormalWeight]
-type = "int"
-label = "Normal font weight"
-description = "The weight of normal fonts."
-when = { WeightMode = "Separate" }
-default = 400
-min = 100
-max = 540
 
 [settings.BoldWeight]
 type = "int"

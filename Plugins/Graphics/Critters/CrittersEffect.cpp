@@ -286,7 +286,7 @@ float4 PSCritter(CritterOut i) : SV_Target {
       wings = max(wings, smoothstep(1.0, 0.7, length((l - c0) / float2(0.11, 0.36 * flick))));
     }
     c = lerp(float3(0.7, 0.8, 0.85), float3(0.12, 0.36, 0.42), body);
-    a = max(body, wings * 0.22);  // the wings a faint shimmer
+    a = max(body, wings * 0.5);  // clear wings, still readable over bright water
   } else if (kind == 6) {  // an ember
     glow = float3(1.0, 0.62, 0.22) * exp(-dot(d, d) * 3.0) * 1.4;
   } else if (kind == 8) {  // a drop
@@ -330,10 +330,10 @@ float moteShare(int layer, float2 p, float t, out float3 colour) {
   if (hash12(id + float2(91.0, 17.0) * float(layer + 1)) > 0.3 * Look.y) return 0.0;
   float2 h = float2(hash12(id + float(layer) * 17.0), hash12(id * 1.7 + float(layer) * 3.1));
   float2 d = (f - (0.2 + 0.6 * h)) * cell;  // from the mote, game pixels
-  float reach = 3.0 * (0.45 + 0.35 * depth) + 8.49 * depth;
+  float reach = 3.0 * (0.8 + 0.6 * depth) + 8.49 * depth;
   if (dot(d, d) > reach * reach) return 0.0;
   d += float2(sin(t * 0.37 + h.x * 6.28), cos(t * 0.29 + h.y * 6.28)) * 6.0 * depth;
-  float r = 0.45 + 0.35 * depth;
+  float r = 0.8 + 0.6 * depth;
   float shape = exp(-dot(d, d) / (r * r)) * (0.55 + 0.45 * sin(t * (0.8 + h.y) + h.x * 20.0));
   return saturate(shape) * 0.55;
 }
@@ -358,7 +358,7 @@ MoteOut VSMote(float2 grid : TEXCOORD0, uint vertex : SV_VertexID) {
   centre -= float2(sin(t * 0.37 + h.x * 6.28), cos(t * 0.29 + h.y * 6.28)) * 6.0 * depth;
   int k = int(vertex) - layer * 6;
   float2 side = float2(k == 0 || k == 2 || k == 3 ? -1.0 : 1.0, k == 0 || k == 1 || k == 4 ? -1.0 : 1.0);
-  o.position = Clip(centre * Decode.z + side * (4.0 * (0.45 + 0.35 * depth) * Decode.z + 1.0));
+  o.position = Clip(centre * Decode.z + side * (4.0 * (0.8 + 0.6 * depth) * Decode.z + 1.0));
   return o;
 }
 float4 PSPollen(MoteOut i) : SV_Target {

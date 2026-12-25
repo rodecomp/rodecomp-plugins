@@ -94,7 +94,7 @@ namespace {
   HeightMode g_heightMode;
   int g_height, g_heightOffset, g_heightMin, g_heightMax;
   WeightMode g_weightMode;
-  int g_weight, g_weightOffset, g_normalWeight, g_boldWeight;
+  int g_weight, g_weightOffset, g_boldWeight;
   int g_charset = -1;  // -1: unchanged
   bool g_customFontsCharset;
 
@@ -160,7 +160,7 @@ namespace {
       weight += g_weightOffset;
       return weight < 0 ? 0 : weight > 1000 ? 1000 : weight;
     case WeightMode::Separate:
-      return weight == FW_NORMAL ? g_normalWeight : weight == FW_BOLD ? g_boldWeight : weight;
+      return weight == FW_BOLD ? g_boldWeight : weight;
     default:
       return weight;
     }
@@ -327,7 +327,7 @@ namespace {
     } else if (std::strcmp(edited, "WeightMode") == 0) {
       if (g_weightMode == WeightMode::Offset && g_weightOffset == 0) {
         g_weightOffset = 300;
-      } else if (g_weightMode == WeightMode::Separate && g_normalWeight == FW_NORMAL && g_boldWeight == FW_BOLD) {
+      } else if (g_weightMode == WeightMode::Separate && g_boldWeight == FW_BOLD) {
         g_boldWeight = 550;
       }
     }
@@ -388,7 +388,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_weightMode = ParseMode<WeightMode>(host->SettingString(kName, "WeightMode"), weightModes);
   g_weight = static_cast<int>(host->SettingInt(kName, "Weight"));
   g_weightOffset = static_cast<int>(host->SettingInt(kName, "WeightOffset"));
-  g_normalWeight = static_cast<int>(host->SettingInt(kName, "NormalWeight"));
   g_boldWeight = static_cast<int>(host->SettingInt(kName, "BoldWeight"));
 
   SampleValues();

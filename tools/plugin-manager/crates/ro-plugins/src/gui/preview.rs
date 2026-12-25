@@ -55,8 +55,8 @@ pub(super) struct Preview {
     failure: Option<String>,
     provider: Option<String>,
     focus_setting: Option<String>,
-    /// The last edit: a reload waits until a slider or text field has rested.
-    edited: Instant,
+    /// The last edit, when it was made in a slider, a number or a text: a reload waits until that has rested.
+    edited: Option<Instant>,
     drafts: Drafts,
     initial: Camera,
     camera: Camera,
@@ -79,6 +79,8 @@ fn colour_wire(text: &str) -> i32 {
 
 /// The (key, value) Setting messages that apply `value` live, or None when the provider needs a restart.
 fn setting_wire(name: &str, setting: &settings::Setting, value: &Value) -> Option<Vec<(String, i32)>> {
+    // The renderers read theirs once, when the game starts.
+    if name.starts_with("Renderer") { return None; }
     let key = setting.key.as_str();
     let one = |number: i32| Some(vec![(key.to_owned(), number)]);
     match value {
@@ -180,6 +182,22 @@ impl Preview {
 
     pub(super) fn ready(&self) -> bool { self.session.as_ref().is_some_and(|s| s.embedded) }
 
+    /// Ends the worker without waiting for it. To be dropped once [`Preview::stopped`]: dropping it earlier waits.
+    pub(super) fn stop(&mut self) {
+        if let Some(session) = &mut self.session { let _ = session.child.kill(); }
+    }
+
+    pub(super) fn stopped(&mut self) -> bool { self.session.as_mut().is_none_or(|s| !matches!(s.child.try_wait(), Ok(None))) }
+
+    /// Whether an edit is on its way to the screen in a worker that is running.
+    pub(super) fn updating(&self) -> bool { self.session.as_ref().is_some_and(|s| s.switching) || self.ready() && self.needs_reload() }
+
+    /// Whether it still needs a worker, and none failed to start for it.
+    pub(super) fn unstarted(&self) -> bool { self.session.is_none() && self.failure.is_none() }
+
+    /// Whether the plugin takes edits in the running game (its PreviewSettingV1).
+    pub(super) fn applies_settings(&self) -> bool { self.session.as_ref().is_some_and(|s| s.control.flags & 64 != 0) }
+
     pub(super) fn hide(&mut self) {
         if let Some(session) = self.session.as_mut().filter(|s| !s.hidden) {
             unsafe { ShowWindow(session.container.0, SW_HIDE) };
@@ -271,7 +289,7 @@ impl Preview {
     /// another scene) have rested. The caller finds it a worker.
     pub(super) fn reload_due(&mut self, ctx: &egui::Context) -> Option<Self> {
         if !self.ready() || !self.needs_reload() { return None; }
-        let rest = RELOAD_AFTER.saturating_sub(self.edited.elapsed());
+        let rest = self.edited.map_or(Duration::ZERO, |edited| RELOAD_AFTER.saturating_sub(edited.elapsed()));
         if !rest.is_zero() {
             ctx.request_repaint_after(rest);
             return None;
@@ -297,7 +315,8 @@ impl Preview {
         let key = setting.key.as_str();
         if self.provider.as_deref() != Some(name) { return; }
         self.focus_setting = Some(key.to_owned());
-        self.edited = Instant::now();
+        // A switch or a choice is final at the first click.
+        self.edited = (!matches!(setting.kind, settings::Kind::Bool | settings::Kind::Enum(_))).then(Instant::now);
         self.drafts.insert((name.to_owned(), key.to_owned()), value.clone());
         let Some(session) = &mut self.session else { return };
         session.control.apply(setting_wire(name, setting, value));
@@ -333,7 +352,7 @@ impl Preview {
 
     pub(super) fn new(replay: Option<String>, landscape: Vec<String>) -> Self {
         let initial = Camera::from_environment();
-        Self { replay, landscape, timeline: String::new(), session: None, plan: None, failure: None, provider: None, focus_setting: None, edited: Instant::now(), drafts: Drafts::new(), initial, camera: initial,
+        Self { replay, landscape, timeline: String::new(), session: None, plan: None, failure: None, provider: None, focus_setting: None, edited: None, drafts: Drafts::new(), initial, camera: initial,
             restart: false, closing_window: false, comparison: None, resume: false, looping: false, limits: (100, 800) }
     }
 
@@ -355,7 +374,7 @@ impl Preview {
     fn from_script(name: &str, script: Script, drafts: &Drafts) -> Self {
         let initial = script.camera;
         Self { replay: Some(format!("{}.rrf", script.name)), landscape: script.landscape, timeline: script.timeline,
-            session: None, plan: None, failure: None, provider: Some(name.to_owned()), focus_setting: None, edited: Instant::now(), drafts: drafts.clone(), initial, camera: initial,
+            session: None, plan: None, failure: None, provider: Some(name.to_owned()), focus_setting: None, edited: None, drafts: drafts.clone(), initial, camera: initial,
             restart: false, closing_window: false, comparison: None, resume: script.playback != "paused", looping: script.playback == "loop",
             limits: script.limits }
     }
@@ -473,7 +492,7 @@ impl Preview {
                 });
                 if value == previous { continue; }
                 self.focus_setting = Some(setting.key.clone());
-                self.edited = Instant::now();
+                self.edited = (!matches!(setting.kind, settings::Kind::Bool | settings::Kind::Enum(_))).then(Instant::now);
                 controls.apply(setting_wire(&plugin.name, setting, &value));
                 self.drafts.insert(id, value);
             }
@@ -943,16 +962,21 @@ fn snapshot(dir: &Path, preview: &Preview, plan: Plan, state: &Path) -> io::Resu
         return Err(io::Error::other(t!("preview.selection")));
     }
     let destination = state.join("plugins");
-    // A switch rewrites the snapshot: only the manifests of this selection remain.
-    if destination.is_dir() { fs::remove_dir_all(&destination)?; }
-    fs::create_dir(&destination)?;
+    // A switch updates the snapshot: only the manifests of this selection remain, and most of them are the same.
+    fs::create_dir_all(&destination)?;
+    let files: BTreeSet<_> = selected.values().filter_map(|plugin| plugin.path.file_name()).collect();
+    for entry in fs::read_dir(&destination)? {
+        let entry = entry?;
+        if !files.contains(entry.file_name().as_os_str()) { fs::remove_file(entry.path())?; }
+    }
     for (name, plugin) in selected {
         let prediction = &predicted[&name];
         if prediction.state != resolve::State::Loaded {
             return Err(io::Error::other(format!("{name}: {}", prediction.reason)));
         }
         let target = destination.join(plugin.path.file_name().unwrap());
-        fs::copy(&plugin.path, &target)?;
+        let text = fs::read(&plugin.path)?;
+        if fs::read(&target).ok().as_ref() != Some(&text) { fs::write(&target, text)?; }
         if night && name == "DayNightCycle" {
             for (key, value) in [("TimeOfDay", toml_edit::value("Fixed")), ("FixedTime", toml_edit::value(1320))] {
                 manifest::Manifest::read(&target).map_err(io::Error::other)?.write_value(key, Some(&value)).map_err(io::Error::other)?;
@@ -981,6 +1005,13 @@ fn snapshot(dir: &Path, preview: &Preview, plan: Plan, state: &Path) -> io::Resu
                 // The host reloads a plugin whose settings text changed: an edit back to the same value changes nothing.
                 if manifest.setting(key).is_some_and(|setting| setting.current() == value) { continue; }
                 manifest.write_value(key, Some(&toml_edit::Item::Value(value.to_toml()))).map_err(io::Error::other)?;
+            }
+        }
+        // For the same reason, a value equal to the default is left out, as before the setting was ever edited.
+        if preview.provider.as_deref() == Some(name.as_str()) {
+            let manifest = manifest::Manifest::read(&target).map_err(io::Error::other)?;
+            for setting in manifest.settings.iter().filter(|s| s.is_set() && s.current() == &s.default) {
+                manifest.write_value(&setting.key, None).map_err(io::Error::other)?;
             }
         }
     }

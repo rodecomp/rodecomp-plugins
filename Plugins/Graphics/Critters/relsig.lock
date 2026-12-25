@@ -5,7 +5,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?Resolve@@YAPBDPBD@Z b5f92417c114353e
-# source 82a4d6e15357c67f
+# source fac73192c0d42e15
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$pair@PBVCTexture@@H@std@@@std@@V?$_Vector_val@U?$_Simple_types@U?$pair@PBVCTexture@@H@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -569,7 +569,7 @@
 @ ?DrawCritters@critters@@YAXABURenderLayerFrame@@ABUCrittersFrame@1@@Z 3bbd227d7c99b338
 @ ?Drips@World@critters@@QAEXABUSwitches@2@ABUFrame@2@@Z 441508542ad97edb
 @ ?Fireflies@World@critters@@QAEXABUSwitches@2@ABUFrame@2@@Z a17093df79ac107e
-@ ?Flies@World@critters@@QAEXABUSwitches@2@ABUFrame@2@@Z 10106e5f55c39144
+@ ?Flies@World@critters@@QAEXABUSwitches@2@ABUFrame@2@@Z b998ea1091e89e08
 @ ?Flutter@World@critters@@QAEXAAUFly@12@ABUFrame@2@@Z 93ab7dd911f5677f
 @ ?Grassy@Meadow@critters@@QBE_NMM@Z 2d4f05d3cb38e85c
 @ ?InMeadow@World@critters@@QAE_NABUFrame@2@ABUPoint@2@MMAAU42@@Z c5253430584fbf75

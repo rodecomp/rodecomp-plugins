@@ -528,7 +528,8 @@ namespace {
       error = 1;
     }
     const DWORD flags = (g_sceneReady ? 1u : 0u) | (g_recording[0] ? 2u : 0u) | (g_setView ? 8u : 0u) |
-                        (g_setting || g_graphicsSetting ? 16u : 0u) | (static_cast<DWORD>(g_activeBackend) << 8) |
+                        (g_setting || g_graphicsSetting ? 16u : 0u) | (g_setting ? 64u : 0u) |
+                        (static_cast<DWORD>(g_activeBackend) << 8) |
                         (g_recording[0] && g_sceneReady && Replay::Instance().header.duration > 0 &&
                          Replay::Instance().elapsed >= Replay::Instance().header.duration ? 32u : 0u) |
                         (g_recording[0] && Replay::Instance().state == REPLAY_STATE_PLAYING ? 4u : 0u);

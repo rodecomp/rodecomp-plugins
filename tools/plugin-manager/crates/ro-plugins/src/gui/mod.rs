@@ -479,6 +479,9 @@ struct App {
     #[cfg(windows)]
     /// Hidden preview workers ready to take a plugin, with when each was last used (see [`App::trim_pool`]).
     pool: Vec<(preview::Preview, Instant)>,
+    /// Workers taken out of the pool, until their process has ended.
+    #[cfg(windows)]
+    retired: Vec<preview::Preview>,
     #[cfg(windows)]
     preview_size: Vec2,
     /// The groups worth a ready worker, in starting order, each with a plugin and scene of it. None: installed files
@@ -494,6 +497,16 @@ struct App {
     /// The plugin the pointer rests on in the list, since when, and its group once asked for.
     #[cfg(windows)]
     hovered: Option<(String, Instant, Option<String>)>,
+    /// The setting row the pointer rests on, as plugin and key, and since when.
+    #[cfg(windows)]
+    hovered_setting: Option<(String, String, Instant)>,
+    /// The edit a spare worker is kept for: plugin, key and next value, and the group that shows it. None: to be found
+    /// again. See [`App::find_spare`].
+    #[cfg(windows)]
+    spare: Option<(String, String, Value, String)>,
+    /// The hidden worker that shows it.
+    #[cfg(windows)]
+    spare_worker: Option<u32>,
     #[cfg(windows)]
     preview_selection: Option<(String, Instant)>,
     #[cfg(windows)]
@@ -699,7 +712,15 @@ impl App {
             #[cfg(windows)]
             quiet: Instant::now(),
             #[cfg(windows)]
+            retired: Vec::new(),
+            #[cfg(windows)]
             hovered: None,
+            #[cfg(windows)]
+            hovered_setting: None,
+            #[cfg(windows)]
+            spare: None,
+            #[cfg(windows)]
+            spare_worker: None,
             #[cfg(windows)]
             preview_selection: None,
             #[cfg(windows)]
@@ -770,7 +791,7 @@ impl App {
 
     fn reload(&mut self) {
         #[cfg(windows)]
-        { self.groups = None; self.hovered = None; }
+        { self.groups = None; self.hovered = None; self.spare = None; }
         self.snapshot = self.client_ok().then(|| Snapshot::read(&self.client, self.game.recorded_image.as_deref()));
         self.exe_info = self.read_exe_info();
         let installed = self.snapshot.as_ref().map(|s| s.found.clone()).unwrap_or_default();
@@ -1625,6 +1646,13 @@ impl App {
     }
 
     #[cfg(windows)]
+    fn retire(&mut self, index: usize) {
+        let (mut worker, _) = self.pool.remove(index);
+        worker.stop();
+        self.retired.push(worker);
+    }
+
+    #[cfg(windows)]
     fn pool_insert(&mut self, worker: preview::Preview) {
         self.pool.push((worker, Instant::now()));
         self.trim_pool();
@@ -1635,7 +1663,60 @@ impl App {
     #[cfg(windows)]
     fn is_own(&self, worker: &preview::Preview) -> bool {
         let takes = |groups: &[(String, String, String)]| groups.iter().any(|(group, ..)| worker.takes(group));
-        self.groups.as_ref().is_some_and(|groups| !takes(groups)) && takes(&self.own_groups)
+        self.groups.as_ref().is_some_and(|groups| !takes(groups))
+            && (takes(&self.own_groups) || self.spare.as_ref().is_some_and(|(.., group)| worker.takes(group)))
+    }
+
+    /// Settings of an `unload = "restart"` plugin only show in a new process. Finds the edit to keep one ready for: the
+    /// next value of the setting the pointer rests on, else of the first one. After an edit that is the value just left,
+    /// so the worker that showed it becomes the spare. Stops the spare of an edit no longer expected.
+    #[cfg(windows)]
+    fn find_spare(&mut self) {
+        // While the edited scene is on its way, the worker it left is already the spare.
+        if self.live.as_ref().is_some_and(|live| !live.ready()) && self.spare.as_ref().is_some_and(|(name, ..)| Some(name) == self.selected.as_ref()) { return; }
+        let next_value = |setting: &Setting| {
+            let value = self.drafts.get(&(self.selected.clone()?, setting.key.clone())).unwrap_or_else(|| setting.current());
+            match (&setting.kind, value) {
+                (settings::Kind::Bool, Value::Bool(on)) => Some(Value::Bool(!on)),
+                (settings::Kind::Enum(choices), Value::Str(now)) => {
+                    let at = choices.iter().position(|choice| &choice.value == now)?;
+                    Some(Value::Str(choices[(at + 1) % choices.len()].value.clone()))
+                }
+                // Nobody can tell which number or text comes next, but it may well be reset.
+                _ => (value != &setting.default).then(|| setting.default.clone()),
+            }
+        };
+        let plugin = self.snapshot.as_ref().zip(self.selected.as_ref()).and_then(|(s, name)| s.found.get(name))
+            .filter(|m| !m.live && self.live.as_ref().is_some_and(|live| live.ready() && !live.applies_settings()));
+        let edit = plugin.and_then(|m| {
+            let rested = self.hovered_setting.as_ref().filter(|(name, _, since)| *name == m.name && since.elapsed() >= HOVER)
+                .and_then(|(_, key, _)| m.setting(key));
+            let kept = self.spare.as_ref().filter(|(name, ..)| *name == m.name).and_then(|(_, key, ..)| m.setting(key));
+            rested.into_iter().chain(kept).chain(settings::display_order(&m.settings))
+                .find_map(|setting| Some((m, setting.key.clone(), next_value(setting)?)))
+        });
+        let known = |(name, key, value, _): &(String, String, Value, String)| edit.as_ref().is_some_and(|(m, k, v)| *name == m.name && key == k && value == v);
+        if !self.spare.as_ref().is_some_and(known) {
+            self.spare = edit.and_then(|(m, key, value)| {
+                let mut worker = self.spare_preview(m, &key, &value)?;
+                let group = worker.group(&self.snapshot.as_ref()?.found, &self.exe)?;
+                Some((m.name.clone(), key, value, group))
+            });
+        }
+        let worker = self.spare.as_ref().and_then(|(.., group)| self.pool.iter().find(|(p, _)| p.takes(group))).and_then(|(p, _)| p.worker_pid());
+        if let Some(old) = std::mem::replace(&mut self.spare_worker, worker).filter(|&old| worker != Some(old)) {
+            let wanted = |p: &preview::Preview| self.groups.iter().flatten().chain(&self.own_groups).any(|(group, ..)| p.takes(group));
+            if let Some(i) = self.pool.iter().position(|(p, _)| p.worker_pid() == Some(old) && !wanted(p)) { self.retire(i); }
+        }
+    }
+
+    /// The selected plugin's scene with `key` already set to `value`.
+    #[cfg(windows)]
+    fn spare_preview(&self, plugin: &manifest::Manifest, key: &str, value: &Value) -> Option<preview::Preview> {
+        let scene = plugin.previews.iter().find_map(|p| match p { manifest::Preview::Live { scene } => Some(scene), _ => None })?;
+        let mut drafts = self.drafts.clone();
+        drafts.insert((plugin.name.clone(), key.to_owned()), value.clone());
+        preview::Preview::scene(&plugin.name, scene, &drafts).ok()
     }
 
     /// Keeps at most [`WORKERS`], not counting those of `own_groups`: first out are those of no known group (settings
@@ -1650,15 +1731,20 @@ impl App {
             let hovered = |p: &preview::Preview| self.hovered.as_ref().and_then(|(_, _, group)| group.as_deref()).is_some_and(|group| p.takes(group));
             let out = counted[..counted.len() - 1].iter().copied()
                 .min_by_key(|&i| (hovered(&self.pool[i].0), common(&self.pool[i].0), self.pool[i].1)).unwrap();
-            self.pool.remove(out);
+            let (mut worker, _) = self.pool.remove(out);
+            worker.stop();
+            self.retired.push(worker);
         }
     }
 
     /// Starts the hidden workers one at a time: for the plugin the pointer rests on when no worker fits it, then for
     /// each kind of scene, so that selecting a plugin is a swap in place. Once the window is idle and memory allows, also
-    /// for each plugin that needs a worker of its own, at low priority; those never hold up the others.
+    /// for each plugin that needs a worker of its own, at low priority; those never hold up the others. The spare for the
+    /// selected plugin's next edit ([`App::find_spare`]) comes before them.
     #[cfg(windows)]
     fn prewarm_workers(&mut self, frame: &eframe::Frame) {
+        // Starting a process holds up the window: not while an edit is on its way to the screen.
+        if self.live.as_ref().is_some_and(preview::Preview::updating) { return; }
         let enabled = self.prewarm && !self.locked() && self.job.is_none() && matches!(self.page, Page::Plugins);
         let Some(snapshot) = self.snapshot.as_ref().filter(|s| enabled && s.found.contains_key("PreviewScene") && s.found.contains_key("BenchmarkScene")) else { return };
         let live_scene = |m: &manifest::Manifest| m.previews.iter().find_map(|p| match p { manifest::Preview::Live { scene } => Some(scene.clone()), _ => None });
@@ -1684,6 +1770,9 @@ impl App {
             self.groups = Some(groups);
             self.own_groups = own;
         }
+        self.find_spare();
+        let Some(snapshot) = &self.snapshot else { return };
+        let group_of = |name: &str, scene: &str| preview::Preview::scene(name, scene, &BTreeMap::new()).ok().and_then(|mut p| p.group(&snapshot.found, &self.exe));
         let starting = |own: bool| self.pool.iter().map(|(p, _)| p).chain(&self.live).any(|p| !p.ready() && self.is_own(p) == own);
         let (other_starting, own_starting) = (starting(false), starting(true));
         if other_starting { self.quiet = Instant::now(); return; }
@@ -1704,14 +1793,24 @@ impl App {
             target = groups.iter().find(|(group, ..)| room && !ready(group)).map(|(_, name, scene)| (name.clone(), scene.clone()));
         }
         let mut low = false;
-        if target.is_none() && self.quiet.elapsed() >= OWN_WORKER_IDLE && !own_starting && preview::free_memory() >= OWN_WORKER_START {
+        let mut spare = None;
+        if target.is_none() && !own_starting && let Some((name, key, value, group)) = &self.spare
+            && !ready(group) && preview::free_memory() >= OWN_WORKER_START {
+            spare = snapshot.found.get(name).and_then(|m| self.spare_preview(m, key, value));
+            low = spare.is_some();
+        }
+        if target.is_none() && spare.is_none() && self.quiet.elapsed() >= OWN_WORKER_IDLE && !own_starting && preview::free_memory() >= OWN_WORKER_START {
             target = self.own_groups.iter().find(|(group, ..)| !ready(group)).map(|(_, name, scene)| (name.clone(), scene.clone()));
             low = target.is_some();
         }
-        let Some((name, scene)) = target else { return };
+        let next = match (spare, target) {
+            (Some(spare), _) => Ok(spare),
+            (None, Some((name, scene))) => preview::Preview::scene(&name, &scene, &BTreeMap::new()),
+            (None, None) => return,
+        };
         // Before the panel was laid out once: its size at the default window size. show() resizes it anyway.
         let size = if self.preview_size.x > 0.0 { self.preview_size } else { Vec2::new(1260.0, 395.0) };
-        let started = preview::Preview::scene(&name, &scene, &BTreeMap::new()).map_err(std::io::Error::other)
+        let started = next.map_err(std::io::Error::other)
             .and_then(|mut worker| worker.prewarm(frame, &self.exe, size).map(|()| worker));
         match started {
             Ok(worker) => {
@@ -1724,6 +1823,7 @@ impl App {
                 self.groups = Some(Vec::new());
                 self.own_groups.clear();
                 self.hovered = None;
+                self.hovered_setting = None;
             }
         }
     }
@@ -1762,6 +1862,13 @@ impl App {
         if !self.static_tab && !blocked && let Some(next) = self.live.as_mut().and_then(|live| live.reload_due(ui.ctx())) {
             // Without a worker for it, inline() below starts one.
             if let Err((fresh, _)) = self.swap_in(next) { self.live = Some(fresh); }
+        }
+        // An edit whose spare worker is still starting waits for it instead of starting another.
+        let mut waiting = false;
+        if let Some(next) = self.live.take_if(|live| live.unstarted()) && let Err((fresh, starting)) = self.swap_in(next) {
+            self.live = Some(fresh);
+            waiting = starting;
+            if starting { ui.ctx().request_repaint_after(Duration::from_millis(15)); }
         }
         let Some((m, scene)) = self.snapshot.as_ref().zip(selection.as_ref())
             .and_then(|(s, (name, scene))| Some((s.found.get(name)?, scene.as_str()))) else { return };
@@ -1802,7 +1909,7 @@ impl App {
             }
             let size = Vec2::new(ui.available_width(), height);
             self.preview_size = size * ui.ctx().pixels_per_point();
-            if let Some(live) = &mut self.live {
+            if let Some(live) = self.live.as_mut().filter(|_| !waiting) {
                 if live.inline(ui, frame, &self.exe, size) { self.media = media::Media::default(); return; }
             }
             if m.previews.iter().any(|p| !matches!(p, manifest::Preview::Live { .. })) {
@@ -1996,7 +2103,15 @@ impl App {
                     let id = (name.clone(), setting.key.clone());
                     let mut value = self.drafts.get(&id).cloned().unwrap_or_else(|| setting.current().clone());
                     let feedback = self.feedback.get(&(name.clone(), Some(setting.key.clone())));
+                    #[cfg(windows)]
+                    let top = ui.cursor().min;
                     let edit = setting_field(ui, &name, setting, &mut value, !running, feedback);
+                    #[cfg(windows)]
+                    if ui.rect_contains_pointer(egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.cursor().min.y)))
+                        && self.hovered_setting.as_ref().is_none_or(|(plugin, key, _)| *plugin != name || *key != setting.key) {
+                        self.hovered_setting = Some((name.clone(), setting.key.clone(), Instant::now()));
+                        ui.ctx().request_repaint_after(HOVER);
+                    }
                     match edit {
                         Edit::None => {}
                         Edit::Draft => {
@@ -2908,10 +3023,16 @@ impl eframe::App for App {
         // Background events: process changes and file changes.
         #[allow(unused_mut)]
         let mut game = self.processes.state();
-        let files_changed = self.files.take();
+        #[cfg(windows)]
+        let updating = self.live.as_ref().is_some_and(preview::Preview::updating);
+        #[cfg(not(windows))]
+        let updating = false;
+        let files_changed = !updating && self.files.take();
         #[cfg(windows)]
         {
-            let workers: Vec<u32> = self.live.iter().chain(self.pool.iter().map(|(p, _)| p)).filter_map(preview::Preview::worker_pid).collect();
+            let workers: Vec<u32> = self.live.iter().chain(self.pool.iter().map(|(p, _)| p)).chain(&self.retired).filter_map(preview::Preview::worker_pid).collect();
+            self.retired.retain_mut(|worker| !worker.stopped());
+            if !self.retired.is_empty() { ctx.request_repaint_after(Duration::from_millis(50)); }
             game.running.retain(|p| !workers.contains(&p.pid));
             game.launched.retain(|p| !workers.contains(&p.pid));
             if !game.running.is_empty() || self.job.is_some() || !matches!(self.page, Page::Plugins) {
@@ -2923,7 +3044,7 @@ impl eframe::App for App {
             if ctx.input(|i| i.pointer.any_down() || !i.events.is_empty()) { self.quiet = Instant::now(); }
             // One each time: the next look sees the memory it gave back.
             if let Some(i) = self.pool.iter().position(|(worker, _)| self.is_own(worker)) && preview::free_memory() < OWN_WORKER_STOP {
-                self.pool.remove(i);
+                self.retire(i);
             }
             if self.pool.iter().any(|(worker, _)| !worker.ready()) {
                 ctx.request_repaint_after(Duration::from_millis(100));
