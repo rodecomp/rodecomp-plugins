@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::manifest::{self, Manifest, Manifests, is_disabled};
 use crate::setup::{Staging, stage_plugins};
 use crate::resolve::{self, State};
+use crate::settings;
 use crate::status::{Processes, Status};
 
 pub const EXIT_OK: i32 = 0;

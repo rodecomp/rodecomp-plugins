@@ -52,7 +52,7 @@ class PreviewTests(unittest.TestCase):
         plugin_preview.copy_assets(plugin.assets, staged, installed)
         old = installed.with_suffix(".toml")
         old.write_text('[settings.Style]\nvalue = "B"\n', encoding="utf-8")
-        merged = tomllib.loads(build.merge_installed(staged.with_suffix(".toml"), old))
+        merged = tomllib.loads(build.merge_installed(staged.with_suffix(".toml"), old)[0])
         self.assertEqual(merged["preview"], entries)
         self.assertEqual(merged["settings"]["Style"]["value"], "B")
         for directory in (staged, installed):
