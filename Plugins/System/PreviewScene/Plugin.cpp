@@ -413,7 +413,10 @@ namespace {
       MsgWaitForMultipleObjects(0, nullptr, FALSE, 40, QS_ALLINPUT);
       g_pump();
     }
-    if (g_sceneReady && !g_modalImmediate) {
+    // Woken by a request while still hidden, usually the switch to another scene: the scene being left must not play
+    // its next events first (a renderer's would load a whole crowd).
+    const bool playing = g_sceneReady && !g_modalImmediate && IsWindowVisible(g_container);
+    if (playing) {
       // Bound preview work. Take window messages as they come, without an early frame for each: the game ignores a
       // wheel notch in a frame that starts within 15 ms of the previous one (CGameMode::ProcessMouseWheel).
       for (ULONGLONG now; !g_modalImmediate && !preview::PerformanceTiming() && (now = GetTickCount64()) < g_nextFrame;) {
@@ -422,7 +425,7 @@ namespace {
       }
       g_nextFrame = GetTickCount64() + (IsIconic(GetAncestor(g_container, GA_ROOT)) ? 200 : NeedsEveryFrame() ? 0 : 33);
     }
-    if (g_sceneReady && !g_modalImmediate) {
+    if (playing && !g_modalImmediate) {
       // The game's Korean age rating and play time banner appears when the PC's clock reaches a full hour. Only
       // KoreanNotices' scene is about it.
       if (!IsDemo("KoreanNotices")) s_hourlyBannerState = s_hourlyBannerAlpha = 0;

@@ -1,6 +1,6 @@
 name = "PreviewScene"
 category = "System"
-version = "0.18.1"
+version = "0.18.2"
 unload = "restart"
 description = "Shows live offline scenes inside the plugin manager. Inactive during normal play."
 libs = ["user32.lib", "gdi32.lib", "winmm.lib", "dwmapi.lib"]
