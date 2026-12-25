@@ -830,8 +830,42 @@ namespace {
   };
 }
 
+namespace {
+  void ResetCaches() {
+    g_widths = Cache{};
+    g_heights = Cache{};
+    ClearRasters();
+    ClearLayouts();
+    g_textGeneration = 0;
+    g_textThread = 0;
+    g_context = ContextState{};
+    g_verified = g_mismatches = g_logged = g_metricHits = g_metricMisses = 0;
+    g_counters = Counters{};
+    g_lastReport = 0;
+  }
+}
+
+// Fonts replaces the game's fonts when it is loaded or unloaded: every remembered handle, size and glyph is dropped.
+RO_PLUGIN_EXPORT void TextWidthCache_ForgetV1() { ResetCaches(); }
+
+// Only the hooks remain. The caches are freed (the fonts in them are FontCache's, not deleted here) and the scratch
+// DIB, its DC and the clip probe region are deleted.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  ResetCaches();
+  if (g_scratch.dc) {
+    if (g_scratch.bitmap) SelectObject(g_scratch.dc, g_scratch.previous);
+    DeleteDC(g_scratch.dc);
+  }
+  if (g_scratch.bitmap) DeleteObject(g_scratch.bitmap);
+  g_scratch = Scratch{};
+  if (g_clipProbe) DeleteObject(g_clipProbe);
+  g_clipProbe = nullptr;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  ResetCaches();
   g_host = host;
+  g_verify = g_rasterOn = false;
   long long megabytes = 8;
   g_layoutOn = true;
   if (host->version >= 6) {

@@ -104,6 +104,10 @@ namespace {
   };
 }
 
+// g_session.m_loginModeFlag and g_inNotifyBan are restored before each detour returns: only the hooks remain. A Replay
+// button already added is an exe UIBitmapButton owned by its window, which frees it.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

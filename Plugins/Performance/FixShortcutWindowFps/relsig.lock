@@ -14,7 +14,7 @@
 ?OnProcess@UIShortCutWnd@@UAEXXZ 690ca896cf1eb3f6
 ?Paint@UIQuickSlotWnd@@UAEXXZ cfadda7301f6e3a6
 ?Paint@UIShortCutWnd@@UAEXXZ 8cb4e41b83c4c434
-# source 5d64c6dc969c6300
+# source 8ac909c1febaeacc
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0UCooldownState@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UCooldownState@@PAX@std@@@1@$$QAUCooldownState@@@Z aff11bee41ad05ac
 @ ??$Address@P8UIQuickSlotWnd@@AEXXZ@ro@@YAPAXP8UIQuickSlotWnd@@AEXXZ@Z 93e56a5b52f24625
@@ -239,13 +239,14 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init cbd59158368acbf1
+@ _RoPlugin_Init 082adf98d0677aac
+@ _RoPlugin_Shutdown eda22d6681cdc088
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXXZ1??_91@$BEM@AEP8QuickSlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8QuickSlotHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZPBD@Z ecd23590ee76baad
-@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXXZ1??_91@$BFA@AEP8QuickSlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8QuickSlotHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZPBD@Z 8737e6763f941fed
-@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXXZ1??_91@$BEM@AEP8ShortcutHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZPBD@Z 07b232f8f5ed4f3e
-@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXXZ1??_91@$BFA@AEP8ShortcutHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZPBD@Z 5b2bd45be94eba25
+@ static:??$Hook@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXXZP8WindowHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXXZ1??_91@$BEM@AEP8QuickSlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8QuickSlotHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZPBD@Z 05c12133bb00843a
+@ static:??$HookVirtual@$MP8UIQuickSlotWnd@@AEXXZ1??_91@$BFA@AEP8QuickSlotHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8QuickSlotHook@?A@@AEXXZAAP8UIQuickSlotWnd@@AEXXZPBD@Z 6c9d1b7f61bd1b71
+@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXXZ1??_91@$BEM@AEP8ShortcutHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZPBD@Z 660156223e069846
+@ static:??$HookVirtual@$MP8UIShortCutWnd@@AEXXZ1??_91@$BFA@AEP8ShortcutHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShortcutHook@?A@@AEXXZAAP8UIShortCutWnd@@AEXXZPBD@Z cfef0741644c8109
 @ static:??$find_if@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@V<lambda_1>@?M@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@2@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@2@HHH@Z@@std@@YA?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@0@V10@V10@V<lambda_1>@?M@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@0@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@0@HHH@Z@@Z 25f3838065167680
 @ static:??$find_if@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@std@@V<lambda_2>@?BC@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@2@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@2@HHH@Z@@std@@YA?AV?$_List_iterator@V?$_List_val@U?$_List_simple_types@UCooldownState@@@std@@@std@@@0@V10@V10@V<lambda_2>@?BC@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@0@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@0@HHH@Z@@Z 25f3838065167680
 @ static:??0<lambda_1>@?M@??DrawCooldowns@?A@@YAXABV?$list@UShortcutCooldownIcon@@V?$allocator@UShortcutCooldownIcon@@@std@@@std@@PQShortcutCooldownRecord@@V?$list@UCooldownState@@V?$allocator@UCooldownState@@@std@@@4@HHH@Z@QAE@AAV?$_List_const_iterator@V?$_List_val@U?$_List_simple_types@UShortcutCooldownIcon@@@std@@@std@@@4@@Z e8f6a3b3591e8dbb

@@ -4,6 +4,7 @@
 // is hundreds of millions of comparisons, several seconds before the window appears. The detour hands the original
 // only the entries that can match (a name containing "\map\" and ending in ".bmp"), so it still decides what is
 // obsolete with its own list, then removes the ones it erased from the full table, keeping its order.
+// Restart-only: its hook runs once, when data.grf is opened at startup.
 #include "RoPlugin.h"
 
 #include "Archive/GPakUpdate.h"

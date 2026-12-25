@@ -41,6 +41,7 @@ namespace recorder {
       return true;
     }
     bool Enabled(int button) {
+      if (!s.bar && (button == Select || button == Drop)) return false;  // ToolbarPointer
       if (button == Close) return !s.recording;
       if (button == Select || button == Audio || button == Delay || button == Drop) return !Locked();
       return true;
@@ -247,11 +248,7 @@ namespace recorder {
       }
     }
 
-    void Paint(HWND hwnd) {
-      ValidateRect(hwnd, nullptr);
-      if (!s.pixels) return;
-      const bool menu = hwnd == s.menu;
-      const bool tip = hwnd == s.tip;
+    SIZE Render(bool menu, bool tip) {
       SIZE size{Px(tip ? s.tipWidth : menu ? kMenuWidth : BarWidth()), Px(tip ? 32 : menu ? kMenuHeight : kHeight)};
       {
         using namespace Gdiplus;
@@ -268,6 +265,13 @@ namespace recorder {
         } else if (menu) ui::Menu(g, font);
         else ui::Bar(g, font);
       }
+      return size;
+    }
+
+    void Paint(HWND hwnd) {
+      ValidateRect(hwnd, nullptr);
+      if (!s.pixels) return;
+      SIZE size = Render(hwnd == s.menu, hwnd == s.tip);
       POINT origin{};
       BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
       UpdateLayeredWindow(hwnd, nullptr, nullptr, &size, s.buffer, &origin, 0, &blend, ULW_ALPHA);
@@ -480,7 +484,49 @@ namespace recorder {
   }
 
   void CloseToolbar() {
-    if (s.bar) DestroyWindow(s.bar);
+    if (s.bar) {
+      DestroyWindow(s.bar);
+    } else if (s.gdiplus) {  // RenderToolbar's: no window
+      FreeGraphics();
+      Gdiplus::GdiplusShutdown(s.gdiplus);
+      s = {};
+    }
+  }
+
+  bool ToolbarPointer(UINT message, POINT point) {
+    if (s.bar || !s.pixels) return false;
+    const int hit = message == WM_MOUSELEAVE || message == WM_CAPTURECHANGED ? None : Hit(point);
+    s.hover = hit;
+    if (message == WM_LBUTTONDOWN) s.pressed = hit;
+    if (message == WM_LBUTTONUP || message == WM_CAPTURECHANGED) {
+      const int pressed = s.pressed;
+      s.pressed = None;
+      if (hit && hit == pressed) Click(hit);
+    }
+    return s.pressed == Grip;
+  }
+
+  const std::uint32_t* RenderToolbar(int dpi, bool recording, bool paused, int countdown, int delay, bool audio, bool cursor, SIZE& size, int& stride) {
+    if (s.bar || dpi <= 0) return nullptr;
+    Gdiplus::GdiplusStartupInput input;
+    if (!s.gdiplus && Gdiplus::GdiplusStartup(&s.gdiplus, &input, nullptr) != Gdiplus::Ok) return nullptr;
+    if (s.dpi != dpi) {
+      if (s.buffer) FreeGraphics();
+      if (!InitGraphics(dpi)) {
+        CloseToolbar();
+        return nullptr;
+      }
+    }
+    s.recording = recording;
+    s.paused = paused;
+    s.countdown = countdown;
+    s.delay = delay;
+    if (delay) s.lastDelay = delay;
+    s.audio = audio;
+    s.cursor = cursor;
+    size = Render(false, false);
+    stride = Px(kWidth);
+    return reinterpret_cast<const std::uint32_t*>(s.pixels);
   }
 
   void SyncToolbar(HWND game, RECT screenArea, bool recording, bool paused, int countdown, int delay, bool audio, bool cursor) {

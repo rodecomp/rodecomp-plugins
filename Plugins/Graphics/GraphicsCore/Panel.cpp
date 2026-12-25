@@ -336,6 +336,14 @@ namespace enhanced {
     };
   }
 
+  void ClosePanel() {
+    UIWindow* panel = g_windowMgr.LookupWindow(static_cast<WindowId>(kPanelId));
+    if (!panel) return;
+    if (UIWindow* capture = g_windowMgr.Capture(); capture && capture->parent == panel) g_windowMgr.ReleaseCapture();
+    // A modal window keeps it open: hidden, it takes no input until /graphics closes it.
+    if (!g_windowMgr.CloseWindow(kPanelId)) panel->Show(WINDOW_HIDDEN);
+  }
+
   bool InstallPanel(const RoHostApi* host) {
     // The exe's Singleton<CUIRegisterMgr>::GetInstance: the header's inline copy would use its own instance in this DLL.
     g_registerMgr = reinterpret_cast<CUIRegisterMgr* (*)()>(host->Resolve("?GetInstance@?$Singleton@VCUIRegisterMgr@@@@SAPAVCUIRegisterMgr@@XZ"));

@@ -3,12 +3,12 @@
 ?DecodeMessageRot@@YAPADPAD@Z ea1cdee3a8493194
 ?LoadExternalSettings@CSession@@QAEXXZ 885dea1211fd9a08
 ?SetServiceFlags@CSession@@QAEHHH@Z 4852f38d6843e63a
-# source b91aacfd53d22c3b
+# source 8296b4550a14624d
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6APADPAD@Z@ro@@YAPAXP6APADPAD@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@AEHHH@Z@ro@@YAPAXP8CSession@@AEHHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@AEXXZ@ro@@YAPAXP8CSession@@AEXXZ@Z 93e56a5b52f24625
-@ ??$Hook@P6APADPAD@ZP6APAD0@Z@ro@@YA_NPBURoHostApi@@P6APADPAD@Z2AAP6APAD1@ZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6APADPAD@ZP6APAD0@Z@ro@@YA_NPBURoHostApi@@P6APADPAD@Z2AAP6APAD1@ZPBD@Z 3b9af102a5b8e0b1
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -110,10 +110,10 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 69434d0ff81d2f7a
+@ _RoPlugin_Init ea194d27ad655079
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CSession@@AEHHH@ZP8SessionHook@?A@@AEHHH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHHH@ZP8SessionHook@?A@@AEHHH@ZAAP82@AEHHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CSession@@AEHHH@ZP8SessionHook@?A@@AEHHH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHHH@ZP8SessionHook@?A@@AEHHH@ZAAP82@AEHHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?DecodeMessageRotDetour@?A@@YAPADPAD@Z 93e56a5b52f24625
 @ static:?LoadExternalSettingsDetour@SessionHook@?A@@QAEXXZ 50727b907e78a5d1

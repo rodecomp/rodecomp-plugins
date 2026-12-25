@@ -1,7 +1,11 @@
 name = "ResourcePrefetch"
 category = "Performance"
-version = "1.0.0"
+version = "1.1.0"
+unload = "restart"
 description = "Reads and unpacks the files of the next map, and the monster, character and skill files last seen on it, from the game's archives in the background while the map changes, so the game finds them already in memory instead of waiting on the disk. Files are the same bytes the game would read; anything not ready in time is read the game's own way."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

@@ -1,4 +1,9 @@
 name = "TextDrawHooks"
 category = "Interface"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Base plugin: owns the UIWindow::DrawTextAt and UIWindow::DrawRightAlignedText hooks and lets dependent plugins rewrite or skip the text (and position) a window draws."
+
+[[preview]]
+type = "live"
+scene = "interface"

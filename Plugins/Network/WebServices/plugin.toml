@@ -1,8 +1,12 @@
 name = "WebServices"
 category = "Network"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "The address of the server's web service (guild emblems, merchant store backup, user data), the merchant store's paths on it, and opening web pages in your own browser."
 libs = ["shell32.lib"]
+
+[[preview]]
+type = "runtime"
 
 [settings.ServiceUrl]
 type = "string"

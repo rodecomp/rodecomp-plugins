@@ -5,7 +5,7 @@
 ?InitializeState@CGameMode@@QAEXXZ c3221359dbb6d566
 ?Load@TextureCache@@QAEPAVCTexture@@PBDH_N11@Z 4d366775207d17c2
 ?ProcessShortcutKey@UIWindowMgr@@QAE_NH@Z 301c53fbcf34e296
-# source abcb385699876076
+# source 707e1bd5cd3dab22
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AEXXZ@ro@@YAPAXP8CGameMode@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8TextureCache@@AEPAVCTexture@@PBDH_N11@Z@ro@@YAPAXP8TextureCache@@AEPAVCTexture@@PBDH_N11@Z@Z 93e56a5b52f24625
@@ -112,12 +112,13 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 03a4a9dfdebc2acd
+@ _RoPlugin_Init 9f7c45b7a0a1db26
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8TextureCache@@AEPAVCTexture@@PBDH_N11@ZP8TextureCacheHook@?A@@AEPAV2@0H111@Z@ro@@YA_NPBURoHostApi@@P8TextureCache@@AEPAVCTexture@@PBDH_N22@ZP8TextureCacheHook@?A@@AEPAV3@1H222@ZAAP82@AEPAV3@1H222@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV2@H@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV3@H@ZAAP82@AEPAV3@H@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@ZAAP82@AE_NH@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8TextureCache@@AEPAVCTexture@@PBDH_N11@ZP8TextureCacheHook@?A@@AEPAV2@0H111@Z@ro@@YA_NPBURoHostApi@@P8TextureCache@@AEPAVCTexture@@PBDH_N22@ZP8TextureCacheHook@?A@@AEPAV3@1H222@ZAAP82@AEPAV3@1H222@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV2@H@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV3@H@ZAAP82@AEPAV3@H@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@ZAAP82@AE_NH@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?EnsureWindowDetour@WindowMgrHook@?A@@QAEPAVUIWindow@@H@Z 16ac4f589e993964
 @ static:?InitializeStateDetour@GameModeHook@?A@@QAEXXZ 55cb970464815d70

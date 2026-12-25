@@ -22,6 +22,9 @@ namespace {
   };
 }
 
+// Effects already spawned keep their corrected scale: only the hook (removed by the host) remains.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::HookVirtual<&CMsgEffect::SendMsg>(host, &MsgEffectHook::SendMsgDetour, g_sendMsg, kName);
 }

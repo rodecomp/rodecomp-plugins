@@ -1,7 +1,11 @@
 name = "FixNameBalloonFps"
 category = "Performance"
-version = "1.1.2"
+version = "1.2.0"
+unload = "live"
 description = "Stops the name shown over the character under the mouse from being rebuilt and redrawn on every frame: it is redrawn only when its text, colour or icon changes."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

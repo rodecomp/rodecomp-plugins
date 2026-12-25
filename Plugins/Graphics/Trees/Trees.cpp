@@ -91,8 +91,12 @@ namespace trees {
       LookMap looks;
       unsigned frame = ~0u;
     } g_building;
+    std::shared_ptr<LookMap> retainedLeaves;
+    bool capturedCrowns;
     struct Published {
-      LookMap looks;
+      LookMap fresh;
+      std::shared_ptr<const LookMap> retained;
+      const LookMap& Looks() const { return retained ? *retained : fresh; }
       LeafFrame frame;
     } g_published[2];
 
@@ -275,10 +279,11 @@ namespace trees {
     void Publish(void*) {
       Published& out = g_published[RenderLayer_PublishIndex() & 1];
       if (!g_renderer || g_building.frame != g_renderer->frame) g_building.looks.clear();
-      out.looks.swap(g_building.looks);
+      out.retained = RenderLayer_ReplayingWorld() ? retainedLeaves : nullptr;
+      out.fresh.swap(g_building.looks);
       g_building.looks.clear();
       g_building.frame = ~0u;
-      if (out.looks.empty()) return;
+      if (out.Looks().empty()) return;
       out.frame.fog = g_renderer->fog.enabled == 1 && g_renderer->fog.supported;
       out.frame.fogColor[0] = ((g_worldOverlayColor >> 16) & 255) / 255.0f;
       out.frame.fogColor[1] = ((g_worldOverlayColor >> 8) & 255) / 255.0f;
@@ -287,17 +292,22 @@ namespace trees {
     }
 
     bool IsLeaves(const void* command, void*) {
-      const LookMap& looks = g_published[RenderLayer_DrawingIndex() & 1].looks;
+      const LookMap& looks = g_published[RenderLayer_DrawingIndex() & 1].Looks();
       return !looks.empty() && looks.count(static_cast<const RenderCommand*>(RenderLayer_OriginalCommand(command)));
     }
 
     // A frame without leaves: IsLeaves accepts nothing in it.
-    bool HasLeaves(unsigned published, unsigned) { return !g_published[published & 1].looks.empty(); }
+    bool HasLeaves(unsigned published, unsigned) { return !g_published[published & 1].Looks().empty(); }
 
     bool Draw(const RenderLayerDraw& draw, void*) {
       const Published& in = g_published[draw.frame->publishedIndex & 1];
-      const auto found = in.looks.find(static_cast<const RenderCommand*>(RenderLayer_OriginalCommand(draw.command)));
-      return found != in.looks.end() && DrawLeaves(draw, in.frame, found->second);
+      const auto& looks = in.Looks();
+      const auto found = looks.find(static_cast<const RenderCommand*>(RenderLayer_OriginalCommand(draw.command)));
+      return found != looks.end() && DrawLeaves(draw, in.frame, found->second);
+    }
+
+    void Edges(const RenderLayerFrame& target, RenderLayerStage, void*) {
+      DrawLeafEdges(target, g_published[target.publishedIndex & 1].frame);
     }
 
     void Release(reshade::api::device* device, void*) { ReleaseLeafEffect(device); }
@@ -313,13 +323,38 @@ namespace trees {
 
   extern "C" TREES_API unsigned Trees_Crowns(TreesCrown* out, unsigned most) { return CrownsNow(out, most); }
 
+  void UninstallTrees() {
+    g_leafy.clear();
+    g_inputs = {};
+    g_building = {};
+    retainedLeaves.reset();
+    capturedCrowns = false;
+    for (Published& published : g_published) published = {};
+    g_crowns = {};
+  }
+
   bool InstallTrees(const RoHostApi* host) {
     if (!ro::HookVirtual<&C3dActorV1::Draw>(host, &ActorV1Hook::DrawDetour, g_drawV1, kName) ||
         !ro::HookVirtual<&C3dActorV2::Draw>(host, &ActorV2Hook::DrawDetour, g_drawV2, kName))
       return false;
-    if (!RenderLayer_AddDrawCallback(&Draw, nullptr, &IsLeaves)) return false;
+    if (!RenderLayer_AddSnapshot({
+            [](auto retained) {
+              capturedCrowns = g_crowns.frame == g_renderer->frame;
+              if (!retainedLeaves || retainedLeaves.use_count() > 1) retainedLeaves = std::make_shared<LookMap>();
+              retainedLeaves->clear();
+              if (g_building.frame == g_renderer->frame) {
+                for (const auto& entry : g_building.looks)
+                  if (const auto* key = retained(entry.first)) retainedLeaves->emplace(static_cast<const RenderCommand*>(key), entry.second);
+              }
+              return true;
+            }, nullptr, [] { if (capturedCrowns) g_crowns.frame = g_renderer->frame; }, nullptr, nullptr, Draw}) ||
+        !RenderLayer_AddDrawCallback(&Draw, nullptr, &IsLeaves)) return false;
     RenderLayer_SetDrawDemand(&Draw, &HasLeaves);
     if (!g_settings.Looks()) return true;
+    if (!RenderLayer_AddStageCallback(&Edges, nullptr)) return false;
+    RenderLayer_SetStageDemand(&Edges, [](unsigned published, unsigned stage) {
+      return stage == RenderLayerStage_Opaque && HasLeaves(published, stage);
+    });
     PrepareLeafEffect();
     return RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddReleaseCallback(&Release, nullptr);
   }

@@ -50,6 +50,9 @@ namespace {
   }
 }
 
+// Only the hook, which the host removes.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::Hook(host, &CleanupUnhandledExceptionHandler, &CleanupHook, g_original, kName);
 }

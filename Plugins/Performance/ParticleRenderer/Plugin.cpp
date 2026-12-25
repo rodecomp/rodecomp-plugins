@@ -6,10 +6,8 @@
 //   the viewport (1-pixel margin) covers no pixel on any renderer: it is not queued. The command,
 //   its fog and its draw are saved; the picture, destination alpha included, is the same. Sprite cells
 //   (CRenderObject::DrawQuad) are culled by the game itself already.
-// - GroupAdditive (DirectX 9 only): CRendererDX9::DrawDepthQueue (hooked) for additiveQueue sorts the glowing effects by
-//   texture (stable) instead of by depth, so runs of one texture are drawn back to back. That queue is drawn with
-//   ONE/ONE blending, no depth writes and no fog: each draw adds non-negative values, which saturating addition
-//   accumulates the same in any order. The plugin renderers (RendererCore) batch that queue themselves.
+// - GroupAdditive: all renderers sort additiveQueue by its float key. Group by texture there, without changing
+//   vertex depth or the separate depth-sorted effects. ONE/ONE blending without depth writes permits reordering.
 // - ParticleDensity below 100: CEffectPrim::Render (hooked) skips drawing a fixed share of the sprite particles
 //   (PP_3DPARTICLE family, the kinds a crowd spawns by the thousand), chosen by a hash of the particle so the same ones
 //   stay hidden from frame to frame (no flicker). They still move, age and end exactly as before.
@@ -22,7 +20,6 @@
 #include "Contents/Effects/Core/EffectPrimId.h"
 #include "Contents/Effects/Primitives/EffectPrim.h"
 #include "Contents/Effects/Primitives/EffectPrimitiveState.h"
-#include "Render/DX9/RendererDX9.h"
 #include "Render/Primitives/RenderPrimitive.h"
 #include "Render/Primitives/RenderQueues.h"
 #include "Render/Renderer.h"
@@ -31,15 +28,14 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <functional>
+#include <bit>
 #include <iterator>
-#include <vector>
 
 namespace {
   constexpr const char* kName = "ParticleRenderer";
 
   void (CRenderer::*g_submitTriangle)(RenderTriangle&, int);
-  void (CRendererDX9::*g_drawDepthQueue)(bool, std::vector<DepthPrimitive>&);
+  void (CRenderer::*g_submit)(RenderCommand*, int);
   void (CEffectPrim::*g_render)(int);
   bool g_cull, g_group;
   unsigned g_density = 100;
@@ -51,6 +47,17 @@ namespace {
   bool Before(float a, float b, float c) { return a < -1.0f && b < -1.0f && c < -1.0f; }
 
   struct RendererHook : CRenderer {
+    void SubmitDetour(RenderCommand* command, int flags) {
+      const auto before = additiveQueue.size();
+      (this->*g_submit)(command, flags);
+      if (!g_group || additiveQueue.size() <= before || additiveQueue.back().primitive != command || !OptimizeSwitch_Enabled()) return;
+
+      // Encode the aligned x86 address as a unique positive normal float, not a rounded numeric cast.
+      static_assert(sizeof(std::uintptr_t) == 4);
+      const auto image = reinterpret_cast<std::uintptr_t>(command->texture);
+      additiveQueue.back().depth = std::bit_cast<float>(0x00800000u + (image >> 2));
+    }
+
     void SubmitTriangleDetour(RenderTriangle& triangle, int flags) {
       if (g_cull && OptimizeSwitch_Enabled()) {
         const RenderVertex* v = triangle.vertices;
@@ -63,18 +70,6 @@ namespace {
         }
       }
       (this->*g_submitTriangle)(triangle, flags);
-    }
-  };
-
-  struct RendererDX9Hook : CRendererDX9 {
-    void DrawDepthQueueDetour(bool sort, std::vector<DepthPrimitive>& queue) {
-      if (g_group && sort && &queue == &this->additiveQueue && OptimizeSwitch_Enabled()) {
-        std::stable_sort(queue.begin(), queue.end(), [](const DepthPrimitive& a, const DepthPrimitive& b) {
-          return std::less<const CTexture*>{}(a.primitive->texture, b.primitive->texture);
-        });
-        return (this->*g_drawDepthQueue)(false, queue);
-      }
-      (this->*g_drawDepthQueue)(sort, queue);
     }
   };
 
@@ -113,7 +108,7 @@ namespace {
      [](CGameMode&) { return int(g_density); }, [](CGameMode&, int v) { g_density = unsigned(std::clamp(v, 25, 100)); }},
     {L"Skip off-screen effect sprites", ControlKind::Toggle, nullptr, 0, 1,
      [](CGameMode&) { return int(g_cull); }, [](CGameMode&, int v) { g_cull = v != 0; }},
-    {L"Group glowing effects by image (DirectX 9)", ControlKind::Toggle, nullptr, 0, 1,
+    {L"Group glowing effects by image", ControlKind::Toggle, nullptr, 0, 1,
      [](CGameMode&) { return int(g_group); }, [](CGameMode&, int v) { g_group = v != 0; }},
     {L"Restore saved values", ControlKind::Action, nullptr, 0, 0, nullptr, [](CGameMode&, int) {
        g_density = g_initialDensity, g_cull = g_initialCull, g_group = g_initialGroup;
@@ -141,7 +136,11 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
   return text;
 }
 
+// Only the hooks remain; the panel is withdrawn until the next Init.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_ready = false; }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_ready = false;
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
@@ -151,12 +150,12 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   const long long density = host->SettingInt(kName, "ParticleDensity");
   g_density = g_initialDensity = static_cast<unsigned>(density < 25 ? 25 : density > 100 ? 100 : density);
   if (!ro::Hook(host, &CRenderer::SubmitTriangle, &RendererHook::SubmitTriangleDetour, g_submitTriangle, kName) ||
-      !ro::Hook(host, &CRendererDX9::DrawDepthQueue, &RendererDX9Hook::DrawDepthQueueDetour, g_drawDepthQueue, kName) ||
+      !ro::Hook(host, &CRenderer::Submit, &RendererHook::SubmitDetour, g_submit, kName) ||
       !ro::HookVirtual<&CEffectPrim::Render>(host, &PrimHook::RenderDetour, g_render, kName)) {
     return false;
   }
   g_ready = true;
   host->Log("%s: off-screen culling %s, additive grouping %s, particle density %u%%", kName, g_cull ? "on" : "off",
-            g_group ? "on (DirectX 9)" : "off", g_density);
+            g_group ? "on" : "off", g_density);
   return true;
 }

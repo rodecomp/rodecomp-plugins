@@ -809,6 +809,18 @@ bool Install(const RoHostApi* host) {
   }
   return true;
 }
+void Uninstall() {
+  Show(false);
+  if (g_window) {
+    DestroyWindow(g_window);
+    g_window = nullptr;
+  }
+  UnregisterClassW(L"RoMapDebugInspector", GetModuleHandleW(L"MapDebug.dll"));
+  for (HFONT* font : {&g_font, &g_bold, &g_mono, &g_title, &g_small}) {
+    if (*font) DeleteObject(*font);
+    *font = nullptr;
+  }
+}
 bool Shown() { return g_shown; }
 void Show(bool shown) {
   g_shown = shown && CreateInspector();

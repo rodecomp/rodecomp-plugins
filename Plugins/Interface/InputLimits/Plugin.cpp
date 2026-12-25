@@ -187,6 +187,9 @@ namespace {
   };
 }
 
+// Only the hooks remain, which the host removes; their state is scoped to one detour call.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

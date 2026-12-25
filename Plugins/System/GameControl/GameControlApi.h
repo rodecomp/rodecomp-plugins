@@ -17,8 +17,8 @@ namespace gamecontrol {
   };
 
 
-  // Process-lifetime UTF-16 descriptors, registered at init. Callbacks run on
-  // the game thread only, with a ready world. No UI or JSON objects cross DLLs.
+  // UTF-16 descriptors, registered at init and valid until the provider unloads. Callbacks run
+  // on the game thread only, with a ready world. No UI or JSON objects cross DLLs.
   enum class ControlKind { Choice, Toggle, Range, Action, Time }; // Time: minutes 0..1439
   struct PanelControl {
     const wchar_t* label;
@@ -39,9 +39,13 @@ namespace gamecontrol {
   extern "C" GAMECONTROL_API bool GameControl_PanelVisible(const ExtensionPanel* panel);
   // Game thread: show the palette on the provider's page, without activating a second window.
   extern "C" GAMECONTROL_API bool GameControl_ShowPanel(const ExtensionPanel* panel);
+  // (2.4.0) Removes everything the calling plugin registered; a dependent with unload = "live" calls it from
+  // RoPlugin_Shutdown.
+  extern "C" GAMECONTROL_API void GameControl_RemoveAll();
 
   // Optional providers export this getter instead of importing GameControl.
-  // Called on first open, after plugin initialisation, regardless of load order.
+  // Called on first open, after plugin initialisation, regardless of load order, and again after any plugin
+  // is loaded or unloaded: the panel and what it points to only need to stay valid until then.
   using GetPanel = const ExtensionPanel* (*)();
   inline constexpr char kPanelExport[] = "GameControl_GetPanelV1";
 

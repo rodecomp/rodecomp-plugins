@@ -1,11 +1,21 @@
 name = "RealTimeShadows"
 category = "Graphics"
-version = "3.3.2"
+version = "3.7.2"
+unload = "live"
 description = "Replaces the game's shadows with soft shadows from terrain, buildings, trees and characters, on renderers that support graphics effects. Uses the map's light or follows the sun and moon with DayNightCycle. On by default when enabled."
 
+[[preview]]
+type = "comparison"
+before = "preview/before.webp"
+after = "preview/after.webp"
+
+[[preview]]
+type = "live"
+scene = "village"
+
 [dependencies]
-GraphicsCore = "^1.0.0"
-RenderLayer = "^0.8.0"
+GraphicsCore = "^1.11.0"
+RenderLayer = "^0.8.12"
 OptimizeSwitch = "^2.0.0"
 
 [vendor]
@@ -28,6 +38,15 @@ default = 0.15
 min = 0.0
 max = 2.0
 step = 0.1
+
+[settings.Contact]
+type = "float"
+label = "Shadow contact"
+description = "Tightens shadows at feet and building edges. Lower it if dark specks appear on slopes."
+default = 0.0
+min = 0.0
+max = 1.0
+step = 0.05
 
 [settings.NormalRadius]
 type = "float"

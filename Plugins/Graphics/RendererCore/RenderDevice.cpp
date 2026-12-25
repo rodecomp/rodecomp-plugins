@@ -208,9 +208,17 @@ void RenderDevice::Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* 
 
 // DrawQueues holds the device lock for these scene-only fast paths.
 static AlphaSprites alphaSprites;
+static HMODULE alphaSpritesOwner;
 
 void RendererCore_SetAlphaSprites(AlphaSprites draw) {
   alphaSprites = draw;
+  alphaSpritesOwner = CallerCore(_ReturnAddress());
+}
+
+void ForgetAlphaSpritesOf(HMODULE owner) {
+  if (alphaSpritesOwner != owner) return;
+  alphaSprites = nullptr;
+  alphaSpritesOwner = nullptr;
 }
 
 bool RenderDevice::DrawAlphaSprites(const SpriteSource* sprites, UINT count) {

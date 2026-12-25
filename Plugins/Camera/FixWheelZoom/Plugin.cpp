@@ -59,3 +59,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::Hook(host, &CMouse::Message, &MouseHook::Message, g_originalMessage, kName) &&
          ro::Hook(host, &CGameMode::ProcessMouseWheel, &GameModeHook::ProcessMouseWheel, g_originalProcessMouseWheel, kName);
 }
+
+// Both detours restore g_mouse.wheel before returning, so only the hooks (removed by the host) remain.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}

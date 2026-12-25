@@ -41,6 +41,14 @@ namespace {
   };
 }
 
+// Clears the repeating hotkey this plugin set from a CZ_USE_SKILL2, unless one of the game's automatic skills
+// (options 2, 21, 23: AutomaticSkills::ActiveOption) is running, whose hotkey the game set itself.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_session.m_options.Get(2) == 0 && g_session.m_options.Get(21) == 0 && g_session.m_options.Get(23) == 0) {
+    g_session.automaticSkillHotkey = 0;
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::Hook(host, &CConnection::Send, &ConnectionHook::SendDetour, g_send, kName) &&
          ro::Hook(host, &UIWindowMgr::ProcessKeyDown, &WindowMgrHook::ProcessKeyDownDetour, g_processKeyDown, kName);

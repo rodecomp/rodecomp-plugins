@@ -49,6 +49,14 @@ RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return critters::g_installed ? &critters::panel : nullptr;
 }
 
+// RenderLayer drops the callbacks and runs Release (the effect's GPU objects); the creatures are dropped.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  using namespace critters;
+  RenderLayer_RemoveAll();
+  UninstallCritters();
+  g_installed = false;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using namespace critters;
   if (host->version < 6) return false;

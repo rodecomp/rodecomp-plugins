@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <windows.h>
 
 namespace recorder {
@@ -12,4 +13,6 @@ namespace recorder {
   bool Selecting();
   bool OutlineBounds(RECT& screenArea);
   void CloseAreaOverlay();
+  // The manager's preview: the outline as BGRA into dc's top-down bitmap, which is exactly the area's size.
+  void RenderOutline(HDC dc, std::uint32_t* pixels, int width, int height, int dpi, const Area& area, bool recording);
 }

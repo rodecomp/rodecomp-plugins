@@ -6,6 +6,9 @@ namespace enhanced {
   bool g_smoothAnimations;
 }
 
+// GraphicsCore drops the setting; the host removes the Update hook, so models go back to the game's pose next frame.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { enhanced::GraphicsCore_RemoveAll(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using namespace enhanced;
   static constexpr SettingInfo setting{"SmoothAnimations", "Smooth map animations", Kind::Toggle, 0.0f, 0.0f, nullptr, 0};

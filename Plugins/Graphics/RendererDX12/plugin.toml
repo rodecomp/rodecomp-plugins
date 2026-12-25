@@ -1,11 +1,16 @@
 name = "RendererDX12"
 category = "Graphics"
-version = "5.3.0"
+version = "5.7.2"
+unload = "restart"
 description = "Adds DirectX 12 to Settings > Graphics > Graphics API. If DirectX 12 cannot start, the game uses DirectX 9."
 libs = ["d3d12.lib", "dxgi.lib", "d3dcompiler.lib", "user32.lib", "winmm.lib"]
 
+[[preview]]
+type = "live"
+scene = "plaza"
+
 [dependencies]
-RendererCore = "^4.0.0"
+RendererCore = "^4.3.0"
 
 [settings.PresentationRate]
 type = "int"

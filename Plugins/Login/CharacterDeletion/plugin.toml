@@ -1,10 +1,15 @@
 name = "CharacterDeletion"
 category = "Login"
-version = "1.0.1"
+version = "1.1.0"
+unload = "live"
 description = "Character deletion on the selection screen: confirm with the account e-mail on every service type, and show the wait as a countdown."
 
+[[preview]]
+type = "live"
+scene = "login"
+
 [dependencies]
-TextDrawHooks = "^1.0.0"
+TextDrawHooks = "^1.2.0"
 
 [settings.UseEmail]
 type = "bool"

@@ -456,6 +456,15 @@ namespace {
   }
 }
 
+// WindowFrame drops the drag callbacks; the hooks go with the host. A resize already applied stays (the game saves it).
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  WindowFrame_RemoveAll();
+  g_ratio = 0;
+  g_shape = Shape::KeepRatio;
+  g_minClientWidth = kDefaultMinWidth;
+  g_minClientHeight = kGameSmallestHeight;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

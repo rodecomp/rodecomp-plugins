@@ -169,6 +169,10 @@ namespace {
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_hooked ? &panel : nullptr; }
 
+// Only the hooks remain, which the host removes; the windows they moved belong to the game mode. g_hooked is cleared
+// so a later load with every option off shows no panel.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_hooked = false; }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

@@ -17,6 +17,7 @@
 //   longer has: no version gate, "/account:" is decrypted but never searched, no client-plugin loader.)
 // - ShortcutsInWine: UIWindowMgr::ProcessShortcutKey refuses hotkeys while session option 5 is positive.
 //   Temporarily clear that gate, preserving any update the original makes during the call.
+// Restart-only: the registry, debugger and command-line checks run in WinMain at startup, so a live load would silently not apply them.
 #include "RoPlugin.h"
 
 #include "Client/Session/Session.h"

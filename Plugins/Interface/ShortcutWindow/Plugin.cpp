@@ -22,6 +22,9 @@
 //   ProcessShortcutKey and only reaches ProcessHotkeyAction. For a repeat (pressed 0) that ProcessShortcutKey takes, the
 //   detour runs it too (NEMO AllowRepeateKeys); a key that is not a shortcut goes on to the original unchanged. Every
 //   hotkey ProcessShortcutKey handles repeats, window toggles (Alt+E...) included, as with NEMO's patch.
+// Loaded into a running game, HideItemBar hides an open bar's buttons at once. Unloading shows the one the game would:
+// the game always makes exactly the enabled button visible (UIButton::Enable). RestoreAfterLoad starts with the next
+// character entered, and is off in the manager's preview, whose sample character must not reach the player's ini.
 #include "RoPlugin.h"
 #include "Contents/Skin/SkinMgr.h"
 #include "Resource/Bitmap/SkinPalette.h"
@@ -196,11 +199,20 @@ namespace {
     }
   };
 
+  bool g_hide;
+
   struct ShortcutHook : UIShortCutWnd {
     void HideButtons() {
       for (UIBitmapButton* button : {this->m_showItems, this->m_hideItems}) {
         if (button != nullptr) {
           button->geometry.visible = 0;
+        }
+      }
+    }
+    void ShowButtons() {
+      for (UIBitmapButton* button : {this->m_showItems, this->m_hideItems}) {
+        if (button != nullptr) {
+          button->Enable(!button->Disabled());
         }
       }
     }
@@ -276,20 +288,26 @@ namespace {
   };
 }
 
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_hide && g_windowMgr.shortCutWnd) {
+    static_cast<ShortcutHook*>(g_windowMgr.shortCutWnd)->ShowButtons();
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
-  const bool restore = host->SettingBool(kName, "RestoreAfterLoad");
+  const bool restore = host->SettingBool(kName, "RestoreAfterLoad") && !GetEnvironmentVariableA("RO_PREVIEW_PARENT", nullptr, 0);
   const bool all = host->SettingBool(kName, "AllItems");
-  const bool hide = host->SettingBool(kName, "HideItemBar");
+  g_hide = host->SettingBool(kName, "HideItemBar");
   const std::int64_t highlight = host->SettingInt(kName, "HighlightColor");
   const bool color = highlight >= 0 && highlight != 0xB4FFB4;
   g_highlight = static_cast<std::uint32_t>(highlight);
   const bool repeat = host->SettingBool(kName, "RepeatHeldKeys");
-  if (!restore && !all && !hide && !color && !repeat) {
-    host->Log("%s: every setting is off, nothing to do", kName);
+  if (!restore && !all && !g_hide && !color && !repeat) {
+    host->Log("%s: every setting that applies here is off, nothing to do", kName);
     return true;
   }
   if (restore) {
@@ -305,7 +323,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     path.resize(length);
     g_file = path.substr(0, path.find_last_of(L"\\/") + 1) + L"ShortcutWindow.ini";
   }
-  return (!restore ||
+  const bool hooked =
+         (!restore ||
           (ro::Hook(host, &CCharacterLinkedUserDataMgr::LoadNormalItemSlots, &UserDataHook::LoadNormalItemSlotsDetour,
                     g_loadNormalItemSlots, kName) &&
            ro::Hook(host, &CCharacterLinkedUserDataMgr::Load, &UserDataHook::LoadDetour, g_load, kName) &&
@@ -316,10 +335,14 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
                    ro::HookVirtual<&UIQuickSlotWnd::DragAndDrop>(host, &QuickSlotHook::DragAndDropDetour, g_quickDragAndDrop,
                                    kName) &&
                    ro::Hook(host, &CSession::LookupClientItemByIdentity, &SessionHook::LookupDetour, g_lookup, kName))) &&
-         (!hide || (ro::HookVirtual<&UIShortCutWnd::OnCreate>(host, &ShortcutHook::OnCreateDetour, g_onCreate, kName) &&
+         (!g_hide || (ro::HookVirtual<&UIShortCutWnd::OnCreate>(host, &ShortcutHook::OnCreateDetour, g_onCreate, kName) &&
                     ro::HookVirtual<&UIShortCutWnd::SendMsg>(host, &ShortcutHook::SendMsgDetour, g_sendMsg, kName))) &&
          (!color || (ro::Hook(host, &CSkinMgr::PaletteColor, &SkinHook::PaletteColorDetour, g_paletteColor, kName) &&
                      ro::HookVirtual<&UIShortCutWnd::Paint>(host, &ShortcutPaintHook::PaintDetour, g_paint, kName) &&
                      ro::HookVirtual<&UIQuickSlotWnd::Paint>(host, &QuickSlotPaintHook::PaintDetour, g_quickPaint, kName))) &&
          (!repeat || ro::Hook(host, &UIWindowMgr::ProcessKeyDown, &KeyHook::ProcessKeyDownDetour, g_processKeyDown, kName));
+  if (hooked && g_hide && g_windowMgr.shortCutWnd) {
+    static_cast<ShortcutHook*>(g_windowMgr.shortCutWnd)->HideButtons();
+  }
+  return hooked;
 }

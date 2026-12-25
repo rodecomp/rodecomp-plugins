@@ -10,9 +10,13 @@
 // MaxWidth / MaxHeight: a larger WIDTH / HEIGHT is lowered to it, 0 for no limit (NEMO LimitMaxResolutionWidth/Height).
 // MinResolution_SmallestHeight / MinResolution_MinWidth (MinResolutionApi.h) tell other plugins that threshold and
 // the width, e.g. a window resizer that must not let the user pick a size the next start would reject.
+// Loaded into a running game, it limits the configured resolution at once (what the settings window shows and the next
+// start uses); the open window keeps its size, as after any resolution change. Unloading puts the game's value back,
+// unless another one was chosen since.
 #include "RoPlugin.h"
 #include "MinResolutionApi.h"
 
+#include "Client/Application/ApplicationWindow.h"
 #include "Client/Session/Session.h"
 #include "Render/DX7/RenderSystemDX7.h"
 
@@ -28,10 +32,18 @@ namespace {
   int g_maxHeight;
 
   void (CSession::*g_loadOptionInfo)();
+  int g_gameWidth, g_gameHeight;      // the game's own configured resolution
+  int g_limitedWidth, g_limitedHeight;  // what the plugin made of it
 
   struct SessionHook : CSession {
     void LoadOptionInfoDetour() {
       (this->*g_loadOptionInfo)();
+      this->Limit();
+      g_viewportWidth = g_configuredScreenWidth;
+      g_viewportHeight = g_configuredScreenHeight;
+    }
+
+    void Limit() {
       int width = this->GetOptionInteger("WIDTH", g_minWidth);
       int height = this->GetOptionInteger("HEIGHT", g_minHeight);
       if (static_cast<unsigned>(height) < static_cast<unsigned>(g_minHeight - kHeightMargin) ||
@@ -45,10 +57,10 @@ namespace {
       if (g_maxHeight > 0 && height > g_maxHeight) {
         height = g_maxHeight;
       }
-      g_configuredScreenWidth = width;
-      g_configuredScreenHeight = height;
-      g_viewportWidth = width;
-      g_viewportHeight = height;
+      g_gameWidth = g_configuredScreenWidth;
+      g_gameHeight = g_configuredScreenHeight;
+      g_configuredScreenWidth = g_limitedWidth = width;
+      g_configuredScreenHeight = g_limitedHeight = height;
     }
   };
 }
@@ -59,6 +71,13 @@ MINRESOLUTION_API int MinResolution_SmallestHeight() {
 
 MINRESOLUTION_API int MinResolution_MinWidth() {
   return g_minWidth;
+}
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_configuredScreenWidth == g_limitedWidth && g_configuredScreenHeight == g_limitedHeight) {
+    g_configuredScreenWidth = g_gameWidth;
+    g_configuredScreenHeight = g_gameHeight;
+  }
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -79,5 +98,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   host->Log("%s: minimum %dx%d, heights from %d kept, width checked %d, maximum %dx%d (0 = none)", kName, g_minWidth,
             g_minHeight, g_minHeight - kHeightMargin, g_checkWidth, g_maxWidth, g_maxHeight);
-  return ro::Hook(host, &CSession::LoadOptionInfo, &SessionHook::LoadOptionInfoDetour, g_loadOptionInfo, kName);
+  if (!ro::Hook(host, &CSession::LoadOptionInfo, &SessionHook::LoadOptionInfoDetour, g_loadOptionInfo, kName)) {
+    return false;
+  }
+  if (hWnd) {  // the game is running: its options are loaded
+    static_cast<SessionHook&>(g_session).Limit();
+  }
+  return true;
 }

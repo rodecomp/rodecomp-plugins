@@ -147,7 +147,21 @@ namespace {
   }
 }
 
+// Hooks are removed by the host. The game's open connection gets Nagle back (the game never sets TCP_NODELAY). Packet
+// id keys already loaded stay with the connection they were loaded for (the server expects them); the game's next
+// Notify(1)/Notify(2), at the next connection, zeroes them as it always does.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (!g_noNagle) return;
+  const SOCKET socket = GetRagConnection().NativeSocket();
+  if (socket != INVALID_SOCKET) {
+    const BOOL noDelay = FALSE;
+    setsockopt(socket, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&noDelay), sizeof(noDelay));
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_noNagle = g_proxy = false;
+  g_firstAddress.S_un.S_addr = 0;
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;

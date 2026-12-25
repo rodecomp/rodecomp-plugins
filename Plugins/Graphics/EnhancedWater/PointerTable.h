@@ -41,6 +41,17 @@ namespace enhanced {
 
     bool empty() const { return entries_.empty(); }
 
+    template <class Visit>
+    void ForEach(Visit visit) const {
+      for (const auto& entry : entries_) visit(entry.second);
+    }
+
+    void Retain(PointerTable& out, const void* (*retained)(const void*)) const {
+      out.clear();
+      for (const auto& entry : entries_)
+        if (const auto* key = retained(entry.first)) out[key] = entry.second;
+    }
+
     void clear() {
       if (entries_.empty()) return;
       std::fill(slots_.begin(), slots_.end(), 0u);

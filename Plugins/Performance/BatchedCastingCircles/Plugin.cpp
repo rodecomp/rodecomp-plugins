@@ -41,6 +41,7 @@
 // triangles at SubmitTriangle instead of queueing them, and compares them bit for bit with the batched ones (and, for
 // ground auras, the slots the original writes); logged once a second. Verification turns culling and reuse off; with
 // ParticleRenderer's off-screen culling on, the original's off-screen triangles are not captured, so verify with it off.
+// Restart-only: SimulationClock keeps its BatchedCastingCircles_FinishGeometry export without depending on it.
 #include "RoPlugin.h"
 #include "OptimizeSwitchApi.h"
 

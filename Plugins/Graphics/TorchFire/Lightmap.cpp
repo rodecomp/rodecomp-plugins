@@ -36,6 +36,14 @@ namespace torchfire {
     void (GroundGeometry::*g_build)(CGndRes&, const float*, const float*, const float*);
     std::atomic<bool> g_baked{false};
 
+    // What the bake changed on the current map's ground, as the game built it, for UnbakeTorches.
+    struct Unbaked {
+      GroundGeometry* ground = nullptr;
+      std::vector<std::pair<int, std::vector<uint32_t>>> atlases;  // atlas index, its pixels without the torches
+      std::vector<std::pair<int, GroundLightmap>> lightmaps;       // lightmap index, its colours without the torches
+      std::vector<std::array<unsigned char, 3>> cells;             // every cell's colour, in cell order
+    } g_unbaked;
+
     struct Torch {
       float x, y, z;
     };
@@ -72,6 +80,7 @@ namespace torchfire {
       void BuildDetour(CGndRes& resource, const float* direction, const float* diffuse, const float* ambient) {
         (this->*g_build)(resource, direction, diffuse, ambient);
         g_baked = false;
+        g_unbaked = {};
         if (g_settings.light <= 0 || !RenderLayer_Active()) return;
         const std::vector<Torch> torches = MapTorches();
         GroundLightmapSet& set = this->lightmapSet;
@@ -142,9 +151,12 @@ namespace torchfire {
         std::vector<int> order(lit.size());
         for (size_t i = 0; i < order.size(); ++i) order[i] = static_cast<int>(i);
         std::sort(order.begin(), order.end(), [&](int a, int b) { return lit[a] < lit[b]; });
-        std::vector<uint32_t> pixels(kAtlasSide * kAtlasSide);
+        std::vector<uint32_t> pixels(kAtlasSide * kAtlasSide), original(kAtlasSide * kAtlasSide);
         std::array<unsigned char, 256> decoded;
         int atlases = 0;
+        g_unbaked.ground = this;
+        g_unbaked.cells.reserve(this->cells.size());
+        for (const GroundCell& cell : this->cells) g_unbaked.cells.push_back({cell.color[0], cell.color[1], cell.color[2]});
         for (size_t k = 0; k < order.size();) {
           const int atlas = lit[order[k]] / kTilesPerAtlas;
           const int first = atlas * kTilesPerAtlas, count = std::min(kTilesPerAtlas, set.lightmapCount - first);
@@ -156,15 +168,17 @@ namespace torchfire {
             const int column = tile % 32, row = tile / 32;
             for (int pixel = 0; pixel < kTile * kTile; ++pixel) {
               unsigned char* rgb = &decoded[64 + pixel * 3];
+              const size_t at = (row * kTile + pixel / kTile) * kAtlasSide + column * kTile + pixel % kTile;
+              original[at] = (uint32_t(decoded[pixel]) << 24) | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
               if (add)
                 for (int c = 0; c < 3; ++c)
                   rgb[c] = static_cast<unsigned char>(std::min(255.0f, rgb[c] + strength * kColour[c] * add[pixel] + 0.5f));
-              pixels[(row * kTile + pixel / kTile) * kAtlasSide + column * kTile + pixel % kTile] =
-                (uint32_t(decoded[pixel]) << 24) | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
+              pixels[at] = (uint32_t(decoded[pixel]) << 24) | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
             }
             if (!add) continue;
             // The colours the game reads off a tile (the models' light, GroundGeometry::LightmapSample) follow.
             GroundLightmap& map = set.lightmaps[first + tile];
+            g_unbaked.lightmaps.emplace_back(first + tile, map);
             std::copy_n(&decoded[172], 3, map.color);
             const unsigned samples[4] = {9, 13, 41, 45};
             for (int corner = 0; corner < 4; ++corner) {
@@ -177,6 +191,7 @@ namespace torchfire {
           if (atlas < static_cast<int>(set.lightmapTextures.size()) && set.lightmapTextures[atlas]) {
             // As TextureCache::Upload fills it when the map loads (option 0).
             set.lightmapTextures[atlas]->Upload(0, 0, kAtlasSide, kAtlasSide, pixels.data(), 0, 0);
+            g_unbaked.atlases.emplace_back(atlas, original);
             ++atlases;
           }
         }
@@ -197,5 +212,24 @@ namespace torchfire {
 
   bool TorchesBaked() {
     return g_baked;
+  }
+
+  void ForgetBake() {
+    g_unbaked = {};
+    g_baked = false;
+  }
+
+  void UnbakeTorches() {
+    Unbaked& u = g_unbaked;
+    if (u.ground) {
+      GroundLightmapSet& set = u.ground->lightmapSet;
+      for (const auto& [atlas, pixels] : u.atlases)
+        if (atlas < static_cast<int>(set.lightmapTextures.size()) && set.lightmapTextures[atlas])
+          set.lightmapTextures[atlas]->Upload(0, 0, kAtlasSide, kAtlasSide, pixels.data(), 0, 0);
+      for (const auto& [index, map] : u.lightmaps) set.lightmaps[index] = map;
+      for (size_t i = 0; i < u.cells.size() && i < u.ground->cells.size(); ++i)
+        std::copy_n(u.cells[i].data(), 3, u.ground->cells[i].color);
+    }
+    ForgetBake();
   }
 }

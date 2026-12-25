@@ -1,8 +1,12 @@
 name = "SystemTweaks"
 category = "System"
-version = "1.3.2"
+version = "1.3.5"
+unload = "restart"
 description = "Registry settings under HKEY_CURRENT_USER instead of HKEY_LOCAL_MACHINE, no reaction to an attached debugger, starting without the launcher's argument, and working hotkeys under Wine."
 libs = ["advapi32.lib"]
+
+[[preview]]
+type = "runtime"
 
 [settings.HKLMtoHKCU]
 type = "bool"

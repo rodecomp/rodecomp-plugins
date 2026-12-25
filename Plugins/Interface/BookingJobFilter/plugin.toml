@@ -1,7 +1,12 @@
 name = "BookingJobFilter"
 category = "Interface"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Blanks chosen jobs in the party booking window's job filter."
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.JobMessageIds]
 type = "list"

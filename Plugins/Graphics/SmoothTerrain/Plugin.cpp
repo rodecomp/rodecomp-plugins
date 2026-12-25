@@ -1,6 +1,8 @@
 // LoadMapEffects runs after ground, water and model placement, before deferred loading starts.
 // Build immutable visual patches there. DrawLightmapped uses them on the native path; RendererCore,
 // RealTimeShadows and EnhancedWater read the same patches when populating their own caches.
+// Loaded into a running game, it applies from the next map load. Nothing of the game is changed: without the plugin
+// the original quads are drawn again. Its readers look the export up for each pass over the ground (Terrain).
 #include "RoPlugin.h"
 #include "SmoothTerrainApi.h"
 #include "Contents/Ground/GroundGeometry.h"
@@ -314,6 +316,8 @@ extern "C" __declspec(dllexport) const TerrainPatch* SmoothTerrain_PatchV2(const
   const auto it = g_patches.find(top);
   return it == g_patches.end() ? nullptr : &it->second;
 }
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_host = host;

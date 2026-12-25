@@ -8,6 +8,7 @@
 #include <dxgi1_5.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -18,6 +19,34 @@
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
+
+namespace {
+  constexpr unsigned spriteFilter = 1, worldFilter = 2;
+  std::atomic<unsigned> magnification{0};
+  std::atomic<SpriteScaler> spriteScaler{SpriteScaler::Sharp};
+  HMODULE scalerOwner, magnificationOwner;  // RendererDX12_RemoveAll puts the defaults back for these
+}
+
+void RendererDX12_SetSpriteScaler(SpriteScaler scaler) {
+  spriteScaler.store(scaler, std::memory_order_relaxed);
+  scalerOwner = CallerDX12(_ReturnAddress());
+}
+
+void RendererDX12_SetMagnification(bool sprites, bool world) {
+  magnification.store((sprites ? spriteFilter : 0u) | (world ? worldFilter : 0u), std::memory_order_relaxed);
+  magnificationOwner = CallerDX12(_ReturnAddress());
+}
+
+void ForgetMagnificationDX12(HMODULE owner) {
+  if (scalerOwner == owner) {
+    spriteScaler.store(SpriteScaler::Sharp, std::memory_order_relaxed);
+    scalerOwner = nullptr;
+  }
+  if (magnificationOwner == owner) {
+    magnification.store(0, std::memory_order_relaxed);
+    magnificationOwner = nullptr;
+  }
+}
 
 namespace {
   bool Diagnostics(unsigned flag = DiagActive) {
@@ -192,6 +221,68 @@ float4 SampleStage(TEXTURE_ARG source, uint address, float2 uv) {
   return linearFilter ? TEXTURE(source).Sample(linearWrap, uv) : TEXTURE(source).Sample(pointWrap, uv);
 }
 
+// Explicit LOD inside the footprint-dependent branch. Preserve wrap, clamp and transparent border.
+float4 Tap(TEXTURE_ARG source, uint mode, float2 uv) {
+  if (mode == 3) return TEXTURE(source).SampleLevel(linearClamp, uv, 0);
+  if (mode == 4) return TEXTURE(source).SampleLevel(linearBorder, uv, 0);
+  return TEXTURE(source).SampleLevel(linearWrap, uv, 0);
+}
+
+float4 Associated(float4 c) { return float4(c.rgb * c.a, c.a); }
+
+float4 Magnify(TEXTURE_ARG source, TEXTURE_ARG scaled, uint address, float2 uv) {
+  uint filterId = address >> 16;
+  [branch] if (!filterId) return SampleStage(source, address, uv);
+  uint w, h;
+  TEXTURE(source).GetDimensions(w, h);
+  float2 size = float2(w, h);
+  float2 dx = ddx(uv) * size, dy = ddy(uv) * size;
+  float footprint = max(dot(dx, dx), dot(dy, dy));
+  // Fade into the game's own sampler near 1:1, without sampling it at high magnification.
+  float amount = 1 - smoothstep(0.444444, 1.0, footprint);
+  float4 nativeColor = 0;
+  [branch] if (amount < 1) {
+    // Game resources have one mip; explicit LOD avoids undefined derivatives in divergent quads.
+    uint m = address & 255;
+    if (address & 256) nativeColor = Tap(source, m, uv);
+    else if (m == 3) nativeColor = TEXTURE(source).SampleLevel(pointClamp, uv, 0);
+    else if (m == 4) nativeColor = TEXTURE(source).SampleLevel(pointBorder, uv, 0);
+    else nativeColor = TEXTURE(source).SampleLevel(pointWrap, uv, 0);
+    if (amount == 0) return nativeColor;
+  }
+  uint mode = address & 255;
+  // Sprite draws have a spare second slot. An uncached page repeats the original slot.
+  [branch] if (filterId == 3) {
+    uint sw, sh;
+    TEXTURE(scaled).GetDimensions(sw, sh);
+    if (sw == w * 3 && sh == h * 3) return lerp(nativeColor, Tap(scaled, mode, uv), amount);
+    filterId = 1;
+  }
+  float2 p = uv * size - 0.5, f = frac(p), stepUV = 1 / size;
+  float2 a = (floor(p) + 0.5) * stepUV, b = a + stepUV;
+  float4 result;
+  [branch] if (filterId == 1) {
+    // Sharp bilinear: restrict each pixel transition to one screen pixel. Interpolate coverage
+    // separately so invisible palette entries cannot colour a silhouette.
+    float2 t = saturate((f - 0.5) / max(abs(dx) + abs(dy), 0.00001) + 0.5);
+    float4 top = lerp(Associated(Tap(source, mode, a)), Associated(Tap(source, mode, float2(b.x,a.y))), t.x);
+    float4 bottom = lerp(Associated(Tap(source, mode, float2(a.x,b.y))), Associated(Tap(source, mode, b)), t.x);
+    result = lerp(top, bottom, t.y);
+    result.rgb /= max(result.a, 0.00001);
+  } else {
+    // Catmull-Rom: combine the two positive central weights per axis in hardware (9 taps, not 16).
+    float2 lo = -0.5 * f * (1-f) * (1-f), hi = -0.5 * f * f * (1-f);
+    float2 mid = 1 - lo - hi;
+    float2 right = f * (0.5 + f * (2 - 1.5*f));
+    float2 x0 = a - stepUV, x1 = a + stepUV * right / mid, x2 = b + stepUV;
+    float4 row0 = lo.x*Tap(source,mode,x0) + mid.x*Tap(source,mode,float2(x1.x,x0.y)) + hi.x*Tap(source,mode,float2(x2.x,x0.y));
+    float4 row1 = lo.x*Tap(source,mode,float2(x0.x,x1.y)) + mid.x*Tap(source,mode,x1) + hi.x*Tap(source,mode,float2(x2.x,x1.y));
+    float4 row2 = lo.x*Tap(source,mode,float2(x0.x,x2.y)) + mid.x*Tap(source,mode,float2(x1.x,x2.y)) + hi.x*Tap(source,mode,x2);
+    result = saturate(lo.y*row0 + mid.y*row1 + hi.y*row2);
+  }
+  return lerp(nativeColor, result, amount);
+}
+
 float4 Unpack(uint c) {
   return float4((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, c >> 24) / 255.0;
 }
@@ -261,7 +352,7 @@ float4 Shade(PSIn input, TEXTURE_ARG first, TEXTURE_ARG second) {
   float4 factor = Unpack(misc1.w);
   float4 current = input.diffuse;
   if (stage0a.x > 1) {
-    float4 tex0 = SampleStage(first, stage1b.z, misc0.x == 1 ? input.uv1 : input.uv0);
+    float4 tex0 = Magnify(first, second, stage1b.z, misc0.x == 1 ? input.uv1 : input.uv0);
     // Uniform branches bypass the general DX9 operation interpreter for the game's
     // common texture * diffuse and unmodified texture passes.
     [branch] if (all(stage0a == uint2(4, 2)) && all(stage0b == uint4(0, 4, 2, 0)))
@@ -727,6 +818,10 @@ HRESULT DeviceDX12::InitializeDirect3D(const char* displayDevice) {
                                                     nullptr, IID_PPV_ARGS(&timer->readback)))) {
       timer->lastLog = GetTickCount64();
       m_gpuTimer = std::move(timer);
+      m_profiles = std::make_unique<ProfileHistory>();
+      QueryPerformanceFrequency(&m_profiles->hz);
+      if (SUCCEEDED(m_queue->GetClockCalibration(&m_profiles->gpuOrigin, &m_profiles->cpuOrigin)))
+        m_profiles->ticksPerGpu = double(m_profiles->hz.QuadPart) / m_gpuTimer->frequency;
     }
   }
 
@@ -839,6 +934,12 @@ HRESULT DeviceDX12::Initialize(HWND handle, UINT w, UINT h, const char* display,
     QueryPerformanceFrequency(&hz);
     m_presentInterval = hz.QuadPart / m_presentationRate;
     LogDX12("RendererDX12: rendering uncapped, presenting up to %u times/s", m_presentationRate);
+    char option[2]{};
+    if (!m_offscreen && !(GetEnvironmentVariableA("RENDERERDX12_ASYNCPRESENT", option, 2) && option[0] == '0')) {
+      m_stopPresenter = false;
+      m_presenter = CreateThread(nullptr, 0, &PresenterMain, this, 0, nullptr);
+      LogDX12("RendererDX12: presentation coordinator %s", m_presenter ? "active" : "unavailable, using worker");
+    }
   }
   const HRESULT result = InitializeDirect3D(display);
   if (SUCCEEDED(result)) {
@@ -872,7 +973,13 @@ HRESULT DeviceDX12::Initialize(HWND handle, UINT w, UINT h, const char* display,
 }
 
 bool DeviceDX12::ThreadAllowed() const { return RenderThreadDX12(); }
-void DeviceDX12::Publish(unsigned sequence) { PublishFrameDX12(sequence); }
+void DeviceDX12::Publish(unsigned sequence) {
+  if (m_profiles) {
+    QueryPerformanceCounter(&m_profiles->published[sequence % 4]);
+    RendererCore_WorldRevision(&m_profiles->replay[sequence % 4]);
+  }
+  PublishFrameDX12(sequence);
+}
 // While a frame's queues are drawn, for that frame (its publishers already ran); elsewhere, whether any is registered.
 bool DeviceDX12::HasDrawCallbacks() const {
   return HasDrawCallbacksDX12() && (!drawing.active || DrawsInDX12(drawing.sequence));
@@ -921,6 +1028,11 @@ void DeviceDX12::Close() {
   m_pixelShader.Reset();
   m_vertexShaderLightmapped.Reset();
   m_vertexShader.Reset();
+  m_scaledPages.clear();
+  m_scaledBytes = 0;
+  for (auto& work : m_scaleWork) work = {};
+  for (auto& pso : m_scalePso) pso.Reset();
+  m_scaleFailed = false;
   m_rootSignature.Reset();
   m_pipeline = nullptr;
   m_tableTextures[0] = m_tableTextures[1] = nullptr;
@@ -929,8 +1041,10 @@ void DeviceDX12::Close() {
   m_glyphAtlas = DX12Texture();
   m_glyphSlots.reset();
   m_glyphUnavailable = false;
+  m_opaque = {};
   m_depth = DX12Texture();
   m_scene = DX12Texture();
+  m_postScene = DX12Texture();
   for (DX12Texture& buffer : m_backBuffers) buffer = DX12Texture();
   m_directEnabled = -1;
   m_directFrame = m_directDrawn = m_sceneStale = false;
@@ -1047,7 +1161,11 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
   }
   m_targetBound = false;
   ReleaseTexture(m_scene);
+  if (m_postScene.resource) ReleaseTexture(m_postScene);
   DropRetired(m_frames[m_frame]);
+  FreeTextureDescriptors(m_opaque.colour);
+  FreeTextureDescriptors(m_opaque.depth);
+  m_opaque = {};
   const UINT depthSrv = m_depth.srv;
   m_depth = DX12Texture();
   m_depth.srv = depthSrv;
@@ -1074,6 +1192,9 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
 }
 
 void DeviceDX12::BeginSceneFrame() {
+  m_magnification = magnification.load(std::memory_order_relaxed);
+  BeginScaling();
+  m_sceneCleared = false;
   DiagStageDX12("Runtime:BeginFrame", m_backBuffer, m_fenceValue);
   if (m_directEnabled < 0) {
     char flag[2] = {};
@@ -1564,16 +1685,33 @@ bool DeviceDX12::Submit() {
 bool DeviceDX12::SubmitJob(bool present, bool frame) {
   DiagnosticWork work("Work:SubmitJob");
   if (m_lost || !CheckWorker()) return false;
-  if (m_chunk && m_chunk->size) Publish();
+  OpChunk* tail = DetachChunk();
   // A callback's list ends the frame: it goes after the game's lists, and the worker has no open list to close.
   ID3D12GraphicsCommandList* list = m_list;
+  ID3D12GraphicsCommandList* callback = nullptr;
   if (m_callbackOpen) {
-    CloseCallbackList();
+    callback = CloseCallbackList();
+    if (!callback) return false;
     list = nullptr;
   }
   ++m_fenceValue;
   m_frames[m_frame].fence = m_fenceValue;
-  PublishJob({JobKind::Submit, nullptr, list, nullptr, m_fenceValue, present});
+  auto* profile = frame && m_profiles ? &m_profiles->pending[m_frame] : nullptr;
+  if (profile) {
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    profile->submitted = now.QuadPart;
+    profile->lists = m_frames[m_frame].listsUsed + m_frames[m_frame].callbackListsUsed;
+    profile->resets = profile->lists;
+    profile->closes = profile->lists;
+    profile->fence = m_fenceValue;
+    profile->presented = present;
+  }
+  if (present) m_lastFlip = m_fenceValue;
+  // Pair only full render-only frames, never a flush, capture or swap-chain copy.
+  const bool groupable = frame && !present && m_optimized && !m_earlySubmit && m_presentInterval &&
+                         !m_target && !HasFrameCallbacksDX12() && !m_readbackRequested;
+  PublishJob({JobKind::Submit, tail, list, nullptr, m_fenceValue, present, profile, groupable, false, callback});
   m_list = nullptr;
   const unsigned renders = m_groupedRenders + unsigned(frame);
   m_groupedRenders = 0;
@@ -1590,9 +1728,11 @@ bool DeviceDX12::SubmitJob(bool present, bool frame) {
 void DeviceDX12::PublishJob(const Job& job) {
   AcquireSRWLockExclusive(&m_queueLock);
   m_published.push_back(job);
+  // The sole consumer checks for more work before sleeping under this lock.
+  const bool wake = m_workerSleeping && m_outstanding == 0;
   ++m_outstanding;
   ReleaseSRWLockExclusive(&m_queueLock);
-  WakeConditionVariable(&m_queueWake);
+  if (wake) WakeConditionVariable(&m_queueWake);
 }
 
 ID3D12GraphicsCommandList* DeviceDX12::NextList(std::vector<ComPtr<ID3D12GraphicsCommandList>>& pool, UINT& used) {
@@ -1610,11 +1750,11 @@ ID3D12GraphicsCommandList* DeviceDX12::NextList(std::vector<ComPtr<ID3D12Graphic
 
 // The game's next commands go into a new list after a callback's: the worker resets it once it has closed the
 // previous one on the same allocator.
-void DeviceDX12::BeginGameList() {
+void DeviceDX12::BeginGameList(ID3D12GraphicsCommandList* callback) {
   Frame& frame = m_frames[m_frame];
   ID3D12GraphicsCommandList* list = NextList(frame.lists, frame.listsUsed);
   if (!list) return;
-  PublishJob({JobKind::Begin, nullptr, list, frame.allocator.Get(), 0, false});
+  PublishJob({JobKind::Begin, nullptr, list, frame.allocator.Get(), 0, false, nullptr, false, false, callback});
   m_list = list;
 }
 
@@ -1627,12 +1767,11 @@ void DeviceDX12::OpenCallbackList() {
   m_callbackOpen = true;
 }
 
-void DeviceDX12::CloseCallbackList() {
+ID3D12GraphicsCommandList* DeviceDX12::CloseCallbackList() {
   ID3D12GraphicsCommandList* list = m_list;
   m_callbackOpen = false;
   m_list = nullptr;
-  if (!CheckGpu("closing a callback command list", list->Close())) return;
-  PublishJob({JobKind::Append, nullptr, list, nullptr, 0, false});
+  return CheckGpu("closing a callback command list", list->Close()) ? list : nullptr;
 }
 
 bool DeviceDX12::CheckWorker() {
@@ -1665,11 +1804,19 @@ bool DeviceDX12::WaitForFence(UINT64 value) {
     } count{m_driverFrame, m_window.fenceWaitTicks, waitStart, waitEnd};
     // The worker may not have signalled it yet, or have failed before: then it never will. Only that signal is
     // waited for, not the jobs queued after it (the frame just submitted and its Present).
-    WaitSubmitted(value);
-    if (!CheckWorker()) return false;
+    if (!WaitSubmitted(value)) return false;
     // Submission can take longer than execution. Don't arm and wait on a completed fence.
     done = m_fence->GetCompletedValue();
     if (done >= value) return done != UINT64_MAX || CheckGpu("waiting for the GPU", DXGI_ERROR_DEVICE_REMOVED);
+    // On uncapped frames the last slot can retire during the kernel handoff.
+    // Poll briefly, then use the existing event and device-loss checks.
+    if (m_uncapped && m_optimized) {
+      for (unsigned probe = 0; probe < 4; ++probe) {
+        for (unsigned spin = 0; spin < 32; ++spin) YieldProcessor();
+        done = m_fence->GetCompletedValue();
+        if (done >= value) return done != UINT64_MAX || CheckGpu("waiting for the GPU", DXGI_ERROR_DEVICE_REMOVED);
+      }
+    }
     if (!CheckGpu("arming the GPU fence", m_fence->SetEventOnCompletion(value, m_fenceEvent))) return false;
     for (;;) {
       const DWORD wait = WaitForSingleObject(m_fenceEvent, 5000);
@@ -1695,8 +1842,7 @@ public:
   explicit DirectScope(DeviceDX12& device) : m_device(device), m_previous(device.m_direct) {
     if (!device.m_callbackOpen && !device.m_lost) {
       // The game's list ends here.
-      if (device.m_chunk && device.m_chunk->size) device.Publish();
-      device.PublishJob({JobKind::Close, nullptr, device.m_list, nullptr, 0, false});
+      device.PublishJob({JobKind::Close, device.DetachChunk(), device.m_list, nullptr, 0, false});
       device.OpenCallbackList();
     }
     device.m_direct = true;
@@ -1795,25 +1941,43 @@ DeviceDX12::OpChunk* DeviceDX12::TakeChunk() {
   return chunk;
 }
 
-void DeviceDX12::Publish() {
+// A list's last chunk travels with its close/submit job. Full chunks are still
+// published independently so recording can overlap playback on long lists.
+DeviceDX12::OpChunk* DeviceDX12::DetachChunk() {
+  if (!m_chunk || !m_chunk->size) return nullptr;
   OpChunk* chunk = m_chunk;
   m_chunk = nullptr;
-  PublishJob({JobKind::Replay, chunk, m_list, nullptr, 0, false});
+  return chunk;
 }
 
-void DeviceDX12::WaitSubmitted(UINT64 value) {
+void DeviceDX12::Publish() {
+  PublishJob({JobKind::Replay, DetachChunk(), m_list, nullptr, 0, false});
+}
+
+bool DeviceDX12::WaitSubmitted(UINT64 value) {
   DiagnosticWork work("Work:WaitSubmitted", 0, value);
   AcquireSRWLockExclusive(&m_queueLock);
   while (m_submittedFence < value && SUCCEEDED(m_workerError) && m_outstanding != 0) {
+    ++m_submissionWaiters;
     SleepConditionVariableSRW(&m_idleWake, &m_queueLock, INFINITE, 0);
+    --m_submissionWaiters;
   }
+  // Read the failure while still holding the submission lock. Report it outside
+  // the lock so error handling can safely drain the worker.
+  const HRESULT error = m_workerError;
+  const char* where = m_workerWhere;
   ReleaseSRWLockExclusive(&m_queueLock);
+  return SUCCEEDED(error) || CheckGpu(where, error);
 }
 
 void DeviceDX12::WaitIdle() {
   DiagnosticWork work("Work:WaitIdle");
   AcquireSRWLockExclusive(&m_queueLock);
-  while (m_outstanding != 0) SleepConditionVariableSRW(&m_idleWake, &m_queueLock, INFINITE, 0);
+  while (m_outstanding || m_presentFence) {
+    ++m_idleWaiters;
+    SleepConditionVariableSRW(&m_idleWake, &m_queueLock, INFINITE, 0);
+    --m_idleWaiters;
+  }
   ReleaseSRWLockExclusive(&m_queueLock);
 }
 
@@ -1839,46 +2003,81 @@ void DeviceDX12::Drain() {
 }
 
 DWORD WINAPI DeviceDX12::WorkerMain(void* self) {
+  SetThreadDescription(GetCurrentThread(), L"RendererDX12 worker");
   static_cast<DeviceDX12*>(self)->WorkerLoop();
   return 0;
 }
 
 void DeviceDX12::WorkerLoop() {
   DiagStageDX12("WorkerThread");
+  bool paired = false;
+  DxFrameProfile* previous = nullptr;
   AcquireSRWLockExclusive(&m_queueLock);
   for (;;) {
     if (m_publishedHead == m_published.size()) {
       m_published.clear();
       m_publishedHead = 0;
       if (m_stop) break;
+      // Adjacent callback lists often arrive a few microseconds apart. Give
+      // the producer a bounded handoff window without holding its queue lock.
+      if (m_uncapped) {
+        ReleaseSRWLockExclusive(&m_queueLock);
+        for (unsigned i = 0; i < 96; ++i) YieldProcessor();
+        AcquireSRWLockExclusive(&m_queueLock);
+        if (m_stop || !m_published.empty()) continue;
+      }
+      m_workerSleeping = true;
       SleepConditionVariableSRW(&m_queueWake, &m_queueLock, INFINITE, 0);
+      m_workerSleeping = false;
       continue;
     }
-    const Job job = m_published[m_publishedHead++];
+    Job job = m_published[m_publishedHead++];
+    // Never wait to form a pair. Only defer when the next complete frame is
+    // already queued. Its higher fence retires both slots in submission order.
+    if (job.kind == JobKind::Submit && !paired && job.groupable && !m_earlySubmit) {
+      for (auto i = m_publishedHead; i < m_published.size(); ++i) {
+        if (m_published[i].kind != JobKind::Submit) continue;
+        job.deferSignal = m_published[i].groupable;
+        break;
+      }
+    }
     const bool failed = FAILED(m_workerError);
     ReleaseSRWLockExclusive(&m_queueLock);
     // The lists, the queue and the swap chain stay valid while jobs are outstanding: Resize, Close and StopWorker
     // wait for the worker first.
-    if (!failed) RunJob(job);
+    if (!failed) RunJob(job, previous);
+    if (job.kind == JobKind::Submit) {
+      paired = job.deferSignal;
+      previous = paired ? job.profile : nullptr;
+    }
     AcquireSRWLockExclusive(&m_queueLock);
     if (job.chunk) m_freeChunks.push_back(job.chunk);
-    if (--m_outstanding == 0) WakeAllConditionVariable(&m_idleWake);
+    if (--m_outstanding == 0 && (m_idleWaiters || m_submissionWaiters)) WakeAllConditionVariable(&m_idleWake);
   }
   ReleaseSRWLockExclusive(&m_queueLock);
 }
 
-void DeviceDX12::RunJob(const Job& job) {
+void DeviceDX12::RunJob(const Job& job, DxFrameProfile* previous) {
   DiagnosticWork jobWork("Work:WorkerJob", unsigned(job.kind), job.fence);
   const char* where = nullptr;
   HRESULT hr = S_OK;
-  switch (job.kind) {
-  case JobKind::Replay: {
+  LARGE_INTEGER start, end;
+  if (m_profiles) QueryPerformanceCounter(&start);
+  if (job.profile) job.profile->workerStart = start.QuadPart;
+  if (job.chunk) {
     LONG calls = 0, transitions = 0;
     ReplayChunk(m_device.Get(), job.list, job.chunk->data, job.chunk->size, calls, transitions);
+    if (m_profiles) {
+      QueryPerformanceCounter(&end);
+      ++m_profiles->chunks;
+      m_profiles->replayTicks += end.QuadPart - start.QuadPart;
+    }
     InterlockedExchangeAdd(&m_barrierCalls, calls);
     InterlockedExchangeAdd(&m_transitions, transitions);
-    return;
   }
+  if (job.callback) ExecutePending(job.callback);
+  switch (job.kind) {
+  case JobKind::Replay: return;
   case JobKind::Begin:
     hr = job.list->Reset(job.allocator, nullptr);
     where = "resetting the command list";
@@ -1888,9 +2087,6 @@ void DeviceDX12::RunJob(const Job& job) {
     if (SUCCEEDED(hr)) ExecutePending(job.list);
     where = "closing the command list";
     break;
-  case JobKind::Append:
-    ExecutePending(job.list);
-    return;
   case JobKind::Submit:
     break;
   }
@@ -1910,7 +2106,22 @@ void DeviceDX12::RunJob(const Job& job) {
   if (FAILED(hr)) {
     where = "closing the command list";
   } else {
-    FlushPending();
+    if (!job.deferSignal) FlushPending();
+    // Record before Signal: after it returns the slot may already have retired.
+    if (job.profile) {
+      LARGE_INTEGER now;
+      QueryPerformanceCounter(&now);
+      auto& h = *m_profiles;
+      job.profile->chunks = h.chunks;
+      job.profile->executions = h.executions;
+      job.profile->replayTicks = h.replayTicks;
+      job.profile->executeTicks = h.executeTicks;
+      h.chunks = h.executions = 0;
+      h.replayTicks = h.executeTicks = 0;
+      if (previous) InterlockedExchange64(&previous->signalled, now.QuadPart);
+      if (!job.deferSignal) InterlockedExchange64(&job.profile->signalled, now.QuadPart);
+    }
+    if (job.deferSignal) return;
     DiagnosticWork signalWork("Work:SignalFence", 0, job.fence);
     hr = m_queue->Signal(m_fence.Get(), job.fence);
     InterlockedIncrement(&m_signals);
@@ -1921,25 +2132,18 @@ void DeviceDX12::RunJob(const Job& job) {
       DiagStageDX12("Runtime:SignaledFence", 0, job.fence);
       AcquireSRWLockExclusive(&m_queueLock);
       m_submittedFence = job.fence;
+      if (job.present && m_presenter) {
+        m_presentFence = job.fence;
+        WakeConditionVariable(&m_presentWake);
+      }
+      const bool notify = m_submissionWaiters != 0;
       ReleaseSRWLockExclusive(&m_queueLock);
-      WakeAllConditionVariable(&m_idleWake);
+      if (notify) WakeAllConditionVariable(&m_idleWake);
     }
   }
-  if (SUCCEEDED(hr) && job.present) {
-    // ALLOW_TEARING is only valid with sync interval 0 and not in exclusive fullscreen (this renderer never enters it).
-    LARGE_INTEGER start, end;
-    QueryPerformanceCounter(&start);
-    DiagnosticWork presentWork("Work:Present", m_uncapped ? 0 : 1, m_uncapped && m_swapChainFlags ? DXGI_PRESENT_ALLOW_TEARING : 0);
-    hr = m_uncapped ? m_swapChain->Present(0, m_swapChainFlags ? DXGI_PRESENT_ALLOW_TEARING : 0) : m_swapChain->Present(1, 0);
-    QueryPerformanceCounter(&end);
-    InterlockedExchangeAdd64(&m_presentCpuTicks, end.QuadPart - start.QuadPart);
-    DiagStageDX12("Runtime:PresentResult", unsigned(hr), job.fence);
-    if (m_gpuTimer) InterlockedExchangeAdd64(&m_presentTicks, end.QuadPart - start.QuadPart);
-    if (FAILED(hr)) {
-      where = "presenting";
-    } else if (hr == S_OK) {
-      InterlockedIncrement(&m_presents);
-    }
+  if (SUCCEEDED(hr) && job.present && !m_presenter) {
+    hr = PresentBuffer(job.fence);
+    where = "presenting";
   }
   if (FAILED(hr)) {
     AcquireSRWLockExclusive(&m_queueLock);
@@ -1958,16 +2162,63 @@ void DeviceDX12::ExecutePending(ID3D12CommandList* list) {
   }
   FlushPending();
   DiagnosticWork work("Work:ExecuteCommandLists", 1);
-  m_queue->ExecuteCommandLists(1, &list);
+  ExecuteLists(1, &list);
   InterlockedIncrement(&m_executes);
+}
+
+void DeviceDX12::ExecuteLists(UINT count, ID3D12CommandList** lists) {
+  LARGE_INTEGER begin, end;
+  if (m_profiles) QueryPerformanceCounter(&begin);
+  m_queue->ExecuteCommandLists(count, lists);
+  if (m_profiles) {
+    QueryPerformanceCounter(&end);
+    ++m_profiles->executions;
+    m_profiles->executeTicks += end.QuadPart - begin.QuadPart;
+  }
 }
 
 void DeviceDX12::FlushPending() {
   if (m_pendingLists.empty()) return;
   DiagnosticWork work("Work:ExecuteCommandLists", UINT(m_pendingLists.size()));
-  m_queue->ExecuteCommandLists(UINT(m_pendingLists.size()), m_pendingLists.data());
+  ExecuteLists(UINT(m_pendingLists.size()), m_pendingLists.data());
   InterlockedIncrement(&m_executes);
   m_pendingLists.clear();
+}
+
+HRESULT DeviceDX12::PresentBuffer(UINT64 fence) {
+  LARGE_INTEGER start, end;
+  QueryPerformanceCounter(&start);
+  const UINT flags = m_uncapped && m_swapChainFlags ? DXGI_PRESENT_ALLOW_TEARING : 0;
+  DiagnosticWork work("Work:Present", m_uncapped ? 0 : 1, flags);
+  const HRESULT hr = m_swapChain->Present(m_uncapped ? 0 : 1, flags);
+  QueryPerformanceCounter(&end);
+  InterlockedExchangeAdd64(&m_presentCpuTicks, end.QuadPart - start.QuadPart);
+  if (m_gpuTimer) InterlockedExchangeAdd64(&m_presentTicks, end.QuadPart - start.QuadPart);
+  DiagStageDX12("Runtime:PresentResult", unsigned(hr), fence);
+  if (hr == S_OK) InterlockedIncrement(&m_presents);
+  return hr;
+}
+
+DWORD WINAPI DeviceDX12::PresenterMain(void* self) {
+  auto& d = *static_cast<DeviceDX12*>(self);
+  SetThreadDescription(GetCurrentThread(), L"RendererDX12 present");
+  AcquireSRWLockExclusive(&d.m_queueLock);
+  for (;;) {
+    while (!d.m_presentFence && !d.m_stopPresenter) SleepConditionVariableSRW(&d.m_presentWake, &d.m_queueLock, INFINITE, 0);
+    if (!d.m_presentFence) break;
+    const auto fence = d.m_presentFence;
+    ReleaseSRWLockExclusive(&d.m_queueLock);
+    const HRESULT hr = d.PresentBuffer(fence);
+    AcquireSRWLockExclusive(&d.m_queueLock);
+    if (FAILED(hr) && SUCCEEDED(d.m_workerError)) {
+      d.m_workerError = hr;
+      d.m_workerWhere = "presenting";
+    }
+    d.m_presentFence = 0;
+    if (d.m_idleWaiters) WakeAllConditionVariable(&d.m_idleWake);
+  }
+  ReleaseSRWLockExclusive(&d.m_queueLock);
+  return 0;
 }
 
 void DeviceDX12::StopWorker() {
@@ -1981,6 +2232,16 @@ void DeviceDX12::StopWorker() {
     CloseHandle(m_worker);
     m_worker = nullptr;
   }
+  if (m_presenter) {
+    AcquireSRWLockExclusive(&m_queueLock);
+    m_stopPresenter = true;
+    WakeConditionVariable(&m_presentWake);
+    ReleaseSRWLockExclusive(&m_queueLock);
+    WaitForSingleObject(m_presenter, INFINITE);
+    CloseHandle(m_presenter);
+    m_presenter = nullptr;
+  }
+  m_lastFlip = 0;
   for (OpChunk* chunk : m_chunks) delete chunk;
   m_chunks.clear();
   m_freeChunks.clear();
@@ -2017,6 +2278,26 @@ void DeviceDX12::MarkFrameEnd(const char* point) {
   ++count;
 }
 
+void DeviceDX12::NoteShadow(bool hit) {
+  if (!m_profiles) return;
+  auto& p = m_profiles->pending[m_frame];
+  p.shadowDrawn = true;
+  p.shadowHit = hit;
+}
+
+unsigned DeviceDX12::ReadProfiles(DxFrameProfile* out, unsigned count) {
+  if (!m_profiles) return 0;
+  auto& h = *m_profiles;
+  AcquireSRWLockShared(&h.lock);
+  count = std::min(count, h.used);
+  const unsigned first = (h.next + DxFrameProfile::capacity - count) % DxFrameProfile::capacity;
+  const unsigned tail = std::min(count, DxFrameProfile::capacity - first);
+  std::copy_n(h.frames + first, tail, out);
+  std::copy_n(h.frames, count - tail, out + tail);
+  ReleaseSRWLockShared(&h.lock);
+  return count;
+}
+
 void DeviceDX12::CollectGpuTimes(UINT frame) {
   GpuTimer& timer = *m_gpuTimer;
   timer.presentTicks += InterlockedExchange64(&m_presentTicks, 0);
@@ -2030,10 +2311,20 @@ void DeviceDX12::CollectGpuTimes(UINT frame) {
   const D3D12_RANGE range = {frame * GpuTimer::maxMarks * sizeof(UINT64), (frame + 1) * GpuTimer::maxMarks * sizeof(UINT64)};
   if (SUCCEEDED(timer.readback->Map(0, &range, reinterpret_cast<void**>(&ticks)))) {
     const UINT64* t = ticks + frame * GpuTimer::maxMarks;
+    auto& history = *m_profiles;
+    auto& profile = history.pending[frame];
+    profile.count = count - 1;
+    if (history.ticksPerGpu) {
+      const auto qpc = [&](UINT64 tick) { return LONGLONG(history.cpuOrigin) + LONGLONG((double(tick) - double(history.gpuOrigin)) * history.ticksPerGpu); };
+      profile.gpuStart = qpc(t[0]);
+      profile.gpuEnd = qpc(t[count - 1]);
+    }
+    InterlockedCompareExchange64(&profile.signalled, 0, 0);
     // By label: an optional effect that skipped its mark this frame leaves the other labels' intervals in place.
     for (UINT i = 1; i < count; ++i) {
       const char* name = timer.names[frame][i];
       const double ms = double(t[i] - t[i - 1]) * 1000.0 / double(timer.frequency);
+      profile.passes[i - 1] = {name, static_cast<float>(ms)};
       auto label = std::find_if(timer.labels.begin(), timer.labels.end(),
                                 [name](const GpuLabel& l) { return l.name == name || std::strcmp(l.name, name) == 0; });
       if (label == timer.labels.end()) {
@@ -2051,6 +2342,13 @@ void DeviceDX12::CollectGpuTimes(UINT frame) {
     }
     const D3D12_RANGE none = {0, 0};
     timer.readback->Unmap(0, &none);
+    profile.gpuMs = m_driverFrame.gpuUs * 0.001f;
+    AcquireSRWLockExclusive(&history.lock);
+    history.frames[history.next] = profile;
+    history.next = (history.next + 1) % DxFrameProfile::capacity;
+    history.used = std::min(history.used + 1, DxFrameProfile::capacity);
+    ReleaseSRWLockExclusive(&history.lock);
+    profile = {};
     ++timer.frames;
   }
   const ULONGLONG now = GetTickCount64();
@@ -2127,6 +2425,13 @@ HRESULT DeviceDX12::Present() {
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     present = now.QuadPart >= m_nextPresent;
+    if (present && m_presenter) {
+      // A late flip owns the swap chain, not the offscreen scene. Keep this
+      // frame's GPU work moving and retry the still-due presentation next frame.
+      AcquireSRWLockShared(&m_queueLock);
+      present = !m_presentFence && m_lastFlip <= m_submittedFence;
+      ReleaseSRWLockShared(&m_queueLock);
+    }
     if (present) m_nextPresent = now.QuadPart + m_presentInterval;
   }
   const bool direct = m_directFrame;
@@ -2271,10 +2576,13 @@ void DeviceDX12::RollTelemetry() {
   UINT64 completed = m_fence->GetCompletedValue();
   if (completed == UINT64_MAX) return;
   completed = std::min(completed, submitted);
-  while (!m_frameFences.empty() && m_frameFences.front().value <= completed) {
-    m_window.completed += m_frameFences.front().renders;
-    m_frameFences.erase(m_frameFences.begin());
+  auto pending = m_frameFences.begin();
+  while (pending != m_frameFences.end() && pending->value <= completed) {
+    m_window.completed += pending->renders;
+    m_retiredFrames += pending->renders;
+    ++pending;
   }
+  if (pending != m_frameFences.begin()) m_frameFences.erase(m_frameFences.begin(), pending);
   TelemetryWindow& w = m_window;
   const ULONGLONG now = GetTickCount64();
   if (!w.start) {
@@ -2427,6 +2735,7 @@ void DeviceDX12::SetRenderTarget(GpuResource* output) {
 }
 
 void DeviceDX12::BindTarget() {
+  if (!m_target) m_sceneCleared = false;
   Rebind();
   DX12Texture& target = m_target ? *m_target : SceneTarget();
   if (!m_target) {
@@ -2457,6 +2766,10 @@ void DeviceDX12::Clear(bool color, bool depth, DWORD argb) {
   const std::lock_guard<RenderLock> lock(m_lock);
   if (m_lost) return;
   BindTarget();
+  if (!m_target && color && depth) {
+    m_sceneCleared = true;
+    m_clearColour = argb;
+  }
   if (color) {
     DX12Texture& target = m_target ? *m_target : SceneTarget();
     OpClearColor op = {OpType::ClearColor,
@@ -2468,6 +2781,161 @@ void DeviceDX12::Clear(bool color, bool depth, DWORD argb) {
   if (depth && !m_target) {
     Record(OpClearDepth{OpType::ClearDepth, m_dsvHeap->GetCPUDescriptorHandleForHeapStart()});
   }
+}
+
+// Copy on the same command stream as the draws. No CPU readback, fence, or aliasing
+// with the swap chain. Resize and device teardown release both copies after draining.
+bool DeviceDX12::OpaqueCache(unsigned long long revision, unsigned mode, bool store) {
+  // Queue mode occupies the low three bytes. A live filter change invalidates retained scenery.
+  mode |= (m_magnification & worldFilter) << 24;
+  auto& cache = m_opaque;
+  auto* profile = m_profiles ? &m_profiles->pending[m_frame] : nullptr;
+  if (!store) {
+    m_storeOpaque = false;
+    if (m_lost || m_target || m_directFrame || !m_sceneCleared || cache.unavailable) return false;
+    // Compare complete revision runs, including the cost of populating the cache.
+    // Use fence completions, not submission time. Discard samples spanning mode
+    // changes or sparse replay (camera movement, map load or a long pause).
+    ++cache.eligible;
+    if (revision != cache.observed) {
+      cache.observed = revision;
+      const unsigned key = unsigned(m_renderThread != nullptr) | (unsigned(m_earlySubmit) << 1);
+      const auto now = GetTickCount64();
+      const auto elapsed = now - cache.started;
+      const bool reset = key != cache.modeKey || !cache.started || elapsed > 1500;
+      if (reset) {
+        cache.modeKey = key;
+        cache.trials = 0;
+        cache.nextTrial = now + 2500;
+        cache.restore = cache.preferRestore;
+      } else if (elapsed >= 350) {
+        const auto completed = m_retiredFrames - cache.baseline;
+        const double rate = double(completed) / elapsed;
+        if (completed < 64 || cache.eligible < completed * 0.75) {
+          cache.trials = 0;
+          cache.restore = cache.preferRestore;
+          cache.nextTrial = now + 2500;
+        } else if (cache.trials == 1) {
+          // Bracket the experiment with incumbent windows: a map-load hitch
+          // immediately before the trial must not select redraw for 30 seconds.
+          cache.challenger = rate;
+          cache.restore = cache.preferRestore;
+          cache.trials = 2;
+        } else if (cache.trials == 2) {
+          if (cache.challenger > std::max(cache.incumbent, rate) * 1.05)
+            cache.preferRestore = !cache.preferRestore;
+          cache.restore = cache.preferRestore;
+          cache.trials = 0;
+          cache.nextTrial = now + 30000;
+        } else if (now >= cache.nextTrial) {
+          cache.incumbent = rate;
+          cache.restore = !cache.preferRestore;
+          cache.trials = 1;
+        }
+
+      }
+      if (reset || elapsed >= 350) {
+        cache.started = now;
+        cache.baseline = m_retiredFrames;
+        cache.eligible = 0;
+      }
+    }
+    if (!cache.restore) {
+      if (profile) profile->opaqueReason = "adaptive redraw";
+      return false;
+    }
+    const DWORD fog[] = {state.render[D3DRS_FOGENABLE], state.render[D3DRS_FOGCOLOR], state.render[D3DRS_FOGSTART],
+                         state.render[D3DRS_FOGEND], state.render[D3DRS_FOGDENSITY], state.render[D3DRS_FOGVERTEXMODE]};
+    if (revision != cache.revision || mode != cache.mode || cache.clear != m_clearColour || std::memcmp(cache.fog, fog, sizeof fog)) {
+      if (profile) profile->opaqueReason = revision != cache.revision ? "revision" : mode != cache.mode ? "mode" :
+                                           cache.clear != m_clearColour ? "clear" : "fog";
+      cache.revision = 0;
+      cache.mode = mode;
+      cache.clear = m_clearColour;
+      std::memcpy(cache.fog, fog, sizeof fog);
+      m_storeOpaque = true;
+      return false;
+    }
+  } else {
+    if (m_target || m_lost) return false;
+    if (!m_storeOpaque) return false;
+    m_storeOpaque = false;
+    if (!cache.colour.resource) {
+      const auto heap = HeapProperties(D3D12_HEAP_TYPE_DEFAULT);
+      auto allocate = [&](DX12Texture& copy, DX12Texture& source) {
+        auto desc = source.resource->GetDesc();
+        return SUCCEEDED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COMMON,
+                                                           nullptr, IID_PPV_ARGS(&copy.resource)));
+      };
+      if (!allocate(cache.colour, m_scene) || !allocate(cache.depth, m_depth)) {
+        cache = {};
+        cache.unavailable = true;
+        LogDX12("RendererDX12: opaque snapshot unavailable, drawing normally");
+        return false;
+      }
+    }
+    cache.revision = revision;
+  }
+  auto copy = [&](DX12Texture& live, DX12Texture& saved, D3D12_RESOURCE_STATES stateAfter) {
+    auto& from = store ? live : saved;
+    auto& to = store ? saved : live;
+    Transition(from, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    Transition(to, D3D12_RESOURCE_STATE_COPY_DEST);
+    if (&live == &m_depth) {
+      // Opaque draws never write stencil. Plane one already holds the frame clear;
+      // only the later sprite callbacks change it. Copy the full depth subresource.
+      OpCopyRegion op{};
+      op.source.pResource = from.resource.Get();
+      op.destination.pResource = to.resource.Get();
+      op.source.Type = op.destination.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+      Record(op);
+    } else {
+      Record(OpCopyResource{OpType::CopyResource, to.resource.Get(), from.resource.Get()});
+    }
+    Transition(live, stateAfter);
+  };
+  if (m_profiles) {
+    auto& p = m_profiles->pending[m_frame];
+    p.opaqueHit = !store;
+    p.opaqueStored = store;
+    p.opaqueBytes = width * height * 8; // BGRA8 + depth plane; logical payload per direction
+    if (!store) p.opaqueReason = "hit";
+  }
+  if (!store && restoreOpaque && PassNeededDX12(drawing.sequence, 0)) {
+    if (cache.colour.srv == UINT(-1)) {
+      cache.colour.srv = AllocateDescriptor(m_freeSrv, m_nextSrv, cpuSrvCapacity);
+      if (cache.colour.srv != UINT(-1)) CreateSrv(cache.colour.resource.Get(), nullptr, cache.colour.srv);
+    }
+    if (cache.depth.srv == UINT(-1)) {
+      cache.depth.srv = AllocateDescriptor(m_freeSrv, m_nextSrv, cpuSrvCapacity);
+      D3D12_SHADER_RESOURCE_VIEW_DESC desc{};
+      desc.Format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
+      desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+      desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+      desc.Texture2D.MipLevels = 1;
+      if (cache.depth.srv != UINT(-1)) CreateSrv(cache.depth.resource.Get(), &desc, cache.depth.srv);
+    }
+    if (cache.depth.srv != UINT(-1) && cache.colour.srv != UINT(-1)) {
+      Transition(cache.colour, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+      Transition(cache.depth, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+      const SIZE_T base = m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart().ptr;
+      const DirectScope direct(*this);
+      if (m_lost) return false;
+      RebindAfterCallback();
+      if (restoreOpaque(WorldContext(), base + cache.colour.srv * m_srvSize, base + cache.depth.srv * m_srvSize)) {
+        if (profile) { profile->opaqueReason = "composite"; profile->opaqueBytes = 0; }
+        m_sceneCleared = m_targetBound = false;
+        return true;
+      }
+    }
+  }
+  copy(m_scene, cache.colour, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  Mark(store ? "opaque colour store" : "opaque colour restore");
+  copy(m_depth, cache.depth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+  Mark(store ? "opaque cache store" : "opaque cache restore");
+  m_sceneCleared = false;
+  m_targetBound = false;
+  return true;
 }
 
 DX12Texture* DeviceDX12::Bound(UINT stage) {
@@ -2507,6 +2975,21 @@ void DeviceDX12::DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void
   }
   Rebind();
 
+  unsigned filter = 0;
+  if (m_magnification && !(key & keyTextureTarget) && texture0->rtv == UINT(-1)) {
+    const auto stage = RendererCore_CurrentStage();
+    if (stage == RendererStageOpaque || stage == RendererStageGround || stage == RendererStageAuxiliary)
+      filter = m_magnification & worldFilter;
+    else if (stage == RendererStageSorted || (stage == RendererStageAlpha && (key & keyZEnable))) {
+      filter = m_magnification & spriteFilter;
+      if (filter && m_spriteScaler != SpriteScaler::Sharp && constants.stage[1][0] <= 1) {
+        if (auto* scaled = ScaledSprite(*texture0)) {
+          texture1 = scaled;
+          filter = 3;
+        }
+      }
+    }
+  }
   // Descriptors first: running out flushes, which recycles this frame's upload memory.
   if (m_fastReady) {
     // Use the same immutable texture views as the sprite paths: the two indices go to b1.
@@ -2566,7 +3049,7 @@ tableBound:
     m_pipeline = pipeline;
   }
   // Only what changed is recorded: most consecutive draws share their constants, topology and upload page.
-  BindConstants(constants);
+  BindConstants(constants, filter);
   if (topology != m_boundTopology) {
     Record(OpTopology{OpType::Topology, topology});
     m_boundTopology = topology;
@@ -2637,7 +3120,13 @@ void DeviceDX12::RunStageCallbacks(unsigned stage) {
   {
     const DirectScope direct(*this);
     if (m_lost) return;
+    LARGE_INTEGER start, end;
+    if (m_profiles) QueryPerformanceCounter(&start);
     RunStageCallbacksDX12(WorldContext(), stage);
+    if (m_profiles && stage < 8) {
+      QueryPerformanceCounter(&end);
+      m_profiles->pending[m_frame].callbackTicks[stage] += end.QuadPart - start.QuadPart;
+    }
   }
   RebindAfterCallback();
 }
@@ -2682,6 +3171,31 @@ bool DeviceDX12::RunDrawCallbacks(const void* command) {
   return drawn;
 }
 
+// The callback owns its open list. Record barriers on that list, never through
+// the deferred game stream. Keep the scene object's address stable for the game.
+SIZE_T DeviceDX12::ExchangeScene(RendererDX12WorldContext& context) {
+  if (context.scene != m_scene.resource.Get() || m_directFrame) return 0;
+  if (!m_postScene.resource && !CreateTextureResource(width, height, true, m_postScene)) return 0;
+  auto transition = [&](DX12Texture& texture, D3D12_RESOURCE_STATES state) {
+    if (texture.state == state) return;
+    D3D12_RESOURCE_BARRIER b{};
+    b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    b.Transition = {texture.resource.Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, texture.state, state};
+    context.list->ResourceBarrier(1, &b);
+    texture.state = state;
+  };
+  transition(m_scene, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  transition(m_postScene, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  std::swap(m_scene.resource, m_postScene.resource);
+  std::swap(m_scene.state, m_postScene.state);
+  std::swap(m_scene.rtv, m_postScene.rtv);
+  std::swap(m_scene.srv, m_postScene.srv);
+  context.scene = m_scene.resource.Get();
+  context.sceneRtv.ptr = m_rtvHeap->GetCPUDescriptorHandleForHeapStart().ptr + SIZE_T(m_scene.rtv) * m_rtvSize;
+  m_targetBound = false;
+  return m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart().ptr + SIZE_T(m_postScene.srv) * m_srvSize;
+}
+
 RendererDX12WorldContext DeviceDX12::WorldContext() {
   // A callback registered during a direct frame: it gets the scene texture, with what was drawn so far.
   DemoteDirect();
@@ -2699,11 +3213,10 @@ void DeviceDX12::RebindAfterCallback() {
 }
 
 void DeviceDX12::Rebind() {
-  // The game needs its own state again: a callback's list ends here, and the game's next list starts with nothing
-  // bound.
   if (m_callbackOpen && !m_direct) {
-    CloseCallbackList();
-    BeginGameList();
+    auto* callback = CloseCallbackList();
+    if (!callback) return;
+    BeginGameList(callback);
     m_rebind = true;
   }
   if (!m_rebind) {
@@ -2721,11 +3234,14 @@ void DeviceDX12::Rebind() {
   ForgetInputBindings();
 }
 
-void DeviceDX12::BindConstants(const DrawConstants& constants) {
-  if (m_constantsBound && std::memcmp(&constants, &m_boundConstants, sizeof(DrawConstants)) == 0) return;
+void DeviceDX12::BindConstants(const DrawConstants& constants, unsigned filter) {
+  if (m_constantsBound && filter == m_boundFilter && std::memcmp(&constants, &m_boundConstants, sizeof(DrawConstants)) == 0) return;
   OpConstants op;
   static_assert(sizeof(op.values) == sizeof(DrawConstants));
   std::memcpy(op.values, &constants, sizeof(DrawConstants));
+  // address[0] uses bits 0..8. Tag only the recorded copy; preserve the caller's cached state.
+  op.values[offsetof(DrawConstants, address) / 4] |= filter << 16;
+  m_boundFilter = filter;
   Record(op);
   m_boundConstants = constants;
   m_constantsBound = true;
@@ -2860,7 +3376,7 @@ bool DeviceDX12::CreateTextureResource(UINT textureWidth, UINT textureHeight, bo
   // Startup and ClearDepth use opaque black; world fog can still override it. Offscreen targets clear to zero.
   D3D12_CLEAR_VALUE clear = {};
   clear.Format = colorFormat;
-  if (&output == &m_scene) clear.Color[3] = 1.0f;
+  if (&output == &m_scene || &output == &m_postScene) clear.Color[3] = 1.0f;
   LARGE_INTEGER createStart = {}, createEnd = {};
   if (m_gpuTimer) QueryPerformanceCounter(&createStart);
   ComPtr<ID3D12Resource> resource;
@@ -2910,13 +3426,14 @@ bool DeviceDX12::CreateTextureResource(UINT textureWidth, UINT textureHeight, bo
 
 void DeviceDX12::ReleaseTexture(DX12Texture& texture) {
   const std::lock_guard<RenderLock> lock(m_lock);
+  InvalidateScale(texture);
   if (&texture == m_target) {
     SetRenderTarget(nullptr);
   }
   if (m_tableTextures[0] == &texture || m_tableTextures[1] == &texture) {
     m_tableTextures[0] = m_tableTextures[1] = nullptr;
   }
-  if (&texture == &m_scene) {
+  if (&texture == &m_scene || &texture == &m_postScene) {
     // The scene keeps no pooled views: it is only released to be recreated at another size.
     FreeTextureDescriptors(texture);
     texture.srv = texture.rtv = UINT(-1);
@@ -2964,6 +3481,7 @@ void DeviceDX12::StartRenderThread() {
 }
 
 DWORD WINAPI DeviceDX12::RenderThreadMain(void* self) {
+  SetThreadDescription(GetCurrentThread(), L"RendererDX12 render");
   static_cast<DeviceDX12*>(self)->RenderLoop();
   return 0;
 }
@@ -2978,6 +3496,7 @@ void DeviceDX12::RenderLoop() {
       return;
     }
     Packet& packet = m_packets[m_packetHead];
+    if (m_profiles) QueryPerformanceCounter(&m_profiles->dequeued);
     ReleaseSRWLockExclusive(&m_packetLock);
     DiagnosticWork packetWork("Work:RenderPacket");
     for (auto& op : packet.ops) op();
@@ -2987,9 +3506,9 @@ void DeviceDX12::RenderLoop() {
     packet.after.clear();
     AcquireSRWLockExclusive(&m_packetLock);
     m_packetHead ^= 1;
-    --m_inFlight;
+    const bool wasFull = m_inFlight-- == 2;
     ReleaseSRWLockExclusive(&m_packetLock);
-    WakeAllConditionVariable(&m_packetDone);
+    if (wasFull) WakeAllConditionVariable(&m_packetDone);
   }
 }
 
@@ -2998,6 +3517,8 @@ void DeviceDX12::StopRenderThread() {
   SubmitPacket();
   AcquireSRWLockExclusive(&m_packetLock);
   m_renderStop = true;
+  WakeAllConditionVariable(&m_drawDone);
+  WakeAllConditionVariable(&m_packetDone);
   ReleaseSRWLockExclusive(&m_packetLock);
   WakeAllConditionVariable(&m_packetWake);
   DiagnosticWork work("Work:RenderJoin", 0);
@@ -3031,29 +3552,40 @@ bool DeviceDX12::DeferAfter(std::function<void()> op) {
 }
 
 void DeviceDX12::FrameDrawn(unsigned sequence) {
+  if (m_profiles) {
+    auto& p = m_profiles->pending[m_frame];
+    p.sequence = sequence;
+    p.dequeued = m_renderThread ? m_profiles->dequeued.QuadPart : 0;
+    p.pathFlags = (m_renderThread ? 1u : 0u) | (m_earlySubmit ? 2u : 0u);
+    p.replay = m_profiles->replay[sequence % 4];
+    p.published = m_profiles->published[sequence % 4].QuadPart;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    p.drawn = now.QuadPart;
+  }
   AcquireSRWLockExclusive(&m_packetLock);
   m_drawnFrames = sequence + 1;
+  const bool wake = m_drawWaiters != 0;
   ReleaseSRWLockExclusive(&m_packetLock);
-  WakeAllConditionVariable(&m_packetDone);
+  if (wake) WakeAllConditionVariable(&m_drawDone);
 }
 
 void DeviceDX12::WaitDrawn(unsigned frames) {
   DiagnosticWork work("Work:WaitDrawn");
   if (!m_renderThread) return;
   AcquireSRWLockExclusive(&m_packetLock);
-  const bool waiting = m_drawnFrames < frames;
-  ReleaseSRWLockExclusive(&m_packetLock);
-  if (!waiting) return;
-  // Don't wait for a whole packet (including Present) just to wait for Draw.
-  // If both slots are busy, a pending draw still needs submitting when space opens.
-  AcquireSRWLockShared(&m_buildLock);
-  const bool pending = !m_building.ops.empty() || !m_building.after.empty();
-  ReleaseSRWLockShared(&m_buildLock);
-  if (pending) SubmitPacket();
+  if (m_drawnFrames >= frames) {
+    ReleaseSRWLockExclusive(&m_packetLock);
+    return;
+  }
+  // A later map upload or clear in the building packet has no bearing on the
+  // draw that owns this publication slot. Do not flush it just to wait for Draw.
+  // RendererCore flushes any still-unsubmitted draw before calling us.
   LARGE_INTEGER start, end;
   QueryPerformanceCounter(&start);
-  AcquireSRWLockExclusive(&m_packetLock);
-  while (m_drawnFrames < frames && !m_renderStop) SleepConditionVariableSRW(&m_packetDone, &m_packetLock, INFINITE, 0);
+  ++m_drawWaiters;
+  while (m_drawnFrames < frames && !m_renderStop) SleepConditionVariableSRW(&m_drawDone, &m_packetLock, INFINITE, 0);
+  --m_drawWaiters;
   ReleaseSRWLockExclusive(&m_packetLock);
   QueryPerformanceCounter(&end);
   InterlockedExchangeAdd64(&m_waitTicks, end.QuadPart - start.QuadPart);
@@ -3065,6 +3597,14 @@ void DeviceDX12::SubmitPacket() {
   // Packets are handed over in the order they were taken: both under m_packetLock.
   AcquireSRWLockExclusive(&m_packetLock);
   if (m_inFlight >= 2 && !m_renderStop) {
+    // Another producer may already have handed off the draw we were waiting for.
+    AcquireSRWLockShared(&m_buildLock);
+    const bool pending = !m_building.ops.empty() || !m_building.after.empty();
+    ReleaseSRWLockShared(&m_buildLock);
+    if (!pending) {
+      ReleaseSRWLockExclusive(&m_packetLock);
+      return;
+    }
     LARGE_INTEGER start, end;
     QueryPerformanceCounter(&start);
     while (m_inFlight >= 2 && !m_renderStop) SleepConditionVariableSRW(&m_packetDone, &m_packetLock, INFINITE, 0);
@@ -3077,6 +3617,7 @@ void DeviceDX12::SubmitPacket() {
   }
   AcquireSRWLockExclusive(&m_buildLock);
   const bool empty = m_building.ops.empty() && m_building.after.empty();
+  const bool wake = !empty && m_inFlight == 0;
   if (!empty) {
     Packet& tail = m_packets[m_packetHead ^ m_inFlight];
     tail.ops.swap(m_building.ops);
@@ -3085,7 +3626,7 @@ void DeviceDX12::SubmitPacket() {
   }
   ReleaseSRWLockExclusive(&m_buildLock);
   ReleaseSRWLockExclusive(&m_packetLock);
-  if (!empty) WakeConditionVariable(&m_packetWake);
+  if (wake) WakeConditionVariable(&m_packetWake);
 }
 
 void DeviceDX12::SyncCall(const std::function<void()>& call) {
@@ -3216,6 +3757,7 @@ void DeviceDX12::UploadTexture(GpuResource& output, const std::uint32_t* pixels,
   if (!texture.resource || copyWidth == 0 || copyHeight == 0) {
     return;
   }
+  InvalidateScale(texture);
   UINT glyph = UINT(-1);
   if (fastEnabled && m_optimized && x == 0 && y == 0 && copyWidth == 32 && copyHeight == 32 &&
       IsReserveTexture(texture) && CopyGlyphTile(texture, pixels, pitchPixels, glyph)) return;
@@ -3257,6 +3799,7 @@ void DeviceDX12::CopyTexture(DX12Texture& destination, DX12Texture& source) {
     DemoteDirect(&source == &m_scene || destination.width > source.width || destination.height > source.height);
   }
   Transition(source, D3D12_RESOURCE_STATE_COPY_SOURCE);
+  InvalidateScale(destination);
   Transition(destination, D3D12_RESOURCE_STATE_COPY_DEST);
   if (destination.width == source.width && destination.height == source.height) {
     Record(OpCopyResource{OpType::CopyResource, destination.resource.Get(), source.resource.Get()});
@@ -3336,6 +3879,8 @@ void DeviceDX12::WriteScene(const std::uint32_t* pixels) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+#include "SpriteScaling.inc"
+
 // FastDraw
 
 ID3D12PipelineState* DeviceDX12::FastPipeline(std::uint32_t key, PsoCacheDX12::Kind kind) {
@@ -3382,12 +3927,11 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
   // Sized for full sprites, so a batch that turns out not to be all billboards is rewritten in place.
   const Allocation memory = Allocate(UINT64(count) * kSpriteStride, 16);
   if (!memory.cpu) return false;
-  BindTarget();
-  BindFastTable();
   const UINT white = FrameSlot(m_white);
+  const bool scale = m_spriteScaler != SpriteScaler::Sharp && constants.stage[1][0] <= 1 && !(key & keyTextureTarget);
   // Sorted actors repeat a sprite page: its state and slot are looked up once per run of one texture.
   const GpuResource* lastTexture = nullptr;
-  UINT lastSlot = white;
+  UINT lastSlot = white, secondSlot = white;
   const auto slotOf = [&](GpuResource* resource) {
     if (resource == lastTexture) return lastSlot;
     lastTexture = resource;
@@ -3395,6 +3939,10 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
     if (!texture || !texture->resource) texture = &m_white;
     Transition(*texture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     lastSlot = texture == &m_white ? white : FrameSlot(*texture);
+    if (scale) {
+      auto* page = ScaledSprite(*texture);
+      secondSlot = page ? FrameSlot(*page) : lastSlot;
+    }
     return lastSlot;
   };
   // Sprites read in place lie scattered over the frame's pools: each is tested and written in one pass over its
@@ -3409,7 +3957,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
       compact = false;
       break;
     }
-    const BillboardInstance item{vertices[0], vertices[3], slotOf(SpriteTexture(quads[i])), white};
+    const BillboardInstance item{vertices[0], vertices[3], slotOf(SpriteTexture(quads[i])), secondSlot};
     std::memcpy(billboards + i, &item, sizeof(item));
   }
   if (!compact) {
@@ -3419,19 +3967,21 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
       auto& instance = instances[i];
       std::memcpy(instance.vertices, SpriteVertices(quads[i]), sizeof(instance.vertices));
       instance.textures[0] = slotOf(SpriteTexture(quads[i]));
-      instance.textures[1] = white;
+      instance.textures[1] = secondSlot;
     }
   }
   const UINT stride = compact ? sizeof(BillboardInstance) : kSpriteStride;
   ID3D12PipelineState* const pipeline = compact ? billboardPipeline : spritePipeline;
   ID3D12PipelineState* const translucent = compact ? billboardTranslucent : spriteTranslucent;
   // The target may have changed state through a texture transition (the scene sampled by nothing here): bound again.
+  BindFastTable();
   BindTarget();
   if (pipeline != m_pipeline) {
     Record(OpPipeline{OpType::Pipeline, pipeline});
     m_pipeline = pipeline;
   }
-  BindConstants(constants);
+  const unsigned filter = scale ? 3u : (key & keyTextureTarget) ? 0u : (m_magnification & spriteFilter);
+  BindConstants(constants, filter);
   if (m_boundTopology != D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP) {
     Record(OpTopology{OpType::Topology, D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});
     m_boundTopology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
@@ -3448,7 +3998,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
     }
     DrawConstants alpha = constants;
     alpha.alphaFunction = D3DCMP_LESS;
-    BindConstants(alpha);
+    BindConstants(alpha, filter);
     Record(OpDrawInstances{OpType::DrawInstances, 4, count, 0});
   }
   if (m_counts) {

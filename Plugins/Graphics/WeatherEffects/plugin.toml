@@ -1,10 +1,30 @@
 name = "WeatherEffects"
 category = "Graphics"
-version = "1.0.1"
+version = "1.1.0"
+unload = "live"
 description = "Choose a weather preset, including rain and snow that stop at roofs, trees and water. Off by default."
 
+[[preview]]
+type = "variants"
+setting = "Weather"
+[preview.variants]
+Off = "preview/Off.webp"
+Sunny = "preview/Sunny.webp"
+Sunrise = "preview/Sunrise.webp"
+Sunset = "preview/Sunset.webp"
+Overcast = "preview/Overcast.webp"
+Fog = "preview/Fog.webp"
+Rain = "preview/Rain.webp"
+Snow = "preview/Snow.webp"
+Night = "preview/Night.webp"
+Moonlight = "preview/Moonlight.webp"
+
+[[preview]]
+type = "live"
+scene = "plaza"
+
 [dependencies]
-GraphicsCore = "^1.0.0"
+GraphicsCore = "^1.10.0"
 
 [settings.Weather]
 type = "enum"

@@ -61,6 +61,14 @@ RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return !g_installed ? nullptr : g_looks ? &fullPanel : &swayPanel;
 }
 
+// RenderLayer drops the callbacks and runs Release (the leaf pass); the leaves and crowns gathered are dropped.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  using namespace trees;
+  RenderLayer_RemoveAll();
+  UninstallTrees();
+  g_installed = g_looks = false;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using namespace trees;
   if (host->version < 6) return false;

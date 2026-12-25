@@ -1,7 +1,12 @@
 name = "AttackTimers"
 category = "Character"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Changes how often your character re-paths toward a target it is chasing and how soon it asks the server to attack again. On by default: the resumed chase and attack request delays are 300 ms instead of the game's 1200. The server still enforces your attack speed; lower values only make the client ask sooner."
+
+[[preview]]
+type = "live"
+scene = "sparring"
 
 [settings.ChaseDelay]
 type = "int"

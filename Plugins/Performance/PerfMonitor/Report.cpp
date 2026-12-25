@@ -4,6 +4,7 @@
 #include "PacketNames.h"
 #include "Recorder.h"
 #include "Renderer.h"
+#include "../../Graphics/RendererDX12/FrameProfile.h"
 #include "Symbols.h"
 #include "Trigger.h"
 #include "WindowStats.h"
@@ -232,6 +233,187 @@ namespace perf {
 
     const char* ModeName(const Window& window) {
       return window.frames.empty() ? "none" : window.frames.back().mode == 1 ? "game" : "login";
+    }
+
+    std::vector<DxFrameProfile> GpuFrames(const Json& parameters) {
+      auto module = GetModuleHandleA("RendererDX12.dll");
+      auto read = module ? reinterpret_cast<ReadDxProfiles>(GetProcAddress(module, "RendererDX12_ReadProfiles")) : nullptr;
+      if (!read) throw std::runtime_error("Requires RendererDX12 with frame profiling support");
+      std::vector<DxFrameProfile> frames(static_cast<unsigned>(Number(parameters, "frames", 512, 1, DxFrameProfile::capacity)));
+      frames.resize(read(frames.data(), static_cast<unsigned>(frames.size()), sizeof(DxFrameProfile)));
+      if (frames.empty()) throw std::runtime_error("No completed GPU samples. Start the DX12 client with RENDERERDX12_GPUTIME=1");
+      return frames;
+    }
+
+    Json GpuPasses(const Json& parameters) {
+      const auto frames = GpuFrames(parameters);
+      std::unordered_map<std::string, double> totals;
+      double total = 0;
+      for (const auto& frame : frames) {
+        total += frame.gpuMs;
+        for (unsigned j = 0; j < frame.count; ++j) totals[frame.passes[j].name] += frame.passes[j].ms;
+      }
+      Json out = Object(), passes = Object();
+      for (const auto& [name, sum] : totals) passes.insert_or_assign(name, R(sum / frames.size(), 5));
+      out.insert_or_assign("frames", frames.size());
+      out.insert_or_assign("gpu_ms", R(total / frames.size(), 5));
+      out.insert_or_assign("ms_per_frame", std::move(passes));
+      return out;
+    }
+
+    Json PassHistory(const std::vector<DxFrameProfile>& frames) {
+      std::unordered_map<std::string, std::vector<float>> values;
+      auto& total = values["total"];
+      total.reserve(frames.size());
+      for (size_t i = 0; i < frames.size(); ++i) {
+        const auto& f = frames[i];
+        total.push_back(f.gpuMs);
+        for (unsigned j = 0; j < f.count; ++j) {
+          auto& v = values[f.passes[j].name];
+          if (v.empty()) v.resize(frames.size());
+          v[i] += f.passes[j].ms;
+        }
+      }
+      Json out = Object(), passes = Object();
+      for (auto& [name, valuesMs] : values) {
+        Json data = Object(), series = Array();
+        for (float ms : valuesMs) series.push_back(R(ms, 5));
+        std::sort(valuesMs.begin(), valuesMs.end());
+        data.insert_or_assign("p50", R(Percentile(valuesMs, 50), 5));
+        data.insert_or_assign("p95", R(Percentile(valuesMs, 95), 5));
+        data.insert_or_assign("p99", R(Percentile(valuesMs, 99), 5));
+        data.insert_or_assign("ms", std::move(series));
+        passes.insert_or_assign(name, std::move(data));
+      }
+      out.insert_or_assign("frames", frames.size());
+      out.insert_or_assign("first_sequence", frames.front().sequence);
+      out.insert_or_assign("passes", std::move(passes));
+      return out;
+    }
+
+    Json PipelineRows(const std::vector<DxFrameProfile>& frames) {
+      LARGE_INTEGER frequency;
+      QueryPerformanceFrequency(&frequency);
+      Json out = Array();
+      const auto elapsed = [&](long long a, long long b) {
+        return a && b >= a ? Json(R((b - a) * 1e6 / frequency.QuadPart, 2)) : Json::null();
+      };
+      for (const auto& f : frames) {
+        Json item = Object();
+        item.insert_or_assign("sequence", f.sequence);
+        item.insert_or_assign("fence", f.fence);
+        item.insert_or_assign("opaque", f.opaqueHit ? "restore" : f.opaqueStored ? "store" : "draw");
+        item.insert_or_assign("shadow_hit", f.shadowHit);
+        item.insert_or_assign("opaque_reason", f.opaqueReason ? f.opaqueReason : "ineligible");
+        item.insert_or_assign("opaque_copy_bytes_each_way", f.opaqueBytes);
+        item.insert_or_assign("render_thread", (f.pathFlags & 1) != 0);
+        item.insert_or_assign("early_submit", (f.pathFlags & 2) != 0);
+        item.insert_or_assign("world_replay", f.replay);
+        item.insert_or_assign("present_requested", f.presented);
+        item.insert_or_assign("publish_to_draw_us", elapsed(f.published, f.drawn));
+        item.insert_or_assign("draw_to_submit_us", elapsed(f.drawn, f.submitted));
+        item.insert_or_assign("submit_to_worker_signal_us", elapsed(f.submitted, f.signalled));
+        item.insert_or_assign("gpu_us", R(f.gpuMs * 1000, 2));
+        out.push_back(std::move(item));
+      }
+      return out;
+    }
+
+    Json CacheCounts(const std::vector<DxFrameProfile>& frames) {
+      unsigned replay = 0, opaque = 0, stored = 0, shadow = 0, drawn = 0;
+      for (const auto& f : frames) {
+        replay += f.replay;
+        opaque += f.opaqueHit;
+        stored += f.opaqueStored;
+        shadow += f.shadowHit;
+        drawn += f.shadowDrawn;
+      }
+      Json out = Object();
+      auto cache = [&](const char* key, unsigned hits, unsigned requests) {
+        Json data = Object();
+        data.insert_or_assign("hits", hits);
+        data.insert_or_assign("requests", requests);
+        data.insert_or_assign("hit_pct", requests ? Json(R(100.0 * hits / requests)) : Json::null());
+        out.insert_or_assign(key, std::move(data));
+      };
+      cache("world_replay", replay, static_cast<unsigned>(frames.size()));
+      cache("opaque", opaque, opaque + stored);
+      cache("shadow_visibility", shadow, drawn);
+      return out;
+    }
+
+    Json FramePipeline(const Json& p) { return PipelineRows(GpuFrames(p)); }
+    Json GpuHistory(const Json& p) { return PassHistory(GpuFrames(p)); }
+    Json CacheStats(const Json& p) { return CacheCounts(GpuFrames(p)); }
+
+    template<int Kind>
+    Json FrameDetails(const Json& parameters) {
+      const auto frames = GpuFrames(parameters);
+      LARGE_INTEGER hz;
+      QueryPerformanceFrequency(&hz);
+      const auto us = [&](long long ticks) { return R(ticks * 1e6 / hz.QuadPart, 2); };
+      const auto delta = [&](long long a, long long b) { return a && b ? Json(us(b - a)) : Json::null(); };
+      const auto origin = frames.front().published;
+      long long previous = 0;
+      int offset = -1;
+      Json out = Array();
+      for (const auto& f : frames) {
+        Json row = Object();
+        row.insert_or_assign("sequence", f.sequence);
+        if constexpr (Kind == 0) {
+          row.insert_or_assign("publish", delta(origin, f.published));
+          row.insert_or_assign("dequeue", delta(origin, f.dequeued));
+          row.insert_or_assign("draw", delta(origin, f.drawn));
+          row.insert_or_assign("submit", delta(origin, f.submitted));
+          row.insert_or_assign("worker", delta(origin, f.workerStart));
+          row.insert_or_assign("signal", delta(origin, f.signalled));
+          row.insert_or_assign("gpu_begin", delta(origin, f.gpuStart));
+          row.insert_or_assign("gpu_end", delta(origin, f.gpuEnd));
+          row.insert_or_assign("present", f.presented);
+        } else if constexpr (Kind == 1) {
+          if (f.presented) offset = 0;
+          else if (offset >= 0) ++offset;
+          row.insert_or_assign("frames_since_present", offset);
+          row.insert_or_assign("worker_queue_us", delta(f.submitted, f.workerStart));
+          row.insert_or_assign("worker_to_signal_us", delta(f.workerStart, f.signalled));
+        } else if constexpr (Kind == 2) {
+          row.insert_or_assign("publication_to_dequeue_us", delta(f.published, f.dequeued));
+          row.insert_or_assign("dequeue_to_draw_us", delta(f.dequeued, f.drawn));
+          row.insert_or_assign("worker_queue_us", delta(f.submitted, f.workerStart));
+        } else if constexpr (Kind == 3) {
+          row.insert_or_assign("resets", f.resets);
+          row.insert_or_assign("closes", f.closes);
+          row.insert_or_assign("executes", f.executions);
+          row.insert_or_assign("chunks", f.chunks);
+          row.insert_or_assign("replay_us", us(f.replayTicks));
+          row.insert_or_assign("execute_us", us(f.executeTicks));
+        } else if constexpr (Kind == 4) {
+          Json stages = Array(), passes = Object();
+          for (auto v : f.callbackTicks) stages.push_back(us(v));
+          for (unsigned j = 0; j < f.count; ++j) passes.insert_or_assign(f.passes[j].name, R(1000 * f.passes[j].ms, 2));
+          row.insert_or_assign("stage_cpu_us", std::move(stages));
+          row.insert_or_assign("gpu_us", std::move(passes));
+        } else if constexpr (Kind == 5) {
+          row.insert_or_assign("gap_us", delta(previous, f.gpuStart));
+          previous = f.gpuEnd;
+        } else {
+          row.insert_or_assign("reason", f.opaqueReason ? f.opaqueReason : "ineligible");
+          row.insert_or_assign("replay", f.replay);
+          row.insert_or_assign("gpu_us", R(f.gpuMs * 1000, 2));
+          row.insert_or_assign("draw_us", delta(f.dequeued, f.drawn));
+        }
+        out.push_back(std::move(row));
+      }
+      return out;
+    }
+
+    Json GpuSnapshot(const Json& parameters) {
+      const auto frames = GpuFrames(parameters);
+      Json out = Object();
+      out.insert_or_assign("history", PassHistory(frames));
+      out.insert_or_assign("pipeline", PipelineRows(frames));
+      out.insert_or_assign("cache", CacheCounts(frames));
+      return out;
     }
 
     Json Summary(const Json& parameters) {
@@ -565,6 +747,8 @@ namespace perf {
       const std::uint64_t until = SampleRateUntil();
       out.insert_or_assign("sample_rate_hz", SampleRate());
       out.insert_or_assign("configured_hz", ConfiguredSampleRate());
+      out.insert_or_assign("render_hz", std::min(RenderSampleRate(), SampleRate()));
+      out.insert_or_assign("worker_hz", std::min(WorkerSampleRate(), SampleRate()));
       out.insert_or_assign("until_s", until != 0 ? Json(Seconds(until)) : Json::null());
       out.insert_or_assign("achieved_hz_last_second", AchievedSampleRate());
       out.insert_or_assign("high_resolution_timer", HighResolutionTimer());
@@ -577,7 +761,12 @@ namespace perf {
       if (!parameters.is_object() || !parameters.contains("hz")) {
         throw std::invalid_argument("hz is required");
       }
-      SetSampleRate(static_cast<int>(Number(parameters, "hz", 0, 0, MaxSampleRate)), Number(parameters, "seconds", 0, 0, 3600));
+      const int hz = static_cast<int>(Number(parameters, "hz", 0, 0, MaxSampleRate));
+      const int renderHz = static_cast<int>(Number(parameters, "render_hz", 0, 0, MaxSampleRate));
+      const double seconds = Number(parameters, "seconds", 0, 0, 3600);
+      SetWorkerSampleRate(static_cast<int>(Number(parameters, "worker_hz", 0, 0, hz)));
+      SetRenderSampleRate(std::min(hz, renderHz));
+      SetSampleRate(hz, seconds);
       Json out = SampleRateJson();
       out.insert_or_assign("t_s", Seconds(__rdtsc()));
       return out;
@@ -1461,6 +1650,18 @@ namespace perf {
       const char* name;
       Json (*make)(const Json&);
     } reports[] = {
+      {"gpu_passes", &GpuPasses},
+      {"gpu_snapshot", &GpuSnapshot},
+      {"frame_timeline", &FrameDetails<0>},
+      {"present_stalls", &FrameDetails<1>},
+      {"queue_latency", &FrameDetails<2>},
+      {"command_lists", &FrameDetails<3>},
+      {"callback_costs", &FrameDetails<4>},
+      {"gpu_idle", &FrameDetails<5>},
+      {"revision_costs", &FrameDetails<6>},
+      {"cache_stats", &CacheStats},
+      {"frame_pipeline", &FramePipeline},
+      {"gpu_history", &GpuHistory},
       {"summary", &Summary},   {"history", &History},       {"frames", &Frames},      {"hitches", &Hitches}, {"hotspots", &Hotspots},
       {"flamegraph", &FlameGraph}, {"threads", &ThreadList}, {"network", &Network}, {"windows", &Windows},
       {"now", &NowReport},     {"set_sample_rate", &SetRate}, {"set_zones", &SetZones},

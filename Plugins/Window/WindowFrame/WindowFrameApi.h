@@ -25,5 +25,8 @@ using WindowFrameMaximizeCallback = void (*)();
 WINDOWFRAME_API void WindowFrame_OnSizing(WindowFrameSizingCallback callback);
 WINDOWFRAME_API void WindowFrame_OnResized(WindowFrameResizedCallback callback);
 WINDOWFRAME_API void WindowFrame_OnMaximize(WindowFrameMaximizeCallback callback);
+// (2.3.0) Removes everything the calling plugin registered; a dependent with unload = "live" calls it from
+// RoPlugin_Shutdown. A callback another plugin registered since stays.
+WINDOWFRAME_API void WindowFrame_RemoveAll();
 
 #endif

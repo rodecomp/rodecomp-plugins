@@ -1,12 +1,17 @@
 name = "Zoom"
 category = "Camera"
-version = "3.1.1"
-description = "Sets how far the outdoor camera can zoom out while the game's /zoom option is on, at map start and for wheel / Ctrl+right-drag zoom."
+version = "4.0.0"
+unload = "live"
+description = "Sets how far the outdoor camera can zoom out, with the game's /zoom option on or off, at map start and for wheel / Ctrl+right-drag zoom."
+
+[[preview]]
+type = "live"
+scene = "lab"
 
 [settings.Distance]
 type = "float"
 label = "Maximum zoom-out distance"
-description = "Camera distance cap with /zoom on; the game uses 480 (400 with /zoom off, left unchanged). Common values: 128 (closer than the game), 600, 720, 840 and 1126.8 (farthest). Past about 1127 the screen edges may draw black."
+description = "Camera distance cap, whether /zoom is on or off. At 480 the plugin leaves the game's caps unchanged. Above 800, zoom widens the field of view up to an equivalent distance of 2400."
 min = 100
 max = 2400
 step = 1

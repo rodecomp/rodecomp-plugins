@@ -1,8 +1,13 @@
 name = "GoldPcPoints"
 category = "Interface"
-version = "1.0.2"
+version = "1.1.0"
+unload = "live"
 libs = ["winmm.lib"]
 description = "Changes the Gold PC mileage window's point cap. Must match the server (rAthena battle config)."
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.MaxPoints]
 type = "int"

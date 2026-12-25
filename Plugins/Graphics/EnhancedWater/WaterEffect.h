@@ -41,6 +41,11 @@ namespace enhanced {
     float foamScale, rippleScale, bendScale, reflectionScale, highlightScale;
     float wakeScale, floatScale, swayScale;  // the panel's wakes, boats and sea plants amounts, eased (0..2)
     const WakeImage* wake;        // this frame's wakes, held by the published frame
+    // Pixels the pass may read from its copy of the picture: every water quad on screen, widened by the largest
+    // refraction offset and the bilinear footprint. Empty (left >= right) when no quad is in front of the camera;
+    // `whole` when one crosses the near plane and no bound holds.
+    int readLeft, readTop, readRight, readBottom;
+    bool readWhole;
     float fogColor[3];
     bool fog;
   };

@@ -5,6 +5,9 @@
 
 #[cfg(windows)]
 mod throttle;
+#[cfg(windows)]
+mod preview;
+mod media;
 mod model;
 mod search;
 mod theme;
@@ -46,19 +49,152 @@ const KEY_SHOW: &str = "show";
 const KEY_SEEN: &str = "seen_clients";
 /// The language the user picked in the window (`pt-BR`, `en`…); empty while the system's language is followed.
 const KEY_LANGUAGE: &str = "language";
+#[cfg(windows)]
+const KEY_PREWARM: &str = "automatic_live_preview";
+/// Preview workers kept at most, the visible one included: one for each kind of scene (room, hud, login, items; about
+/// 300 to 450 MiB each). Those of plugins that need a worker of their own come on top, while memory allows.
+#[cfg(windows)]
+const WORKERS: usize = 4;
+/// Free memory needed to start the worker of a plugin that needs its own, and below which those not in use are stopped.
+#[cfg(windows)]
+const OWN_WORKER_START: u64 = 4 << 30;
+#[cfg(windows)]
+const OWN_WORKER_STOP: u64 = 2 << 30;
+/// How long nothing was started, selected or clicked before such a worker is started.
+#[cfg(windows)]
+const OWN_WORKER_IDLE: Duration = Duration::from_secs(3);
+/// How long the pointer rests on a plugin before a worker of its own is started for it.
+#[cfg(windows)]
+const HOVER: Duration = Duration::from_millis(150);
 /// How long the inline "Saved" tick stays, the last part of it fading.
 const SAVED_FOR: Duration = Duration::from_millis(1500);
-const CONTENT_WIDTH: f32 = 720.0;
+const CONTENT_WIDTH: f32 = 980.0;
 
+/// A dedicated viewport avoids normal manager startup writes and the game-running edit lock.
+#[cfg(windows)]
+pub(super) fn run_preview(path: &Path, plugin: Option<String>, replay: Option<String>, landscape: Vec<String>, script: Option<PathBuf>,
+                          then: Vec<String>, toggle: Option<String>) -> Result<(), String> {
+    struct Viewer {
+        exe: PathBuf,
+        preview: preview::Preview,
+        plugin: Option<manifest::Manifest>,
+        /// --then: plugins to switch the same worker to, each once the previous scene has shown for a moment.
+        then: std::collections::VecDeque<manifest::Manifest>,
+        shown: Option<Instant>,
+        /// --toggle: the bool setting flipped live, the flips left, and when the last one was sent.
+        toggle: Option<(settings::Setting, u32, Option<Instant>)>,
+    }
+    impl eframe::App for Viewer {
+        fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+            if self.preview.workspace(ui, frame, &self.exe, self.plugin.as_ref()) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            if let (Some((setting, left, last)), Some(plugin)) = (&mut self.toggle, &self.plugin) {
+                ui.ctx().request_repaint_after(Duration::from_millis(50));
+                if *left > 0 && self.preview.ready() && last.is_none_or(|t| t.elapsed() >= Duration::from_millis(350)) {
+                    *left -= 1;
+                    *last = Some(Instant::now());
+                    // The flip sent with no flips left is always "on".
+                    self.preview.change(&plugin.name, setting, &settings::Value::Bool(*left % 2 == 0));
+                    if *left == 0 { eprintln!("toggle: done"); }
+                }
+            }
+            if self.then.is_empty() { return; }
+            if !self.preview.ready() { self.shown = None; return; }
+            let shown = *self.shown.get_or_insert_with(Instant::now);
+            ui.ctx().request_repaint_after(Duration::from_millis(100));
+            if shown.elapsed() < Duration::from_secs(3) { return; }
+            let next = self.then.pop_front().unwrap();
+            let scene = next.previews.iter().find_map(|p| match p { manifest::Preview::Live { scene } => Some(scene.clone()), _ => None });
+            let Some(Ok(target)) = scene.map(|scene| preview::Preview::scene(&next.name, &scene, &BTreeMap::new())) else { return };
+            let previous = std::mem::replace(&mut self.preview, preview::Preview::new(None, Vec::new()));
+            let mut previous = previous;
+            self.preview = match previous.retarget(&self.exe, target) {
+                Ok(switched) => { eprintln!("switch: {} in place", next.name); switched }
+                Err(fresh) => { eprintln!("switch: {} needs a new worker", next.name); fresh }
+            };
+            self.plugin = Some(next);
+            self.shown = None;
+        }
+    }
+    let exe = std::path::absolute(path).map_err(|err| err.to_string())?;
+    if !exe_kind(&exe).has_loader() {
+        return Err(format!("{} is not a plugin-enabled game executable", exe.display()));
+    }
+    let dir = model::client_of(&exe);
+    if let Some(name) = &replay {
+        let stem = name.strip_suffix(".rrf").unwrap_or_default();
+        if stem.is_empty() || stem.len() > 80 || !stem.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
+            return Err("Expected a simple replay filename such as water.rrf".into());
+        }
+        let recording = dir.join("Replay").join(name);
+        if let [map, x, y] = landscape.as_slice() {
+            if map.is_empty() || map.len() >= 20 || !map.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+                || ![x, y].iter().all(|v| matches!(v.parse::<u16>(), Ok(1..=1023))) {
+                return Err("Expected a lowercase map identifier and two cells between 1 and 1023".into());
+            }
+            if recording.try_exists().map_err(|why| why.to_string())? {
+                return Err(format!("Refusing to overwrite {}", recording.display()));
+            }
+        } else if !recording.is_file() {
+            return Err(format!("Missing Replay/{name} in {}", dir.display()));
+        }
+    }
+    for file in ["RoPluginHost.dll", "plugins/PreviewScene.dll", "plugins/PreviewScene.toml"] {
+        if !dir.join(file).is_file() {
+            return Err(format!("Missing {file} in {}", dir.display()));
+        }
+    }
+    let (preview, plugin) = if let Some(name) = plugin {
+        let plugin = manifest::manifests(&dir.join("plugins")).0.remove(&name)
+            .ok_or_else(|| format!("Missing or invalid plugin: {name}"))?;
+        let live = if let Some(path) = script {
+            preview::Preview::scripted(&name, &path)?
+        } else {
+            let scene = plugin.previews.iter().find_map(|p| match p { manifest::Preview::Live { scene } => Some(scene), _ => None })
+                .ok_or_else(|| format!("No live preview declared for {name}"))?;
+            preview::Preview::scene(&name, scene, &BTreeMap::new())?
+        };
+        (live, Some(plugin))
+    } else {
+        (preview::Preview::new(replay, landscape), None)
+    };
+    let found = manifest::manifests(&dir.join("plugins")).0;
+    let then = then.iter().map(|name| found.get(name).cloned().ok_or_else(|| format!("Missing or invalid plugin: {name}")))
+        .collect::<Result<std::collections::VecDeque<_>, _>>()?;
+    let toggle = match (toggle, &plugin) {
+        (Some(spec), Some(plugin)) => {
+            let (key, count) = spec.split_once(':').ok_or("Expected --toggle KEY:N")?;
+            let count: u32 = count.parse().map_err(|_| "Expected --toggle KEY:N with a number N")?;
+            let setting = plugin.setting(key).filter(|s| matches!(s.kind, settings::Kind::Bool))
+                .ok_or_else(|| format!("{}: no bool setting {key}", plugin.name))?.clone();
+            Some((setting, count.max(1), None))
+        }
+        _ => None,
+    };
+    i18n::set(i18n::initial(None, i18n::system_language()));
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_inner_size([1040.0, 820.0]),
+        persist_window: false,
+        persistence_path: std::env::var_os("RO_PLUGINS_STORAGE").map(PathBuf::from),
+        ..Default::default()
+    };
+    eframe::run_native("RO Plugins — Preview", options, Box::new(move |cc| {
+        theme::install(&cc.egui_ctx);
+        Ok(Box::new(Viewer { exe, preview, plugin, then, shown: None, toggle }))
+    })).map_err(|err| err.to_string())
+}
 /// `exe` (from `--exe`) and `client` (from `--client`) are exclusive; either wins over the stored settings.
 pub fn run(client: Option<PathBuf>, exe: Option<PathBuf>, build: Option<PathBuf>) -> Result<(), String> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("RO Plugins")
             .with_app_id("ro-plugins")
-            .with_inner_size([1080.0, 700.0])
+            .with_inner_size([1320.0, 900.0])
             .with_min_inner_size([860.0, 520.0]),
         centered: true,
+        // For tests: keep this window's settings out of the user's (None: eframe's file under %APPDATA%).
+        persistence_path: std::env::var_os("RO_PLUGINS_STORAGE").map(PathBuf::from),
         #[cfg(windows)]
         event_loop_builder: Some(Box::new(throttle::install)),
         ..Default::default()
@@ -100,6 +236,8 @@ pub fn run(client: Option<PathBuf>, exe: Option<PathBuf>, build: Option<PathBuf>
             i18n::set(i18n::initial(language, system));
             let mut app = App::new(cc.egui_ctx.clone(), client, exe, build);
             app.language = language;
+            #[cfg(windows)]
+            { app.prewarm = text(KEY_PREWARM) != "off"; }
             app.system_language = system;
             app.show = Show::from_key(&text(KEY_SHOW));
             app.seen = text(KEY_SEEN).lines().filter(|line| !line.is_empty()).map(str::to_owned).collect();
@@ -305,11 +443,39 @@ struct App {
     build_listing: Option<BuildListing>,
     /// Setting values being edited and not written yet, by (plugin, key).
     drafts: BTreeMap<(String, String), Value>,
+    media: media::Media,
+    #[cfg(windows)]
+    live: Option<preview::Preview>,
+    #[cfg(windows)]
+    /// Hidden preview workers ready to take a plugin, with when each was last used (see [`App::trim_pool`]).
+    pool: Vec<(preview::Preview, Instant)>,
+    #[cfg(windows)]
+    preview_size: Vec2,
+    /// The groups worth a ready worker, in starting order, each with a plugin and scene of it. None: installed files
+    /// or settings changed since.
+    #[cfg(windows)]
+    groups: Option<Vec<(String, String, String)>>,
+    /// The groups of the plugins that no worker of `groups` can show (another renderer, a restart-only plugin).
+    #[cfg(windows)]
+    own_groups: Vec<(String, String, String)>,
+    /// Since when nothing was started, selected or clicked.
+    #[cfg(windows)]
+    quiet: Instant,
+    /// The plugin the pointer rests on in the list, since when, and its group once asked for.
+    #[cfg(windows)]
+    hovered: Option<(String, Instant, Option<String>)>,
+    #[cfg(windows)]
+    preview_selection: Option<(String, Instant)>,
+    #[cfg(windows)]
+    static_tab: bool,
+    #[cfg(windows)]
+    prewarm: bool,
     game: GameState,
     processes: ProcessWatch,
     files: FileWatch,
     toast: Option<Toast>,
     selected: Option<String>,
+    reset_settings_scroll: bool,
     search: String,
     focus_search: bool,
     /// Expanded categories of the plugin list, by title; all collapsed at start-up.
@@ -489,11 +655,33 @@ impl App {
             snapshot: None,
             build_listing: None,
             drafts: BTreeMap::new(),
+            media: media::Media::default(),
+            #[cfg(windows)]
+            live: None,
+            #[cfg(windows)]
+            pool: Vec::new(),
+            #[cfg(windows)]
+            preview_size: Vec2::ZERO,
+            #[cfg(windows)]
+            groups: None,
+            #[cfg(windows)]
+            own_groups: Vec::new(),
+            #[cfg(windows)]
+            quiet: Instant::now(),
+            #[cfg(windows)]
+            hovered: None,
+            #[cfg(windows)]
+            preview_selection: None,
+            #[cfg(windows)]
+            static_tab: false,
+            #[cfg(windows)]
+            prewarm: false,
             game: processes.state(),
             processes,
             files,
             toast: None,
             selected: None,
+            reset_settings_scroll: false,
             search: String::new(),
             focus_search: false,
             expanded: BTreeSet::new(),
@@ -551,6 +739,8 @@ impl App {
     }
 
     fn reload(&mut self) {
+        #[cfg(windows)]
+        { self.groups = None; self.hovered = None; }
         self.snapshot = self.client_ok().then(|| Snapshot::read(&self.client, self.game.recorded_image.as_deref()));
         self.exe_info = self.read_exe_info();
         let installed = self.snapshot.as_ref().map(|s| s.found.clone()).unwrap_or_default();
@@ -590,10 +780,13 @@ impl App {
         if let Some(category) = self.snapshot.as_ref().and_then(|s| s.found.get(&name)).map(|m| m.category.clone()) {
             self.expanded.insert(category);
         }
+        self.reset_settings_scroll |= self.selected.as_ref() != Some(&name);
         self.selected = Some(name);
     }
 
     fn set_exe(&mut self, exe: PathBuf) {
+        #[cfg(windows)]
+        { self.live = None; self.pool.clear(); self.preview_selection = None; }
         self.client = model::client_of(&exe);
         self.exe = exe;
         self.selected = None;
@@ -725,6 +918,23 @@ impl App {
     /// Writes a setting; the row shows "Saved" or the error inline.
     fn set_value(&mut self, name: String, key: String, value: Option<Value>) {
         let item = value.as_ref().map(|value| toml_edit::Item::Value(value.to_toml()));
+        #[cfg(windows)]
+        if let Some(pid) = self.live.as_ref().and_then(preview::Preview::worker_pid) {
+            // The preview reads a private manifest snapshot. Keep the normal edit lock for every other process.
+            if let Some(snapshot) = &self.snapshot && let Some(plugin) = snapshot.found.get(&name) {
+                let other = self.processes.fresh().game(&self.client, &snapshot.status).iter().any(|p| p.pid != pid);
+                if !other {
+                    let result = plugin.write_value(&key, item.as_ref()).map(drop);
+                    if let Some(setting) = plugin.setting(&key) && let Some(live) = &mut self.live {
+                        let applied = if result.is_ok() { value.as_ref().unwrap_or(&setting.default) } else { setting.current() };
+                        live.change(&name, setting, applied);
+                    }
+                    self.reload();
+                    self.saved((name, Some(key)), &result);
+                    return;
+                }
+            }
+        }
         let result = self.run_op(|client, processes, out| client.set_value(&name, &key, item.as_ref(), processes, out));
         self.saved((name, Some(key)), &result);
     }
@@ -830,6 +1040,17 @@ impl App {
     }
 
     fn apply(&mut self, action: Action) {
+        #[cfg(windows)]
+        {
+            // These change the client's files, which the preview workers run from. Another exe (`set_exe`), a started
+            // game and the install page stop them on their own.
+            if matches!(&action, Action::SetOff(..) | Action::RestoreDisabled(_) | Action::Install(..) | Action::Uninstall(_)
+                | Action::RunSetup(_) | Action::RunTranslation(_) | Action::ImportSettings) {
+                self.pool.clear();
+                self.live = None;
+                self.preview_selection = None;
+            }
+        }
         match action {
             Action::Select(name) => {
                 self.select(name);
@@ -974,7 +1195,9 @@ impl App {
                     (Some(index), true) => (index + 1).min(names.len() - 1),
                     (Some(index), false) => index.saturating_sub(1),
                 };
-                self.selected = Some(names[next].clone());
+                if current != Some(next) {
+                    self.select(names[next].clone());
+                }
             }
         }
         if !typing && !self.locked() && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Space)) {
@@ -1138,6 +1361,11 @@ impl App {
                 game_hint.push('\n');
                 game_hint.push_str(t!("menu.several_exes"));
             }
+            #[cfg(windows)]
+            if ui.checkbox(&mut self.prewarm, t!("preview.prewarm")).on_hover_text(t!("preview.prewarm_hint")).changed() {
+                self.preview_selection = None;
+                if !self.prewarm { self.pool.clear(); self.live = None; }
+            }
             if item(ui, icon::GAME_CONTROLLER, t!("menu.choose_game"), theme::SOFT, true).on_hover_text(game_hint).clicked() {
                 picked = Some(Action::PickExe);
             }
@@ -1271,8 +1499,15 @@ impl App {
                 for name in names {
                     let selected = matches!(self.page, Page::Plugins) && self.selected.as_ref() == Some(name);
                     let feedback = self.feedback.get(&(name.clone(), None)).filter(|f| f.error.is_none()).map(|f| saved_alpha(f.at, now));
+                    let top = ui.cursor().min;
                     if let Some(action) = plugin_row(ui, snapshot, name, &listing.hits[name], selected, running, feedback.unwrap_or(0.0)) {
                         self.actions.push(action);
+                    }
+                    #[cfg(windows)]
+                    if ui.rect_contains_pointer(egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.cursor().min.y)))
+                        && self.hovered.as_ref().is_none_or(|(hovered, ..)| hovered != name) {
+                        self.hovered = Some((name.clone(), Instant::now(), None));
+                        ui.ctx().request_repaint_after(HOVER);
                     }
                 }
             };
@@ -1324,6 +1559,213 @@ impl App {
     }
 
     // ---- right: the selected plugin ---------------------------------------------------------------------------
+
+    /// Shows `name`'s live scene in the visible worker or a hidden one of its group, swapped in place. False when
+    /// there is none, or it is still starting (`Some(false)`: worth waiting for).
+    #[cfg(windows)]
+    fn take_worker(&mut self, name: &str, scene: &str) -> Option<bool> {
+        let mut next = preview::Preview::scene(name, scene, &self.drafts).ok()?;
+        let group = next.group(&self.snapshot.as_ref()?.found, &self.exe)?;
+        let mut old = self.live.take();
+        if let Some(mut worker) = old.take_if(|worker| worker.takes(&group)) {
+            match worker.retarget(&self.exe, next) {
+                Ok(switched) => { self.live = Some(switched); return Some(true); }
+                Err(refused) => { next = refused; old = Some(worker); }
+            }
+        }
+        // Out of the pool before the old worker goes in, or a full pool could drop the very worker needed now.
+        let found = self.pool.iter().position(|(worker, _)| worker.takes(&group));
+        if let Some(i) = found { self.pool[i].0.set_low_priority(false); }
+        let ready = found.filter(|&i| self.pool[i].0.ready()).map(|i| self.pool.remove(i).0);
+        if let Some(mut old) = old && old.park() { self.pool_insert(old); }
+        match ready {
+            Some(mut worker) => { self.live = worker.retarget(&self.exe, next).ok(); self.live.is_some().then_some(true) }
+            None => found.map(|_| false),
+        }
+    }
+
+    #[cfg(windows)]
+    fn pool_insert(&mut self, worker: preview::Preview) {
+        self.pool.push((worker, Instant::now()));
+        self.trim_pool();
+    }
+
+    /// Whether the worker is one of a plugin that needs its own. A worker of `groups` can take some of those plugins too
+    /// (one that asks for the renderer it already runs on) and is not.
+    #[cfg(windows)]
+    fn is_own(&self, worker: &preview::Preview) -> bool {
+        let takes = |groups: &[(String, String, String)]| groups.iter().any(|(group, ..)| worker.takes(group));
+        self.groups.as_ref().is_some_and(|groups| !takes(groups)) && takes(&self.own_groups)
+    }
+
+    /// Keeps at most [`WORKERS`], not counting those of `own_groups`: first out are those of no known group (settings
+    /// changed since), then the least recently used; the hovered plugin's last of all, and never the one just added.
+    #[cfg(windows)]
+    fn trim_pool(&mut self) {
+        let Some(groups) = &self.groups else { return };  // known again on the next frame
+        loop {
+            let counted: Vec<usize> = (0..self.pool.len()).filter(|&i| !self.is_own(&self.pool[i].0)).collect();
+            if counted.len() < 2 || counted.len() + usize::from(self.live.as_ref().is_some_and(|p| !self.is_own(p))) <= WORKERS { break; }
+            let common = |p: &preview::Preview| groups.iter().any(|(group, ..)| p.takes(group));
+            let hovered = |p: &preview::Preview| self.hovered.as_ref().and_then(|(_, _, group)| group.as_deref()).is_some_and(|group| p.takes(group));
+            let out = counted[..counted.len() - 1].iter().copied()
+                .min_by_key(|&i| (hovered(&self.pool[i].0), common(&self.pool[i].0), self.pool[i].1)).unwrap();
+            self.pool.remove(out);
+        }
+    }
+
+    /// Starts the hidden workers one at a time: for the plugin the pointer rests on when no worker fits it, then for
+    /// each kind of scene, so that selecting a plugin is a swap in place. Once the window is idle and memory allows, also
+    /// for each plugin that needs a worker of its own, at low priority; those never hold up the others.
+    #[cfg(windows)]
+    fn prewarm_workers(&mut self, frame: &eframe::Frame) {
+        let enabled = self.prewarm && !self.locked() && self.job.is_none() && matches!(self.page, Page::Plugins);
+        let Some(snapshot) = self.snapshot.as_ref().filter(|s| enabled && s.found.contains_key("PreviewScene") && s.found.contains_key("BenchmarkScene")) else { return };
+        let live_scene = |m: &manifest::Manifest| m.previews.iter().find_map(|p| match p { manifest::Preview::Live { scene } => Some(scene.clone()), _ => None });
+        let group_of = |name: &str, scene: &str| preview::Preview::scene(name, scene, &BTreeMap::new()).ok().and_then(|mut p| p.group(&snapshot.found, &self.exe));
+        if self.groups.is_none() {
+            let mut groups: Vec<(String, String, String)> = Vec::new();
+            for kind in ["room|", "hud|", "login|", "items|"] {
+                // The first live plugin whose group two plugins share: not one with a companion or renderer of its own.
+                let mut seen: Vec<(String, String, String)> = Vec::new();
+                for m in snapshot.found.values().filter(|m| m.live) {
+                    let Some(scene) = live_scene(m) else { continue };
+                    let Some(group) = group_of(&m.name, &scene).filter(|g| g.starts_with(kind)) else { continue };
+                    if let Some(i) = seen.iter().position(|(g, ..)| *g == group) { groups.push(seen.swap_remove(i)); break; }
+                    seen.push((group, m.name.clone(), scene));
+                }
+            }
+            let mut own: Vec<(String, String, String)> = Vec::new();
+            for m in snapshot.found.values().filter(|m| !m.live) {
+                let Some(scene) = live_scene(m) else { continue };
+                let Some(group) = group_of(&m.name, &scene) else { continue };
+                if !groups.iter().chain(&own).any(|(known, ..)| *known == group) { own.push((group, m.name.clone(), scene)); }
+            }
+            self.groups = Some(groups);
+            self.own_groups = own;
+        }
+        let starting = |own: bool| self.pool.iter().map(|(p, _)| p).chain(&self.live).any(|p| !p.ready() && self.is_own(p) == own);
+        let (other_starting, own_starting) = (starting(false), starting(true));
+        if other_starting { self.quiet = Instant::now(); return; }
+        let ready = |group: &str| self.live.iter().chain(self.pool.iter().map(|(p, _)| p)).any(|p| p.takes(group));
+        let mut target = None;
+        if let Some((name, since, group)) = &mut self.hovered && since.elapsed() >= HOVER
+            && let Some(scene) = snapshot.found.get(name).and_then(live_scene) {
+            let group = group.get_or_insert_with(|| group_of(name, &scene).unwrap_or_default());
+            if !group.is_empty() && !ready(group) { target = Some((name.clone(), scene)); }
+        }
+        if target.is_none() {
+            let groups = self.groups.as_ref().unwrap();
+            // Replace a worker of no common group, never one the user would come back to or is pointing at.
+            let hovered = self.hovered.as_ref().and_then(|(_, _, group)| group.as_deref());
+            let mut counted = self.pool.iter().map(|(p, _)| p).chain(&self.live).filter(|p| !self.is_own(p));
+            let room = counted.clone().count() < WORKERS
+                || counted.any(|p| !groups.iter().any(|(group, ..)| p.takes(group)) && !hovered.is_some_and(|group| p.takes(group)));
+            target = groups.iter().find(|(group, ..)| room && !ready(group)).map(|(_, name, scene)| (name.clone(), scene.clone()));
+        }
+        let mut low = false;
+        if target.is_none() && self.quiet.elapsed() >= OWN_WORKER_IDLE && !own_starting && preview::free_memory() >= OWN_WORKER_START {
+            target = self.own_groups.iter().find(|(group, ..)| !ready(group)).map(|(_, name, scene)| (name.clone(), scene.clone()));
+            low = target.is_some();
+        }
+        let Some((name, scene)) = target else { return };
+        // Before the panel was laid out once: its size at the default window size. show() resizes it anyway.
+        let size = if self.preview_size.x > 0.0 { self.preview_size } else { Vec2::new(1260.0, 395.0) };
+        let started = preview::Preview::scene(&name, &scene, &BTreeMap::new()).map_err(std::io::Error::other)
+            .and_then(|mut worker| worker.prewarm(frame, &self.exe, size).map(|()| worker));
+        match started {
+            Ok(worker) => {
+                if low { worker.set_low_priority(true); }
+                self.quiet = Instant::now();
+                self.pool_insert(worker);
+            }
+            Err(error) => {
+                eprintln!("Preview prewarm: {error}");
+                self.groups = Some(Vec::new());
+                self.own_groups.clear();
+                self.hovered = None;
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    fn inline_preview(&mut self, ui: &mut Ui, frame: &eframe::Frame) {
+        if ui.ctx().input(|i| i.viewport().close_requested()) {
+            self.live = None;
+            self.pool.clear();
+            return;
+        }
+        let plugin = self.snapshot.as_ref().filter(|s| self.prewarm && !self.locked() && self.job.is_none()
+            && matches!(self.page, Page::Plugins) && s.found.contains_key("PreviewScene") && s.found.contains_key("BenchmarkScene"))
+            .and_then(|s| s.found.get(self.selected.as_ref()?));
+        let target = plugin.and_then(|m| m.previews.iter().find_map(|p| match p {
+            manifest::Preview::Live { scene } => Some((m, scene.as_str())), _ => None,
+        }));
+        let selection = target.map(|(m, scene)| (m.name.clone(), scene.to_owned()));
+        if self.preview_selection.as_ref().map(|(name, _)| name) != selection.as_ref().map(|(name, _)| name) {
+            match &selection {
+                Some((name, scene)) if self.live.is_some() => { self.take_worker(name, scene); }
+                Some(_) => {}
+                None => if let Some(mut old) = self.live.take() && old.park() { self.pool_insert(old); },
+            }
+            self.preview_selection = selection.as_ref().map(|(name, _)| (name.clone(), Instant::now() + Duration::from_millis(380)));
+            self.static_tab = false;
+            self.media = media::Media::default();
+        }
+        // Nothing swapped in yet: take a worker of the group as soon as it is ready, and wait while it is starting; without
+        // one, start it below once the selection has settled.
+        if self.live.is_none() && let Some((name, scene)) = &selection {
+            if self.take_worker(name, scene) == Some(false) { self.preview_selection = Some((name.clone(), Instant::now() + Duration::from_millis(100))); }
+            ui.ctx().request_repaint_after(Duration::from_millis(15));
+        }
+        let Some((m, scene)) = self.snapshot.as_ref().zip(selection.as_ref())
+            .and_then(|(s, (name, scene))| Some((s.found.get(name)?, scene.as_str()))) else { return };
+        let blocked = self.uninstall.is_some() || self.setup.is_some() || self.import.is_some() || self.translation_dialog;
+        let height = (ui.available_height() * 0.42).clamp(145.0, 440.0);
+        egui::Frame::new().fill(theme::CHROME).inner_margin(Margin::symmetric(24, 10)).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.strong(&m.name);
+                ui.separator();
+                ui.selectable_value(&mut self.static_tab, false, t!("preview.ready"));
+                if m.previews.iter().any(|e| !matches!(e, manifest::Preview::Live { .. })) {
+                    ui.selectable_value(&mut self.static_tab, true, t!("preview.title"));
+                }
+                if !self.static_tab {
+                    if let Some(live) = &mut self.live {
+                        ui.separator();
+                        live.renderer_label(ui);
+                        live.scene_picker(ui, m);
+                        if !live.ready() { ui.spinner(); }
+                    } else { ui.spinner(); ui.weak(t!("preview.starting")); }
+                }
+            });
+            if self.static_tab || blocked {
+                if let Some(live) = &mut self.live { live.hide(); }
+                if self.static_tab { self.media.show(ui, m, &self.drafts); }
+                else { ui.allocate_space(Vec2::new(ui.available_width(), height)); }
+                return;
+            }
+            if self.live.is_none() {
+                let due = self.preview_selection.as_ref().unwrap().1;
+                if Instant::now() < due {
+                    ui.ctx().request_repaint_after(due.saturating_duration_since(Instant::now()));
+                } else {
+                    match preview::Preview::scene(&m.name, scene, &self.drafts) {
+                        Ok(p) => self.live = Some(p),
+                        Err(error) => { ui.colored_label(theme::RED, error); return; }
+                    }
+                }
+            }
+            let size = Vec2::new(ui.available_width(), height);
+            self.preview_size = size * ui.ctx().pixels_per_point();
+            if let Some(live) = &mut self.live {
+                if live.inline(ui, frame, &self.exe, size) { self.media = media::Media::default(); return; }
+            }
+            if m.previews.iter().any(|p| !matches!(p, manifest::Preview::Live { .. })) {
+                self.media.show(ui, m, &self.drafts);
+            } else { ui.allocate_space(size); }
+        });
+    }
 
     fn details(&mut self, ui: &mut Ui) {
         let Some(snapshot) = &self.snapshot else { return };
@@ -1397,6 +1839,47 @@ impl App {
             ui.label(RichText::new(text).size(14.0).color(theme::SOFT));
         }
 
+        #[cfg(windows)]
+        let pinned = self.preview_selection.is_some();
+        #[cfg(not(windows))]
+        let pinned = false;
+        if !pinned {
+            if let Some(plugin) = manifest.filter(|plugin| !plugin.previews.is_empty()) {
+                self.media.show(ui, plugin, &self.drafts);
+                if plugin.previews.iter().all(|p| matches!(p, manifest::Preview::Live { .. })) {
+                    ui.weak(if running { lock_reason } else { t!("preview.unsupported") });
+                }
+            } else { self.media = media::Media::default(); }
+        }
+        let with_reason = |state: &str, reason: &str| if reason.is_empty() { state.to_owned() } else { format!("{state} · {reason}") };
+        if manifest.is_some_and(|m| m.previews.contains(&manifest::Preview::Runtime)) {
+            ui.add_space(14.0);
+            card(ui, |ui| {
+                ui.strong(t!("preview.runtime"));
+                if let Some(record) = snapshot.status.plugins.get(&name) {
+                    ui.weak(format!("{}   ·   {}   ·   {}", snapshot.status.header("started").unwrap_or("—"),
+                        record.version, with_reason(&record.state, &record.reason)));
+                    if let Some((micros, hooks, replacements)) = record.startup {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(format!("{}: {micros} µs", t!("preview.init")));
+                            ui.separator();
+                            ui.label(format!("{}: {hooks}", t!("preview.hooks")));
+                            ui.separator();
+                            ui.label(format!("{}: {replacements}", t!("preview.replacements")));
+                        });
+                        if !record.settings_read.is_empty() {
+                            ui.collapsing(t!("preview.settings_read"), |ui| {
+                                for key in &record.settings_read {
+                                    let label = manifest.and_then(|m| m.setting(key)).map_or(key.as_str(), |s| setting_text(&name, key, "label", &s.label));
+                                    ui.label(label);
+                                }
+                            });
+                        }
+                    }
+                } else { ui.weak(t!("tech.no_record")); }
+                ui.weak(t!("preview.runtime_hint"));
+            });
+        }
         if manifest.is_some() {
             ui.add_space(18.0);
             let mut on = !snapshot.is_off(&name);
@@ -1473,6 +1956,8 @@ impl App {
                     match edit {
                         Edit::None => {}
                         Edit::Draft => {
+                            #[cfg(windows)]
+                            if let Some(live) = &mut self.live { live.change(&name, setting, &value); }
                             self.drafts.insert(id, value);
                         }
                         // Leaving a field unchanged writes nothing (no `value = <default>` appears).
@@ -1567,7 +2052,6 @@ impl App {
         egui::CollapsingHeader::new(RichText::new(t!("tech.title")).size(13.0).color(theme::MUTED)).id_salt("technical").show(ui, |ui| {
             ui.add_space(4.0);
             let prediction = &snapshot.predicted[&name];
-            let with_reason = |state: &str, reason: &str| if reason.is_empty() { state.to_owned() } else { format!("{state} · {reason}") };
             let recorded = snapshot.status.plugins.get(&name).map_or_else(|| t!("tech.no_record").to_owned(), |r| with_reason(&r.state, &r.reason));
             let files = crate::cli::plugin_files(&snapshot.client.plugins, &name)
                 .into_iter()
@@ -2378,13 +2862,41 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         // Background events: process changes and file changes.
-        let game = self.processes.state();
+        #[allow(unused_mut)]
+        let mut game = self.processes.state();
         let files_changed = self.files.take();
+        #[cfg(windows)]
+        {
+            let workers: Vec<u32> = self.live.iter().chain(self.pool.iter().map(|(p, _)| p)).filter_map(preview::Preview::worker_pid).collect();
+            game.running.retain(|p| !workers.contains(&p.pid));
+            game.launched.retain(|p| !workers.contains(&p.pid));
+            if !game.running.is_empty() || self.job.is_some() || !matches!(self.page, Page::Plugins) {
+                self.pool.clear();
+                self.live = None;
+                self.preview_selection = None;
+            }
+            self.pool.retain_mut(|(worker, _)| worker.idle());
+            if ctx.input(|i| i.pointer.any_down() || !i.events.is_empty()) { self.quiet = Instant::now(); }
+            // One each time: the next look sees the memory it gave back.
+            if let Some(i) = self.pool.iter().position(|(worker, _)| self.is_own(worker)) && preview::free_memory() < OWN_WORKER_STOP {
+                self.pool.remove(i);
+            }
+            if self.pool.iter().any(|(worker, _)| !worker.ready()) {
+                ctx.request_repaint_after(Duration::from_millis(100));
+            } else if !self.pool.is_empty() {
+                ctx.request_repaint_after(Duration::from_secs(1));
+            }
+            self.trim_pool();  // the visible worker may have been started since
+            self.prewarm_workers(_frame);
+        }
         if game != self.game || files_changed {
             self.game = game;
             self.reload();
         }
         self.finish_job();
+        if self.selected.is_none() || !matches!(self.page, Page::Plugins) {
+            self.media = media::Media::default();
+        }
         // "Saved" ticks fade out; errors stay until the row is saved again.
         let now = Instant::now();
         self.feedback.retain(|_, f| f.error.is_some() || now.duration_since(f.at) < SAVED_FOR);
@@ -2408,7 +2920,13 @@ impl eframe::App for App {
                 .show(ui, |ui| self.plugin_list(ui));
         }
         egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(theme::BG)).show(ui, |ui| {
-            ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            #[cfg(windows)]
+            self.inline_preview(ui, _frame);
+            let mut settings = ScrollArea::vertical().id_salt(("plugin-settings", &self.selected)).auto_shrink([false, false]);
+            if std::mem::take(&mut self.reset_settings_scroll) {
+                settings = settings.vertical_scroll_offset(0.0);
+            }
+            settings.show(ui, |ui| {
                 egui::Frame::new().inner_margin(Margin { left: 36, right: 36, top: 28, bottom: 32 }).show(ui, |ui| {
                     if self.snapshot.is_none() {
                         // No plugin list beside it: centred in the whole window, not in the detail column.
@@ -2420,7 +2938,7 @@ impl eframe::App for App {
                         });
                         return;
                     }
-                    ui.set_max_width(CONTENT_WIDTH);
+                    ui.set_max_width(CONTENT_WIDTH.min(ui.available_width()));
                     self.banners(ui);
                     if matches!(self.page, Page::Install(_)) {
                         self.install_page(ui);
@@ -2451,6 +2969,8 @@ impl eframe::App for App {
         storage.set_string(KEY_SHOW, self.show.key().to_owned());
         storage.set_string(KEY_SEEN, self.seen.iter().cloned().collect::<Vec<_>>().join("\n"));
         storage.set_string(KEY_LANGUAGE, self.language.map_or_else(String::new, |lang| lang.code().to_owned()));
+        #[cfg(windows)]
+        storage.set_string(KEY_PREWARM, if self.prewarm { "on" } else { "off" }.to_owned());
     }
 }
 

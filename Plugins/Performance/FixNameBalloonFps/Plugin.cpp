@@ -102,7 +102,15 @@ namespace {
   };
 }
 
+// Only the hooks remain: a kept surface is the size the game would have made. The last paint is forgotten.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_painted = Painted{};
+  g_building = nullptr;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_painted = Painted{};
+  g_building = nullptr;
   return ro::HookVirtual<&UIWindow::Resize>(host, &WindowHook::ResizeDetour, g_resize, kName) &&
          ro::HookVirtual<&UINameBalloonText::SetName>(host, &BalloonHook::SetNameDetour, g_setName, kName) &&
          ro::HookVirtual<&UINameBalloonText::SetIcon>(host, &BalloonHook::SetIconDetour, g_setIcon, kName) &&

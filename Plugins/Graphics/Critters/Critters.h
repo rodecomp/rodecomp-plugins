@@ -54,6 +54,8 @@ namespace critters {
   };
 
   bool InstallCritters(const RoHostApi* host);
+  // RoPlugin_Shutdown, after RenderLayer_RemoveAll: everything the creatures gathered is dropped.
+  void UninstallCritters();
 
   void DrawCritters(const RenderLayerFrame& frame, const CrittersFrame& in);
   void PrepareCrittersEffect();

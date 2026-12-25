@@ -43,6 +43,8 @@
 // GameControl panel "Performance monitor" (no hook): the flame graph's sampling rate, applied at once and saved as
 // SampleRate; the fine zones above (perf_set_zones), for this session; and two buttons that open the dashboard, or
 // its flame graph (#flame), in the default browser.
+// Restart-only: its sampler and server threads (the server blocks in accept and in captures of up to 30 s), its
+// exception handler, Winsock and the symbol handler are started for the life of the process and have no way to stop.
 #include "RoPlugin.h"
 
 #include "Monitor.h"

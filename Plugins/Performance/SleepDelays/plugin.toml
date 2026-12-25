@@ -1,7 +1,11 @@
 name = "SleepDelays"
 category = "Performance"
-version = "1.2.1"
+version = "1.2.4"
+unload = "restart"
 description = "Changes the client's Sleep(0) and Sleep(1) delays: the yield in its loading/input paths and the per-frame game loop sleep."
+
+[[preview]]
+type = "runtime"
 
 [settings.InputDelay]
 type = "int"

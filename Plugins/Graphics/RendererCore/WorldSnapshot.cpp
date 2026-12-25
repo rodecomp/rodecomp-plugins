@@ -2,6 +2,7 @@
 // never a color buffer. The game's own UI, overlays and Present still run on every frame.
 #include "Renderer.h"
 #include "RendererCoreApi.h"
+#include "RoPlugin.h"
 #include "Render/Primitives/LightmappedPrimitive.h"
 #include "Render/Primitives/RenderPrimitive.h"
 #include "OptimizeSwitchApi.h"
@@ -11,13 +12,17 @@
 
 namespace {
   std::atomic<unsigned> resources{1};
+  WorldParticipant participant{};
+  bool (*drawSafe)(bool);
+  HMODULE participantOwner, drawSafeOwner;
+  unsigned long long revision, publishing;
+  bool replaying;
   struct Snapshot {
     unsigned generation = 0;
     bool capturing = false, valid = false;
     // At most two previous frames are drawing while the producer builds the next.
     std::shared_ptr<PluginFrameQueues> slots[3];
     std::shared_ptr<PluginFrameQueues>* current = nullptr;
-    std::vector<LightmappedPrimitive> light;
     std::vector<RenderCommand*> sources;
   } saved;
 
@@ -46,9 +51,13 @@ namespace {
   bool Available() {
     auto* r = g_worldRenderer;
     if (!r || r != g_renderer || !OptimizeSwitch_Enabled()) return false;
-    // Published effects may refer to this exact frame's command identities. Never
-    // substitute copied commands for those publishers.
-    if (r->device->extensions && r->device->extensions->HasDrawCallbacks()) return false;
+    // Never consult drawing.active here: it belongs to the concurrent render packet.
+    // Native layers draw synchronously. DX12 checks registered handlers, not previous-frame demand.
+    if (r->device->extensions) {
+      if (r->device->native) {
+        if (r->device->extensions->HasDrawCallbacks() && !participant.capture) return false;
+      } else if (!drawSafe || !drawSafe(participant.capture != nullptr)) return false;
+    }
     bool empty = r->lightmappedFirst.empty() && r->lightmappedSecond.empty() && r->auxiliaryQueue.empty();
     VisitQueues(*r, [&](auto& input, auto&) { empty = empty && input.empty(); });
     return empty;
@@ -66,8 +75,49 @@ namespace {
 
 void InvalidateWorldResources() { resources.fetch_add(1, std::memory_order_release); }
 
+HMODULE CallerCore(void* address) { return ro::CallerModule(address); }
+
+bool RendererCore_SetWorldParticipant(const WorldParticipant* layer) {
+  if (!layer || participant.capture || saved.capturing || saved.valid) return false;
+  participant = *layer;
+  participantOwner = CallerCore(_ReturnAddress());
+  return true;
+}
+void RendererCore_SetWorldDrawCheck(bool (*safe)(bool)) {
+  drawSafe = safe;
+  drawSafeOwner = CallerCore(_ReturnAddress());
+}
+
+void RendererCore_RemoveAll() {
+  const HMODULE owner = CallerCore(_ReturnAddress());
+  // The render thread may still draw a copied frame with the caller's code.
+  if (auto* r = g_worldRenderer; r && r->device->Deferring()) r->device->extensions->SyncCall([] {});
+  if (participantOwner == owner) {
+    // The kept snapshot holds the participant's state: dropped while its code is loaded.
+    RendererCore_DropWorldSnapshot();
+    participant = {};
+    participantOwner = nullptr;
+  }
+  if (drawSafeOwner == owner) {
+    drawSafe = nullptr;
+    drawSafeOwner = nullptr;
+  }
+  ForgetAlphaSpritesOf(owner);
+  ForgetNativeWorldOf(owner);
+}
+bool RendererCore_CapturingWorld() { return saved.capturing; }
+bool RendererCore_HasWorldSnapshot() { return saved.valid; }
+unsigned long long RendererCore_WorldRevision(bool* replay) {
+  *replay = replaying;
+  return publishing;
+}
+void WorldPublished() { publishing = 0; replaying = false; }
+
 void RendererCore_DropWorldSnapshot() {
+  if (saved.valid && participant.drop) participant.drop();
+  const bool pending = saved.capturing;
   saved.valid = saved.capturing = false;
+  if (pending && participant.finish) participant.finish();
 }
 
 bool RendererCore_BeginWorldCapture() {
@@ -88,6 +138,8 @@ bool RendererCore_BeginWorldCapture() {
     if (slot.use_count() == 1) slot->effects.blocks.clear();
   }
   saved.generation = resources.load(std::memory_order_acquire);
+  publishing = ++revision;
+  replaying = false;
   saved.capturing = true;
   return true;
 }
@@ -95,24 +147,28 @@ bool RendererCore_BeginWorldCapture() {
 void RendererCore_EndWorldCapture() {
   if (!saved.capturing) return;
   saved.capturing = false;
+  struct Finish { ~Finish() { if (participant.finish) participant.finish(); } } finish;
   auto& r = *g_worldRenderer;
   if (saved.generation != resources.load(std::memory_order_acquire) || !r.auxiliaryQueue.empty() || !r.lightmappedSecond.empty()) return;
   for (const auto* p : r.lightmappedFirst) if (!p || p->indices || p->vertexCount != 4 || p->vertices != p->quad) return;
-  saved.light.resize(r.lightmappedFirst.size());
-  for (std::size_t i = 0; i < saved.light.size(); ++i) {
-    auto& dst = saved.light[i];
+  auto& q = **saved.current;
+  q.retainedLight.resize(r.lightmappedFirst.size());
+  q.lightmapped.resize(q.retainedLight.size());
+  for (std::size_t i = 0; i < q.retainedLight.size(); ++i) {
+    auto& dst = q.retainedLight[i];
+    q.lightmapped[i] = &dst;
     const auto& src = *r.lightmappedFirst[i];
     static_cast<LightmappedCommand&>(dst) = src;
     std::copy_n(src.quad, 4, dst.quad);
     dst.vertices = dst.quad;
   }
   VisitQueues(r, [](auto& input, auto& output) { output = input; });
-  auto& q = **saved.current;
   auto& sources = saved.sources;
   sources.clear();
   VisitCommands(q, [&](RenderCommand* c) { sources.push_back(c); });
   // Preserve address tie-break order for equal-depth sprites and shared commands.
-  std::sort(sources.begin(), sources.end(), std::less<RenderCommand*>{});
+  const auto before = std::less<RenderCommand*>{};
+  if (!std::is_sorted(sources.begin(), sources.end(), before)) std::sort(sources.begin(), sources.end(), before);
   sources.erase(std::unique(sources.begin(), sources.end()), sources.end());
   // Casting circles are already in frame-owned storage. Retain the active blocks
   // instead of copying millions of vertex bytes for every world refresh.
@@ -121,10 +177,11 @@ void RendererCore_EndWorldCapture() {
   ranges.clear();
   for (const auto& block : q.effects.blocks)
     ranges.emplace_back(block.get(), block.get() + EffectVertices::blockSize);
-  std::sort(ranges.begin(), ranges.end());
+  if (ranges.size() > 1) std::sort(ranges.begin(), ranges.end());
   const auto needsCopy = [&](const RenderCommand& cmd) {
     if (cmd.vertexCount <= 0) return false;
     if (ranges.empty()) return true;
+    if (ranges.size() == 1) return cmd.vertices < ranges.front().first || cmd.vertices >= ranges.front().second;
     auto it = std::upper_bound(ranges.begin(), ranges.end(), cmd.vertices,
                                [](const RenderVertex* v, const auto& range) { return v < range.first; });
     return it == ranges.begin() || cmd.vertices >= (--it)->second;
@@ -153,9 +210,25 @@ void RendererCore_EndWorldCapture() {
       ix += dst.indexCount;
     }
   }
+  // Pools usually submit runs in allocation order. Remap those linearly without
+  // changing pointer tie-breaks or the shared-command identity seen by callbacks.
+  auto next = sources.begin();
   VisitCommands(q, [&](RenderCommand*& c) {
-    c = &q.commands[std::lower_bound(sources.begin(), sources.end(), c, std::less<RenderCommand*>{}) - sources.begin()];
+    if (next == sources.end() || *next != c) next = std::lower_bound(sources.begin(), sources.end(), c, before);
+    c = &q.commands[next - sources.begin()];
+    ++next;
   });
+  if (participant.capture) {
+    const WorldCapture capture{revision, [](const void* key) -> const void* {
+      const auto& keys = saved.sources;
+      const auto it = std::lower_bound(keys.begin(), keys.end(), key, std::less<const void*>{});
+      return it != keys.end() && *it == key ? &(**saved.current).commands[it - keys.begin()] : nullptr;
+    }};
+    if (!participant.capture(capture)) {
+      participant.drop();
+      return;
+    }
+  }
   sources.clear();
   // Replays normally have the same depth queue. Sort once, using the same bitwise
   // depth key and address tie-breaker as DrawQueues. Appended UI still goes through
@@ -169,19 +242,24 @@ void RendererCore_EndWorldCapture() {
   saved.valid = true;
 }
 
+// Used only while publishing the original frame. Do not retain this pointer:
+// original commands still belong to the game, unlike the replay copies.
+const PluginFrameQueues* PluginRenderer::CapturedWorld(unsigned long long id) const {
+  return this == g_worldRenderer && id && id == revision && saved.valid && saved.current &&
+         saved.generation == resources.load(std::memory_order_acquire) ? saved.current->get() : nullptr;
+}
+
 bool RendererCore_ReplayWorld() {
-  if (!saved.valid || saved.generation != resources.load(std::memory_order_acquire) || !Available()) return false;
+  if (!saved.valid || saved.generation != resources.load(std::memory_order_acquire) || !Available() ||
+      (participant.valid && !participant.valid())) return false;
   auto& r = *g_worldRenderer;
   VisitQueues(r, [](auto& output, auto& input) { output = input; });
   r.replayWorld = *saved.current;
-  // Snapshot() transfers the game's lightmapped pool to the render thread; don't give
-  // that thread pointers into a retained buffer the next capture can overwrite.
-  for (const auto& src : saved.light) {
-    auto* dst = r.lightmapped.Acquire();
-    static_cast<LightmappedCommand&>(*dst) = src;
-    std::copy_n(src.quad, 4, dst->quad);
-    dst->vertices = dst->quad;
-    r.lightmappedFirst.push_back(dst);
-  }
+  // The slot stays pinned by retainedWorld until drawing finishes. Only the sortable
+  // pointer list belongs to this frame, never the projected vertices or pool entries.
+  r.lightmappedFirst = r.replayWorld->lightmapped;
+  publishing = revision;
+  replaying = true;
+  if (participant.replay) participant.replay();
   return true;
 }

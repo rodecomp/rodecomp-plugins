@@ -1,8 +1,10 @@
 #include "RoPlugin.h"
 
 #include "GraphicsCoreApi.h"
+#include "RenderLayerApi.h"
 #include "Water.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -41,7 +43,8 @@ namespace enhanced {
     };
     const gamecontrol::ExtensionPanel panel={L"Water",L"100% is the designed look. Changes fade in; Save keeps them.",controls,unsigned(std::size(controls)),
       [](CGameMode&,wchar_t* text,unsigned size){
-        swprintf_s(text,size,L"Water strength: %.0f%%   |   DX9 / DX12",g_water*100);
+        if (RenderLayer_Active()) swprintf_s(text,size,L"Water strength: %.0f%%",g_water*100);
+        else swprintf_s(text,size,L"Unavailable on this device");
       }};
   }
 }
@@ -62,6 +65,17 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
     used += std::snprintf(text + used, sizeof(text) - used, "%s\"%s\":%d", i ? "," : "", kKeys[i], g_preview.*kFields[i]);
   std::snprintf(text + used, sizeof(text) - used, "}");
   return text;
+}
+
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  return preview::Apply(enhanced::kKeys, enhanced::controls, game, key, value, reset);
+}
+
+// GraphicsCore and RenderLayer drop the registrations (Release frees the water pass); the spatial bounds go back.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  enhanced::GraphicsCore_RemoveAll();
+  RenderLayer_RemoveAll();
+  enhanced::UninstallWater();
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

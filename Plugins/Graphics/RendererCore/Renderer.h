@@ -78,6 +78,7 @@ struct PluginFrameQueues {
   std::vector<DepthPrimitive> depthSortedAlpha, alphaTested, noDepthAlpha, alpha, secondaryAlpha, depthSortedAdditive, additive,
     noDepthAdditive, topmostAlpha, highAlphaRef, noDepthCustomBlend;
   std::vector<LightmappedPrimitive*> lightmapped;
+  std::vector<LightmappedPrimitive> retainedLight;  // storage owned by world snapshot slots only
   std::vector<LightmappedCommand*> auxiliary;
 
   // The game's pools while the frame holds them (RenderThread).
@@ -96,6 +97,7 @@ struct PluginFrameQueues {
   unsigned char multitexture = 0;
   unsigned sequence = 0;
   bool batchSprites = false;
+  unsigned long long opaqueRevision = 0;
 
   // Copies of what the game owns outside its pools, sized before they are filled (pointers into them stay valid).
   // Depth ties sort by the game's command address (originals), as the game's renderer orders them.
@@ -172,6 +174,7 @@ public:
 
   RenderDevice* device;
   std::shared_ptr<const PluginFrameQueues> replayWorld;
+  const PluginFrameQueues* CapturedWorld(unsigned long long revision) const;
   EffectVertices effects;
   unsigned clearColor = 0;
   unsigned lastTick = 0;
@@ -193,13 +196,15 @@ private:
   struct Tuner {
     static constexpr int kChoices = 4;         // bit 0: render thread, bit 1: early submit
     static constexpr int kSlicesPerChoice = 3;
-    int choice = 3;                             // in use
+    int choice = 1;                             // threaded, one GPU submission until measured
     int candidate = -1;                         // won the last round by the margin; switched to if it wins this one
     int slice = -1;                             // in a round: the slice being run, -1 between rounds
     LONGLONG sliceStart = 0;
     unsigned sliceFrames = 0;
     std::vector<double> samples[kChoices];      // ms per frame of each slice this round
     LONGLONG settledAt = 0;
+    unsigned stableRounds = 0;
+    bool allowed = false;
     // RENDERERDX12_TUNE=0: no measuring, the choice of 2.0 (the render thread with its setting, early submit on);
     // RENDERERDX12_MODE=0..3 fixes the choice instead (bit 0 render thread, bit 1 early submit).
     int fixed = -2;  // -2 not read yet, -1 measure
@@ -208,6 +213,7 @@ private:
 
   PluginFrameQueues* m_queues = nullptr;   // the frame DrawQueues draws
   PluginFrameQueues m_direct;              // RenderThread off: the game's queues, swapped in for the draw
+  unsigned m_submittedDraws = 0;  // publications handed off through Present
   // Two packets may be in flight while the producer builds the third. Only the producer
   // owns these slots; the previous publication fence guarantees each reuse is safe.
   std::unique_ptr<PluginFrameQueues> m_slots[3];

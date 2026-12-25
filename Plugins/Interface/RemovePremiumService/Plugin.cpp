@@ -43,6 +43,9 @@ namespace {
   };
 }
 
+// The hooks are removed by the host; the text rewriter is removed from TextDrawHooks (a no-op when never added).
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { TextDrawHooks_RemoveRewriter(&Rewrite, nullptr); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return TextDrawHooks_AddRewriter(&Rewrite, nullptr) &&
          ro::HookVirtual<&UINewSelectCharWnd::Paint>(host, &SelectCharHook::PaintDetour, g_paint, kName);

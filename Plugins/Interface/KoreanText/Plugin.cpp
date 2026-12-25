@@ -85,6 +85,9 @@ namespace {
   };
 }
 
+// Only the hooks remain, which the host removes; their state is scoped to one detour call.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (!ro::Hook(host, &CMapInfoMgr::ShowMapName, &MapInfoHook::ShowMapName, g_showMapName, kName) ||
       !ro::Hook(host, &TextContext::SetFont, &TextContextHook::SetFont, g_setFont, kName)) {

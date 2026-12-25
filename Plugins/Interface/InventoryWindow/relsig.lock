@@ -6,7 +6,7 @@
 ?SendMsg@UIItemWnd@@UAEHPAVUIWindow@@HHHHH@Z d416b53f0969a4be
 ?StoreSnapRectangle@UIWindowMgr@@QAEXPAVUIWindow@@@Z e214d0f3e38d913a
 ?UpdateScrollBar@UIItemBaseWnd@@QAEXXZ 3e12881a805ed850
-# source 49bde00a6a8f11fb
+# source 82759995fa9d2505
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CConnection@@AE_NPAXPAG@Z@ro@@YAPAXP8CConnection@@AE_NPAXPAG@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGameMode@@AEXPBE@Z@ro@@YAPAXP8CGameMode@@AEXPBE@Z@Z 93e56a5b52f24625
@@ -113,18 +113,20 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init eab5f1478daf5db8
+@ _RoPlugin_Init 2be00f2438390e9d
+@ _RoPlugin_Shutdown 82746a8a2b711a9a
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8UIItemWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8ItemWndHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8ItemWndHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIItemWnd@@AEH1HHHHH@ZPBD@Z 0fa4b50e9a87b4b2
+@ static:??$Hook@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CLoginMode@@AEXXZP8LoginModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8UIItemWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8ItemWndHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8ItemWndHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIItemWnd@@AEH1HHHHH@ZPBD@Z 35a497f08f48c3b7
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
-@ static:?PollNetworkStatusDetour@LoginModeHook@?A@@QAEXXZ 0ea2ee1676ccc049
+@ static:?PollNetworkStatusDetour@LoginModeHook@?A@@QAEXXZ 30ebcd412a846b9e
 @ static:?ReadPacketDetour@ConnectionHook@?A@@QAE_NPAXPAG@Z 10a2f93d49882e4c
-@ static:?ReceiveSlotsDetour@GameModeHook@?A@@QAEXPBE@Z 433b1f1741c77162
+@ static:?ReceiveSlotsDetour@GameModeHook@?A@@QAEXPBE@Z bdfd44f449aff75d
 @ static:?SendMsgDetour@ItemWndHook@?A@@QAEHPAVUIWindow@@HHHHH@Z fe61a5c725cfb137
+@ static:?StoreSlots@?A@@YAXH@Z a7e5255cf488dfbc
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab
 @ static:__ehhandler$??0bad_alloc@std@@QAE@ABV01@@Z 1e676d94890876ae

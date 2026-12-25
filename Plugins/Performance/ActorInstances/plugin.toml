@@ -1,7 +1,11 @@
 name = "ActorInstances"
 category = "Performance"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Keeps the game fast around many players: what each garment looks like and whether it is drawn over the character is worked out once and remembered, and each player's sprite layers reuse what they were drawn with last frame, rebuilding only what changed. Nothing changes on screen."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

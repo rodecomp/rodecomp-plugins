@@ -11,6 +11,7 @@
 // - CSoundMgr::PlayStream: bgm\01.mp3, the login music and the default BGM of maps without one.
 // - InitializeServiceStrings sets g_licenceFileName; the detour replaces it afterwards.
 // Names are compared case-insensitively with the literal the client passes.
+// Restart-only: almost every file it renames is loaded once at startup (and the licence name is set in InitializeServiceStrings), so a live load would silently not apply them.
 extern "C" {
 #include "../ThirdParty/lua/src/lua.h"
 #include "../ThirdParty/lua/src/lauxlib.h"

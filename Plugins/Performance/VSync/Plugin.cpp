@@ -10,6 +10,8 @@
 //   true, which every game frame passes (g_renderer->Present(1)). The detour passes false: the same Blt, no wait.
 // - RendererDX12 queries VSync_Off dynamically at startup to choose DXGI, WGL or Vulkan presentation options.
 // d3d.h (DirectX 7) and d3d9.h cannot share a file: DirectX 7 is in VSyncDX7.cpp.
+// Restart-only: the DirectX 9 interval is set when the game creates its device at startup, and the renderer plugins
+// read VSync_Off only then, so a live load would silently not apply.
 #include "RoPlugin.h"
 #include "VSyncDX7.h"
 #include "Render/DX9/DeviceOwnerDX9.h"

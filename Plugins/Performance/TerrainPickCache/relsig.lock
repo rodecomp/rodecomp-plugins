@@ -3,7 +3,7 @@
 ?InitWorld@CWorld@@QAEXXZ 3995c727327d4124
 ?PickScreenTerrain@CGameMode@@QAE_NAAH0@Z 2ece161d322d8681
 ?Ray@CRenderer@@QBEXHHPBM0PAM@Z b9a4e1915fcda541
-# source 7345478e23fc5201
+# source d9fb518eb8082f38
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AE_NAAH0@Z@ro@@YAPAXP8CGameMode@@AE_NAAH0@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CWorld@@AEXXZ@ro@@YAPAXP8CWorld@@AEXXZ@Z 93e56a5b52f24625
@@ -108,10 +108,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 2e2ed8297204d577
+@ _RoPlugin_Init 119611a8533a1a9b
+@ _RoPlugin_Shutdown e54a7800d1ff66b2
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AE_NAAH0@ZP8GameModeHook@?A@@AE_N00@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AE_NAAH1@ZP8GameModeHook@?A@@AE_N11@ZAAP82@AE_N11@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CGameMode@@AE_NAAH0@ZP8GameModeHook@?A@@AE_N00@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AE_NAAH1@ZP8GameModeHook@?A@@AE_N11@ZAAP82@AE_N11@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?InitWorldDetour@WorldHook@?A@@QAEXXZ 486f99816df2ed16
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

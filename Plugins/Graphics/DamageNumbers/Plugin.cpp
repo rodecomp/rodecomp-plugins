@@ -65,6 +65,9 @@ namespace {
   };
 }
 
+// The detour keeps no state: only the hook (removed by the host) remains.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::Hook(host, &CGameActor::SpawnDamageDigits, &ActorHook::SpawnDamageDigits, g_original, kName);
 }

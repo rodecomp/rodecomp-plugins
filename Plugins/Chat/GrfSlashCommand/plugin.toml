@@ -1,8 +1,13 @@
 name = "GrfSlashCommand"
 category = "Chat"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 libs = ["advapi32.lib"]
 description = "A slash command that toggles an extra GRF on top of the loaded ones, with chat feedback; the state is kept across sessions. Assets change on the next map load."
+
+[[preview]]
+type = "live"
+scene = "chat"
 
 [settings.Command]
 type = "string"

@@ -195,7 +195,11 @@ def dumps(document: dict) -> str:
     """Top-level keys whose values are scalars or arrays, then each table (one level, or `settings` of tables, each
     with `when` as an inline table and followed by its other sub-tables such as an enum's `choices`, one inline table
     per entry), in insertion order. Covers exactly the plugin.toml schema."""
-    lines = [f"{_key(key)} = {_value(value)}" for key, value in document.items() if not isinstance(value, dict)]
+    lines = [f"{_key(key)} = {_value(value)}" for key, value in document.items()
+             if key != "preview" and not isinstance(value, dict)]
+    for preview in document.get("preview", []):
+        lines += ["", "[[preview]]"]
+        lines += [f"{_key(key)} = {_value(value)}" for key, value in preview.items()]
     for key, table in document.items():
         if not isinstance(table, dict):
             continue

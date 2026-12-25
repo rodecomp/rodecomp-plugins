@@ -1,7 +1,12 @@
 name = "Roulette"
 category = "Interface"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Roulette window tweaks: wheel speed, how many coins of each kind a spin needs, and closing the window with Esc."
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.SpinDelay]
 type = "int"

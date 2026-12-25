@@ -797,6 +797,10 @@ namespace {
   };
 }
 
+// Only the hooks, which the host removes: the indexes, remembered misses and option addresses are this DLL's own and
+// the detours change no game state the originals would not.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_host = host;
   if (host->version >= 6) g_verify = host->SettingBool(kName, "Verify");

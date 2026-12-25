@@ -13,12 +13,17 @@
 // overlap therefore never share a level, whatever their load or draw order. The RSW placement index (C3dActor::color)
 // can't be used: maps before RSW 2.7, Prontera included, store -1 for every model. ~C3dActor is hooked to forget a
 // model, since the exe reuses freed addresses for the next map's models.
+//
+// Both settings apply live in the preview (PreviewSettingV1), so there the hooks are installed even when the plugin
+// starts with nothing to do. Levels don't depend on the settings: they are kept while the separation is off.
 #include "RoPlugin.h"
 
 #include "Contents/Models/ModelActor.h"
 #include "Render/Projection/RenderProjection.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <cstdint>
+#include <cstring>
 #include <unordered_map>
 #include <vector>
 
@@ -36,7 +41,12 @@ namespace {
   decltype(&C3dActorV1::Draw) g_drawV1;
   decltype(&C3dActorV2::Draw) g_drawV2;
   void (C3dActor::*g_destroy)();
-  float g_spacing;
+  struct Config {
+    bool separate;
+    float spacing;
+  };
+  Config g_config, g_startup;
+  bool g_installed;
   std::vector<Levelled> g_levelled;                       // models drawn so far, in level order of assignment
   std::unordered_map<const C3dActor*, unsigned> g_index;  // actor -> position in g_levelled
 
@@ -79,10 +89,14 @@ namespace {
     g_levelled.pop_back();
   }
 
+  float Offset(const C3dActor& actor) {
+    return g_config.separate ? static_cast<float>(Level(actor)) * g_config.spacing : 0.0f;
+  }
+
   struct ActorV1Hook : C3dActorV1 {
     void DrawDetour(const float* matrix, bool clip) {
       const float saved = g_projectionDepthOffset;
-      g_projectionDepthOffset = saved + static_cast<float>(Level(*this)) * g_spacing;
+      g_projectionDepthOffset = saved + Offset(*this);
       (this->*g_drawV1)(matrix, clip);
       g_projectionDepthOffset = saved;
     }
@@ -91,7 +105,7 @@ namespace {
   struct ActorV2Hook : C3dActorV2 {
     void DrawDetour(const float* matrix, bool clip) {
       const float saved = g_projectionDepthOffset;
-      g_projectionDepthOffset = saved + static_cast<float>(Level(*this)) * g_spacing;
+      g_projectionDepthOffset = saved + Offset(*this);
       (this->*g_drawV2)(matrix, clip);
       g_projectionDepthOffset = saved;
     }
@@ -105,22 +119,45 @@ namespace {
   };
 }
 
+// Each draw restores g_projectionDepthOffset; the levels are forgotten, since models freed while unloaded aren't seen.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_levelled.clear();
+  g_index.clear();
+  g_installed = false;
+}
+
+// SeparateModels 0/1; Spacing in hundred-thousandths (its step in plugin.toml).
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  if (!game || !g_installed) return false;
+  if (reset) {
+    g_config = g_startup;
+    return true;
+  }
+  if (!key) return false;
+  if (!std::strcmp(key, "SeparateModels") && (value == 0 || value == 1)) {
+    g_config.separate = value != 0;
+    return true;
+  }
+  if (!std::strcmp(key, "Spacing") && value >= 1 && value <= 20000) {
+    g_config.spacing = static_cast<float>(value) / 100000.0f;
+    return true;
+  }
+  return false;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
-  if (!host->SettingBool(kName, "SeparateModels")) {
+  g_startup = g_config = {host->SettingBool(kName, "SeparateModels"), static_cast<float>(host->SettingFloat(kName, "Spacing"))};
+  if (!g_config.separate && !preview::Interactive()) {
     host->Log("%s: SeparateModels off, nothing to do", kName);
     return true;
   }
-  g_spacing = static_cast<float>(host->SettingFloat(kName, "Spacing"));
-  if (g_spacing <= 0.0f) {
-    host->Log("%s: Spacing is 0, nothing to do", kName);
-    return true;
-  }
-  host->Log("%s: overlapping models separated by %.3f per level", kName, g_spacing);
-  return ro::HookVirtual<&C3dActorV1::Draw>(host, &ActorV1Hook::DrawDetour, g_drawV1, kName) &&
-         ro::HookVirtual<&C3dActorV2::Draw>(host, &ActorV2Hook::DrawDetour, g_drawV2, kName) &&
-         ro::HookNamed(host, "??1C3dActor@@UAE@XZ", &ActorHook::DestroyDetour, g_destroy, kName);
+  host->Log("%s: overlapping models %s, %.5f per level", kName, g_config.separate ? "separated" : "not separated", g_config.spacing);
+  g_installed = ro::HookVirtual<&C3dActorV1::Draw>(host, &ActorV1Hook::DrawDetour, g_drawV1, kName) &&
+                ro::HookVirtual<&C3dActorV2::Draw>(host, &ActorV2Hook::DrawDetour, g_drawV2, kName) &&
+                ro::HookNamed(host, "??1C3dActor@@UAE@XZ", &ActorHook::DestroyDetour, g_destroy, kName);
+  return g_installed;
 }

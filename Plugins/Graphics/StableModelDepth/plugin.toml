@@ -1,7 +1,12 @@
 name = "StableModelDepth"
 category = "Graphics"
-version = "1.1.1"
+version = "1.2.1"
+unload = "live"
 description = "Stops walls and buildings from flickering where two map models overlap, such as wall corners and trims, when the camera moves."
+
+[[preview]]
+type = "live"
+scene = "wall"
 
 [settings.SeparateModels]
 type = "bool"

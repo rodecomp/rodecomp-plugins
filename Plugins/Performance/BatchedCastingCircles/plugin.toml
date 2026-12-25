@@ -1,7 +1,11 @@
 name = "BatchedCastingCircles"
 category = "Performance"
-version = "1.4.1"
+version = "1.4.4"
+unload = "restart"
 description = "Keeps the game smooth when many monsters or players cast at once: skill casting circles and teleport rings are drawn in one go each instead of triangle by triangle, parts outside the screen are skipped, and a circle that has not changed since the last frame is not rebuilt. They look exactly the same."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

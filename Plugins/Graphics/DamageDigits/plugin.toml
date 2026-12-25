@@ -1,7 +1,12 @@
 name = "DamageDigits"
 category = "Graphics"
-version = "1.3.0"
+version = "1.5.0"
+unload = "live"
 description = "Style damage digits, K and M. Optionally style healing in By hit type mode."
+
+[[preview]]
+type = "live"
+scene = "sparring"
 
 [settings.Style]
 type = "enum"

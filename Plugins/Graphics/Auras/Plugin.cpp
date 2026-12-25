@@ -11,9 +11,16 @@
 // - CostumeAuras: CostumeAuras.cpp.
 // The panel exposes AuraSprites only; AuraLimits is a free-form list, not a choice, and CostumeAuras installs its
 // effects at startup.
+// Loaded into a running game, it applies to auras spawned from then on. Unloading takes the costume effects out again
+// and respawns the auras in the scene through the game's own refresh, with its rules and textures.
 #include "RoPlugin.h"
 
 #include "CostumeAuras.h"
+#include "Client/Mode/CGameMode.h"
+#include "Client/Mode/ModeMgr.h"
+#include "Client/Session/Session.h"
+#include "Contents/Jobs/JobId.h"
+#include "Contents/World/World.h"
 
 #include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/GameActor.h"
@@ -63,6 +70,10 @@ namespace {
 
   struct ActorHook : CGameActor {
     void UpdateMaxLevelAura() {
+      if (g_limits.empty()) {  // unloading
+        (this->*g_updateMaxLevelAura)();
+        return;
+      }
       if (g_serviceOptions.Get(TT_HIDE_AURA_ON_OFF) != 0) {
         return;
       }
@@ -119,6 +130,22 @@ namespace {
     }};
 }
 
+// Use a real example from the parsed rule set rather than duplicating the range parser in PreviewScene.
+RO_PLUGIN_EXPORT bool PreviewAuraLimitV1(int* job, int* level) {
+  for (const auto& limit : g_limits) {
+    if (limit.minLevel > 65535 || limit.maxLevel < 1) continue;
+    for (int id = limit.firstJob; id <= limit.lastJob && id < JT_MER_BEGIN; ++id) {
+      if (!g_session.IsPlayerJob(id)) continue;
+      const char* name = g_session.GetJobName(id, -1);
+      if (!name || !*name) continue;
+      *job = id;
+      *level = std::max(1, limit.minLevel);
+      return true;
+    }
+  }
+  return false;
+}
+
 RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Character effects"; }
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
@@ -131,6 +158,16 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
   }
   std::snprintf(text, sizeof(text), "{\"AuraSprites\":%s}", g_auraSprites ? "true" : "false");
   return text;
+}
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_limits.clear();
+  g_auraSprites = false;
+  RemoveCostumeAuras();
+  CGameMode* mode = g_modeMgr.GetGameMode();
+  if (mode != nullptr && mode->scene != nullptr && mode->scene->player != nullptr) {
+    mode->RefreshActorJobEffects(false);
+  }
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

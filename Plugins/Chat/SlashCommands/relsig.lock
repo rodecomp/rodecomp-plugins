@@ -10,16 +10,16 @@
 ?Send@CConnection@@QAE_NHPBX@Z 56fc1ea0d0e5dff4
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z 419b3ede2da61589
 ?SetOption@@YAHPBD_N@Z efb82a080502c56e
-# source 028bcc0aa0546bb5
+# source 015bd0d043d4f018
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6A?AU?$pair@H_N@std@@PBD@Z@ro@@YAPAXP6A?AU?$pair@H_N@std@@PBD@Z@Z 93e56a5b52f24625
 @ ??$Address@P6AHPBD_N@Z@ro@@YAPAXP6AHPBD_N@Z@Z 93e56a5b52f24625
 @ ??$Address@P6APBDG@Z@ro@@YAPAXP6APBDG@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@ro@@YAPAXP8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@ro@@YAPAXP8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z@Z 93e56a5b52f24625
-@ ??$Hook@P6A?AU?$pair@H_N@std@@PBD@ZP6A?AU12@0@Z@ro@@YA_NPBURoHostApi@@P6A?AU?$pair@H_N@std@@PBD@Z2AAP6A?AU23@1@Z1@Z bf1e15ab2fb76d08
-@ ??$Hook@P6AHPBD_N@ZP6AH01@Z@ro@@YA_NPBURoHostApi@@P6AHPBD_N@Z3AAP6AH12@Z1@Z bf1e15ab2fb76d08
-@ ??$Hook@P6APBDG@ZP6APBDG@Z@ro@@YA_NPBURoHostApi@@P6APBDG@Z1AAP6APBDG@ZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6A?AU?$pair@H_N@std@@PBD@ZP6A?AU12@0@Z@ro@@YA_NPBURoHostApi@@P6A?AU?$pair@H_N@std@@PBD@Z2AAP6A?AU23@1@Z1@Z 3b9af102a5b8e0b1
+@ ??$Hook@P6AHPBD_N@ZP6AH01@Z@ro@@YA_NPBURoHostApi@@P6AHPBD_N@Z3AAP6AH12@Z1@Z 3b9af102a5b8e0b1
+@ ??$Hook@P6APBDG@ZP6APBDG@Z@ro@@YA_NPBURoHostApi@@P6APBDG@Z1AAP6APBDG@ZPBD@Z 3b9af102a5b8e0b1
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -121,13 +121,14 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init eb2bb91028cf94d0
+@ _RoPlugin_Init ef85f3e0eafb2f57
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ ___local_stdio_printf_options a431d737766799e3
 @ _snprintf bd99a23f286c7c7d
 @ _vsnprintf 20570089cdf569ff
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH1@ZAAP82@AEXH1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH012@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH123@ZAAP82@AEH123@Z1@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH1@ZAAP82@AEXH1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH012@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH123@ZAAP82@AEH123@Z1@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?ExecuteTalkType@GameModeHook@?A@@QAEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z f63978ee0bbe7ccf
 @ static:?FindServiceOptionDetour@?A@@YA?AU?$pair@H_N@std@@PBD@Z 7cc6639433b96458

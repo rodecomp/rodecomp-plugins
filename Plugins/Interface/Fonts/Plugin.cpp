@@ -27,8 +27,11 @@
 //   service type but Korea; the detour sets the service type's own charset instead, as WARP's table does.
 //   TrueTypeFonts needs it and turns it on. Charset (system fonts) and CustomFontsCharset (custom fonts) apply to
 //   disjoint font families and never override each other.
+// Loaded into a running game, the game's fonts are set aside and created again with the settings as text is drawn, and the
+// language is set again; texts the game converted when it loaded its tables stay. Unloading puts the fonts and language back.
 #include "RoPlugin.h"
 
+#include "Client/Application/ApplicationWindow.h"
 #include "Client/Session/Session.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "Network/TextEncoding.h"
@@ -36,7 +39,9 @@
 #include "Render/Text/FontCache.h"
 #include "Render/Text/TextContext.h"
 #include "UI/Login/UIChangeNameWnd.h"
+#include "UI/Window/UIWindowMgr.h"
 #include "Utility/Text/LanguageCharset.h"
+#include "Utility/Text/TextTokens.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -44,6 +49,7 @@
 #include <mbctype.h>
 #include <mbstring.h>
 #include <string>
+#include <vector>
 #include <windows.h>
 
 void InitializeLanguage();
@@ -86,6 +92,17 @@ namespace {
   int g_weight, g_weightOffset, g_normalWeight, g_boldWeight;
   int g_charset = -1;  // -1: unchanged
   bool g_customFontsCharset;
+
+  struct EmbeddedFont {
+    HANDLE* reference;
+    const char* name;
+    int option;
+  };
+  std::vector<EmbeddedFont> g_skippedFonts;  // embedded fonts the game asked for
+  std::vector<std::string> g_addedFonts;
+  std::vector<FontEntry> g_gameFonts;  // the fonts the game had created before a live load
+  bool g_languageChanged;
+  unsigned char g_savedInlineCharset;  // InitializeLanguage sets it for some languages only
   int g_codePage = -1; // -1: unchanged
   int g_textServiceType = -1; // -1: unchanged
 
@@ -170,6 +187,8 @@ namespace {
 
   void InitializeLanguageHook() {
     const int serviceType = g_serviceType;
+    g_languageChanged = true;
+    g_savedInlineCharset = g_inlineCharset;
     if (g_textServiceType >= 0) {
       g_serviceType = g_textServiceType;
     }
@@ -216,26 +235,44 @@ namespace {
     }
   };
 
+  void AddTrueTypeFonts() {
+    WIN32_FIND_DATAA found;
+    HANDLE search = FindFirstFileA("System\\Font\\*.ttf", &found);
+    if (search == INVALID_HANDLE_VALUE) {
+      g_host->Log("%s: no System\\Font\\*.ttf to load", kName);
+      return;
+    }
+    do {
+      const std::string path = std::string("System\\Font\\") + found.cFileName;
+      const int added = AddFontResourceExA(path.c_str(), FR_PRIVATE, nullptr);
+      g_host->Log("%s: %s: %d font(s)", kName, path.c_str(), added);
+      if (added > 0) {
+        g_addedFonts.push_back(path);
+      }
+    } while (FindNextFileA(search, &found));
+    FindClose(search);
+  }
+
   struct SessionHook : CSession {
     void InitClientData() {
       (this->*g_originalInitClientData)();
-      WIN32_FIND_DATAA found;
-      HANDLE search = FindFirstFileA("System\\Font\\*.ttf", &found);
-      if (search == INVALID_HANDLE_VALUE) {
-        g_host->Log("%s: no System\\Font\\*.ttf to load", kName);
-        return;
-      }
-      do {
-        const std::string path = std::string("System\\Font\\") + found.cFileName;
-        const int added = AddFontResourceExA(path.c_str(), FR_PRIVATE, nullptr);
-        g_host->Log("%s: %s: %d font(s)", kName, path.c_str(), added);
-      } while (FindNextFileA(search, &found));
-      FindClose(search);
+      AddTrueTypeFonts();
     }
   };
 
-  int LoadEmbedFontHook(HANDLE*, const char*, int) {
+  int LoadEmbedFontHook(HANDLE* reference, const char* name, int option) {
+    g_skippedFonts.push_back({reference, name, option});
     return 0;
+  }
+
+  // Every window paints its text again. TextWidthCache remembers font handles and text sizes; it may not be loaded.
+  void RepaintText() {
+    g_windowMgr.InvalidateAll();
+    if (const HMODULE cache = GetModuleHandleW(L"TextWidthCache.dll")) {
+      if (const auto forget = reinterpret_cast<void (*)()>(GetProcAddress(cache, "TextWidthCache_ForgetV1"))) {
+        forget();
+      }
+    }
   }
 
   HFONT WINAPI CreateFontIndirectHook(const LOGFONTA* font) {
@@ -257,6 +294,27 @@ namespace {
     }
     return static_cast<Mode>(0);
   }
+}
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_languageChanged) {
+    g_inlineCharset = g_savedInlineCharset;
+    g_originalInitializeLanguage();
+  }
+  // The fonts created meanwhile, as FontCache's destructor frees them.
+  for (const FontEntry& entry : g_fontCache.m_fonts) {
+    DeleteObject(entry.font);
+    entry.RemovePrivateFont();
+  }
+  g_fontCache.m_fonts.clear();
+  g_fontCache.m_fonts.swap(g_gameFonts);
+  for (const std::string& path : g_addedFonts) {
+    RemoveFontResourceExA(path.c_str(), FR_PRIVATE, nullptr);
+  }
+  for (const EmbeddedFont& font : g_skippedFonts) {
+    g_originalLoadEmbedFont(font.reference, font.name, font.option);
+  }
+  RepaintText();
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -339,6 +397,17 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
         ro::Hook(host, &LoadEmbedFont, &LoadEmbedFontHook, g_originalLoadEmbedFont, kName) &&
         ro::HookSystem(host, "gdi32.dll", "CreateFontIndirectA", &CreateFontIndirectHook, g_originalCreateFontIndirectA, kName))) {
     return false;
+  }
+
+  if (hWnd) {  // the game is running: its language is set and it has created fonts
+    if (g_textServiceType >= 0 || g_codePage >= 0) {
+      InitializeLanguageHook();
+    }
+    if (trueTypeFonts) {
+      AddTrueTypeFonts();
+    }
+    g_gameFonts.swap(g_fontCache.m_fonts);
+    RepaintText();
   }
 
   host->Log("%s: face %s, height mode %d, weight mode %d, system charset %d, codepage %d, TrueType fonts %d, custom fonts charset %d",

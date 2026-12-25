@@ -133,6 +133,7 @@ struct RenderLayerProgram {
     format target;
     format depth;
     DepthMode mode;
+    format history;
     pipeline pipe;
   };
   struct Pass {
@@ -161,10 +162,10 @@ struct RenderLayerProgram {
 
 namespace {
   // The pass's pipeline for this target, depth buffer and depth test; null when the device refuses it.
-  pipeline Pipeline(RenderLayerProgram& program, RenderLayerProgram::Pass& pass, format target, format depth, DepthMode mode) {
+  pipeline Pipeline(RenderLayerProgram& program, RenderLayerProgram::Pass& pass, format target, format depth, DepthMode mode, format history) {
     target = format_to_default_typed(target, pass.srgb);
     for (const auto& v : pass.variants)
-      if (v.target == target && v.depth == depth && v.mode == mode) return v.pipe;
+      if (v.target == target && v.depth == depth && v.mode == mode && v.history == history) return v.pipe;
     shader_desc vsDesc = {pass.vs.data(), pass.vs.size()};
     shader_desc psDesc = {pass.ps.data(), pass.ps.size()};
     if (program.api == device_api::vulkan) {
@@ -184,21 +185,27 @@ namespace {
     // Vulkan only (elsewhere these are dynamic anyway): the stride, and the stencil reference Bind sets.
     dynamic_state dynamics[] = {dynamic_state::input_element_stride, dynamic_state::front_stencil_reference_value};
     const uint32_t dynamicCount = program.api != device_api::vulkan ? 0u : depthState.stencil_enable ? 2u : 1u;
+    format colours[] = {target, history};
+    auto blend = pass.blend;
+    if (history != format::unknown) {
+      blend.blend_enable[1] = false;
+      blend.render_target_write_mask[1] = 15;
+    }
     const pipeline_subobject subobjects[] = {
       {pipeline_subobject_type::dynamic_pipeline_states, dynamicCount, dynamics},
       {pipeline_subobject_type::vertex_shader, 1, &vsDesc},
       {pipeline_subobject_type::pixel_shader, 1, &psDesc},
       {pipeline_subobject_type::input_layout, static_cast<uint32_t>(program.inputs.size()), program.inputs.data()},
-      {pipeline_subobject_type::render_target_formats, 1, &target},
+      {pipeline_subobject_type::render_target_formats, history == format::unknown ? 1u : 2u, colours},
       {pipeline_subobject_type::depth_stencil_format, depth == format::unknown ? 0u : 1u, &depth},
       {pipeline_subobject_type::primitive_topology, 1, &pass.topology},
-      {pipeline_subobject_type::blend_state, 1, &pass.blend},
+      {pipeline_subobject_type::blend_state, 1, &blend},
       {pipeline_subobject_type::rasterizer_state, 1, &rasterizer},
       {pipeline_subobject_type::depth_stencil_state, 1, &depthState},
     };
     pipeline created = {};
     if (!program.device->create_pipeline(program.layout, static_cast<uint32_t>(std::size(subobjects)), subobjects, &created)) return {0};
-    pass.variants.push_back({target, depth, mode, created});
+    pass.variants.push_back({target, depth, mode, history, created});
     return created;
   }
 }
@@ -430,13 +437,16 @@ namespace {
   // Binds `pass` drawing into `target` (width x height) with `depth` (format `depthFormat`) and that depth test.
   bool Bind(const RenderLayerProgram* constProgram, const RenderLayerFrame& frame, unsigned passIndex, resource_view target, format targetFormat,
             unsigned width, unsigned height, resource_view depth, format depthFormat, DepthMode mode, const void* uniforms,
-            const resource_view* textures) {
+            const resource_view* textures, RenderLayerTarget* history = nullptr) {
     auto* program = const_cast<RenderLayerProgram*>(constProgram);
     RenderLayerProgram::Pass& pass = program->passes[passIndex];
-    const pipeline pipe = Pipeline(*program, pass, targetFormat, depth == 0 ? format::unknown : depthFormat, mode);
+    const pipeline pipe = Pipeline(*program, pass, targetFormat, depth == 0 ? format::unknown : depthFormat, mode, history ? history->format : format::unknown);
     if (pipe == 0) return false;
     command_list* list = frame.list;
-    if (frame.backend->bindTargets) frame.backend->bindTargets(frame, target, depth);
+    if (history) {
+      const resource_view targets[] = {target, history->rtv};
+      list->bind_render_targets_and_depth_stencil(2, targets, depth);
+    } else if (frame.backend->bindTargets) frame.backend->bindTargets(frame, target, depth);
     else list->bind_render_targets_and_depth_stencil(1, &target, depth);
     list->bind_pipeline(pipeline_stage::all_graphics, pipe);
     if (frame.backend->boundPipeline) frame.backend->boundPipeline(frame);
@@ -446,10 +456,12 @@ namespace {
       const uint32_t values[] = {pass.stencil.front_stencil_reference_value, pass.stencil.back_stencil_reference_value};
       list->bind_pipeline_states(program->api == device_api::d3d12 ? 1u : 2u, states, values);
     }
-    const viewport view = {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f};
-    list->bind_viewports(0, 1, &view);
-    const rect scissor = {0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height)};
-    list->bind_scissor_rects(0, 1, &scissor);
+    if (!frame.backend->sameExtent || !frame.backend->sameExtent(width, height)) {
+      const viewport view = {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f};
+      list->bind_viewports(0, 1, &view);
+      const rect scissor = {0, 0, static_cast<int32_t>(width), static_cast<int32_t>(height)};
+      list->bind_scissor_rects(0, 1, &scissor);
+    }
     if (program->uniformSize) {
       if (frame.backend->pushUniforms) frame.backend->pushUniforms(frame, program->layout, uniforms, program->uniformSize);
       else list->push_constants(shader_stage::vertex | shader_stage::pixel, program->layout, 0, 0, program->uniformSize / 4, uniforms);
@@ -593,6 +605,23 @@ void RenderLayer_ClearTarget(const RenderLayerFrame& frame, RenderLayerTarget* t
 resource_view RenderLayer_TargetTexture(const RenderLayerFrame& frame, RenderLayerTarget* target) {
   Readable(frame, *target, true);
   return target->srv;
+}
+
+bool RenderLayer_BindWithHistory(const RenderLayerProgram* program, const RenderLayerFrame& frame, unsigned pass,
+                                 RenderLayerTarget* history, const void* uniforms, const resource_view* textures) {
+  if (frame.device->get_api() != device_api::d3d12 || history->width != frame.width || history->height != frame.height) return false;
+  Readable(frame, *history, false);
+  return Bind(program, frame, pass, frame.target, frame.format, frame.width, frame.height, {0}, format::unknown,
+              DepthMode::none, uniforms, textures, history);
+}
+
+bool RenderLayer_BindRestore(const RenderLayerProgram* program, const RenderLayerFrame& frame, unsigned pass,
+                             RenderLayerTarget* history, const void* uniforms, const resource_view* textures) {
+  format fmt = format::unknown;
+  const auto depth = frame.backend->worldDepth(frame, fmt);
+  Readable(frame, *history, false);
+  return Bind(program, frame, pass, frame.target, frame.format, frame.width, frame.height, depth, fmt,
+              DepthMode::write, uniforms, textures, history);
 }
 
 void RenderLayer_MarkGpu(const RenderLayerFrame& frame, const char* point) {

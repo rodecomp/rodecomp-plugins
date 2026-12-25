@@ -9,6 +9,8 @@
 #include "tomlplusplus/toml.hpp"
 
 #include <windows.h>
+#define PSAPI_VERSION 2  // K32GetProcessMemoryInfo, exported by kernel32: no psapi.lib
+#include <psapi.h>
 
 #include <algorithm>
 #include <cctype>
@@ -18,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <set>
@@ -28,6 +31,7 @@
 namespace {
   HMODULE g_exe;
   std::wstring g_directory;  // the exe's folder, with a trailing backslash
+  std::wstring g_stateDirectory;  // preview snapshots never change the installed DLL or asset paths
 
   std::wstring Wide(std::string_view utf8) {
     std::wstring wide(utf8.size(), L'\0');
@@ -44,7 +48,12 @@ namespace {
     return text;
   }
   std::vector<std::uint32_t> g_exportRvas;  // sorted, one entry per exported function (access aliases merged)
-  std::map<void*, std::string> g_replaced;  // target -> plugin
+  // A Replace: its owner and the five bytes the jmp overwrote, put back when the owner unloads.
+  struct Replacement {
+    std::string plugin;
+    std::uint8_t bytes[5];
+  };
+  std::map<void*, Replacement> g_replaced;  // target -> owner
 
   void Log(const char* format, ...) {
     char line[1024];
@@ -52,11 +61,32 @@ namespace {
     va_start(args, format);
     std::vsnprintf(line, sizeof(line), format, args);
     va_end(args);
-    if (FILE* file = _wfopen((g_directory + L"RoPluginHost.log").c_str(), L"a")) {
+    if (FILE* file = _wfopen((g_stateDirectory + L"RoPluginHost.log").c_str(), L"a")) {
       std::fprintf(file, "%s\n", line);
       std::fclose(file);
     }
     OutputDebugStringW((Wide(line) + L"\n").c_str());
+  }
+
+  // Last resort before the process dies: one log line naming the faulting module and offset, so the manager (which
+  // shows the log's last failure) and the player can tell which plugin crashed. Chained to any previous filter.
+  LPTOP_LEVEL_EXCEPTION_FILTER g_previousFilter;
+  LONG WINAPI LogCrash(EXCEPTION_POINTERS* exception) {
+    const EXCEPTION_RECORD& record = *exception->ExceptionRecord;
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       static_cast<LPCWSTR>(record.ExceptionAddress), &module);
+    wchar_t path[MAX_PATH] = L"unknown module";
+    if (module) GetModuleFileNameW(module, path, MAX_PATH);
+    const wchar_t* name = wcsrchr(path, L'\\') ? wcsrchr(path, L'\\') + 1 : path;
+    const auto offset = reinterpret_cast<std::uintptr_t>(record.ExceptionAddress) - reinterpret_cast<std::uintptr_t>(module);
+    if (record.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record.NumberParameters >= 2) {
+      Log("RoPluginHost: crashed: exception 0x%08lX in %s+0x%IX (%s address 0x%IX)", record.ExceptionCode,
+          Narrow(name).c_str(), offset, record.ExceptionInformation[0] ? "writing" : "reading", record.ExceptionInformation[1]);
+    } else {
+      Log("RoPluginHost: crashed: exception 0x%08lX in %s+0x%IX", record.ExceptionCode, Narrow(name).c_str(), offset);
+    }
+    return g_previousFilter ? g_previousFilter(exception) : EXCEPTION_CONTINUE_SEARCH;
   }
 
   const IMAGE_NT_HEADERS* Headers() {
@@ -155,11 +185,19 @@ namespace {
   // One hooked exe function. MinHook patches it once, to `relay` (`jmp [head]`), and builds `trampoline`, which runs
   // the original code. Each Hook makes its detour the new head and hands back the previous one as `original`, so the
   // newest detour runs first and the exe is never patched again.
+  // One plugin's detour in a chain. `original` is where that plugin stored what its detour calls next, so removing
+  // a detour can splice the chain by rewriting the next-newer registration's slot.
+  struct Link {
+    std::string plugin;
+    const void* detour;
+    void** original;
+  };
+
   struct HookChain {
     std::uint8_t* relay;
     const void* head;
     void* trampoline;
-    std::vector<std::string> plugins;  // in hook order
+    std::vector<Link> links;  // in hook order: the last one is `head`
   };
 
   // System hooks stay installed through process detach. Other DLLs (including the
@@ -168,13 +206,28 @@ namespace {
   auto& g_hooks = *new std::map<void*, HookChain>();
   std::uint8_t* g_relays;               // executable page of 6-byte `jmp [head]` stubs
   std::size_t g_relaysUsed;
-  // While plugins initialise, new hooks are queued and enabled together once all have loaded: enabling one freezes
-  // the process's threads, which takes a snapshot of every thread on the system (tens of ms), once per hook. No exe
-  // code runs before then; a hooked system function called meanwhile runs unhooked.
+  // While plugins initialise (at startup and in SetPlugins), new hooks are queued and enabled together once all have
+  // loaded: enabling one freezes the process's threads, which takes a snapshot of every thread on the system (tens to
+  // hundreds of ms), once per hook. No exe code runs before then; a hooked system function called meanwhile runs unhooked.
   bool g_queueHooks;
+  // Plugin initialization is sequential. Count registrations without rescanning all previous hook chains.
+  unsigned g_hookRegistrations;
+  // Exe functions currently patched to a relay (for leak checks across unload cycles).
+  unsigned g_relayChains;
+  // The startup load pass is over: loads and unloads now happen while the game runs.
+  bool g_running;
+  // Relay stubs of chains whose last detour was removed, reused by the next new chain.
+  std::vector<std::uint8_t*> g_freeRelays;
 
   std::uint8_t* NewRelay(const void* const* head) {
     constexpr std::size_t size = 6;
+    if (!g_freeRelays.empty()) {
+      std::uint8_t* relay = g_freeRelays.back();
+      g_freeRelays.pop_back();
+      std::memcpy(relay + 2, &head, sizeof(head));
+      FlushInstructionCache(GetCurrentProcess(), relay, size);
+      return relay;
+    }
     if (!g_relays || g_relaysUsed + size > 4096) {
       g_relays = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
       g_relaysUsed = 0;
@@ -188,6 +241,15 @@ namespace {
     std::memcpy(relay + 2, &head, sizeof(head));
     g_relaysUsed += size;
     return relay;
+  }
+
+  // Ends a load pass that set g_queueHooks: enables every hook it queued.
+  bool EnableQueuedHooks() {
+    g_queueHooks = false;
+    const MH_STATUS status = MH_ApplyQueued();
+    if (status == MH_OK || status == MH_ERROR_NOT_INITIALIZED) return true;
+    Log("RoPluginHost: enabling the plugins' hooks failed: %s", MH_StatusToString(status));
+    return false;
   }
 
   // Chains `detour` in front of `target`, which the caller has already validated.
@@ -204,6 +266,7 @@ namespace {
         return false;
       }
       chain = g_hooks.emplace(target, HookChain{nullptr, detour, nullptr, {}}).first;
+      ++g_relayChains;
       chain->second.relay = NewRelay(&chain->second.head);
       MH_STATUS status = chain->second.relay ? MH_CreateHook(target, chain->second.relay, &chain->second.trampoline) : MH_ERROR_MEMORY_ALLOC;
       if (status == MH_OK) {
@@ -220,13 +283,76 @@ namespace {
       *original = const_cast<void*>(chain->second.head);
       chain->second.head = detour;
     }
-    chain->second.plugins.push_back(plugin);
+    chain->second.links.push_back({plugin, detour, original});
+    ++g_hookRegistrations;
     std::string order;
-    for (auto it = chain->second.plugins.rbegin(); it != chain->second.plugins.rend(); ++it) {
-      order += *it + " -> ";
+    for (auto it = chain->second.links.rbegin(); it != chain->second.links.rend(); ++it) {
+      order += it->plugin + " -> ";
     }
     Log("%s: hooked %p (calls run %soriginal)", plugin, target, order.c_str());
     return true;
+  }
+
+  // Removes every detour and replacement `plugin` registered. Only between frames, when none of its detours can be on
+  // a thread's stack: the plugin has stopped its threads in RoPlugin_Shutdown and the game thread is in the host.
+  // Detours are spliced out of their chains: the head moves to the removed detour's `original`, or the next-newer
+  // registration's slot is rewritten. A chain left empty has its MinHook patch removed, so the exe bytes are back.
+  void Unhook(const std::string& plugin) {
+    unsigned spliced = 0, restored = 0, released = 0;
+    // Chains this leaves empty lose their MinHook patch. Each MinHook enable/disable suspends every thread of the
+    // process, so all of them are disabled under one suspension (queued, then applied); removing a disabled hook
+    // suspends nothing.
+    std::vector<void*> emptied;
+    for (auto chain = g_hooks.begin(); chain != g_hooks.end();) {
+      auto& links = chain->second.links;
+      for (std::size_t i = links.size(); i-- > 0;) {
+        if (links[i].plugin != plugin) continue;
+        void* next = *links[i].original;  // what this detour called
+        if (i + 1 == links.size()) chain->second.head = next;
+        else *links[i + 1].original = next;
+        links.erase(links.begin() + static_cast<std::ptrdiff_t>(i));
+        ++spliced;
+      }
+      if (links.empty()) {
+        // The relay still reads `head`: point it at the original code until MinHook restores the function.
+        chain->second.head = chain->second.trampoline;
+        MH_QueueDisableHook(chain->first);
+        emptied.push_back(chain->first);
+        g_freeRelays.push_back(chain->second.relay);
+        --g_relayChains;
+        ++released;
+        chain = g_hooks.erase(chain);
+      } else {
+        ++chain;
+      }
+    }
+    if (!emptied.empty()) {
+      if (const MH_STATUS status = MH_ApplyQueued(); status != MH_OK) {
+        Log("%s: restoring %zu patched functions failed: %s", plugin.c_str(), emptied.size(), MH_StatusToString(status));
+      }
+      for (void* target : emptied) {
+        if (const MH_STATUS status = MH_RemoveHook(target); status != MH_OK) {
+          Log("%s: removing the patch at %p failed: %s", plugin.c_str(), target, MH_StatusToString(status));
+        }
+      }
+    }
+    for (auto it = g_replaced.begin(); it != g_replaced.end();) {
+      if (it->second.plugin != plugin) {
+        ++it;
+        continue;
+      }
+      DWORD protection;
+      if (VirtualProtect(it->first, sizeof(it->second.bytes), PAGE_EXECUTE_READWRITE, &protection)) {
+        std::memcpy(it->first, it->second.bytes, sizeof(it->second.bytes));
+        VirtualProtect(it->first, sizeof(it->second.bytes), protection, &protection);
+        FlushInstructionCache(GetCurrentProcess(), it->first, sizeof(it->second.bytes));
+        ++restored;
+      } else {
+        Log("%s: restoring %p failed (%lu)", plugin.c_str(), it->first, GetLastError());
+      }
+      it = g_replaced.erase(it);
+    }
+    Log("%s: removed %u detours, %u patches and %u replacements", plugin.c_str(), spliced, released, restored);
   }
 
   bool Hook(void* target, const void* detour, void** original, const char* plugin) {
@@ -235,7 +361,7 @@ namespace {
       return false;
     }
     if (const auto owner = g_replaced.find(target); owner != g_replaced.end()) {
-      Log("%s: Hook(%p): already replaced by %s, which never calls the original", plugin, target, owner->second.c_str());
+      Log("%s: Hook(%p): already replaced by %s, which never calls the original", plugin, target, owner->second.plugin.c_str());
       return false;
     }
     return Chain(target, detour, original, plugin);
@@ -260,11 +386,11 @@ namespace {
       return false;
     }
     if (const auto owner = g_replaced.find(target); owner != g_replaced.end()) {
-      Log("%s: Replace(%p): already replaced by %s", plugin, target, owner->second.c_str());
+      Log("%s: Replace(%p): already replaced by %s", plugin, target, owner->second.plugin.c_str());
       return false;
     }
     if (const auto chain = g_hooks.find(target); chain != g_hooks.end()) {
-      Log("%s: Replace(%p): already hooked by %s; use Hook to run alongside it", plugin, target, chain->second.plugins.front().c_str());
+      Log("%s: Replace(%p): already hooked by %s; use Hook to run alongside it", plugin, target, chain->second.links.front().plugin.c_str());
       return false;
     }
     std::uint8_t jump[5] = {0xE9};
@@ -275,10 +401,12 @@ namespace {
       Log("%s: Replace(%p): VirtualProtect failed (%lu)", plugin, target, GetLastError());
       return false;
     }
+    Replacement saved{plugin, {}};
+    std::memcpy(saved.bytes, target, sizeof(jump));
     std::memcpy(target, jump, sizeof(jump));
     VirtualProtect(target, sizeof(jump), protection, &protection);
     FlushInstructionCache(GetCurrentProcess(), target, sizeof(jump));
-    g_replaced[target] = plugin;
+    g_replaced[target] = std::move(saved);
     Log("%s: replaced %p", plugin, target);
     return true;
   }
@@ -418,13 +546,14 @@ namespace {
     Range range;
   };
 
-  enum class State { Pending, Visiting, Resolved, Disabled, Off, Loaded };
+  enum class State { Pending, Visiting, Resolved, Disabled, Off, Loaded, Unloaded };
 
   enum class Type { Bool, Int, Float, String, Path, Enum, List };
 
   // One [settings.<key>]: its declaration's type and the value in effect (`value` if valid, else `default`).
   struct Setting {
     std::string key;
+    bool readDuringInit = false;
     Type type = Type::Bool;
     Type of = Type::String;  // List: element type (String, Path or Int)
     bool boolean = false;
@@ -446,6 +575,10 @@ namespace {
     std::vector<std::string> conflicts;  // plugins that must not run with this one
     std::vector<Setting> settings;       // in file order
     State state = State::Pending;
+    std::string startup;  // Optional status column: elapsed microseconds, hook registrations, replacements.
+    bool live = false;        // manifest `unload = "live"`: may be unloaded and loaded while the game runs
+    std::string settingsText;  // the [settings] table as read, to detect a change
+    HMODULE module = nullptr;  // while Loaded
     const char* failure = "disabled";  // status.txt state while Disabled: disabled | failed-load | failed-init
     std::string reason;                 // why it is Disabled or Off, as logged
   };
@@ -484,7 +617,7 @@ namespace {
     return found != g_plugins.end() && found->second.state == State::Loaded ? found->second.versionText.c_str() : nullptr;
   }
 
-  constexpr const char* kHostVersion = "1.8.0";
+  constexpr const char* kHostVersion = "1.11.1";
   std::string g_started;  // header fields fixed at RoHost_Start
   std::string g_exeName;  // file name of the running exe, so tools find the game process
   std::string g_status;   // the last status.txt written
@@ -493,6 +626,7 @@ namespace {
     switch (plugin.state) {
       case State::Loaded: return "loaded";
       case State::Off: return "off";
+      case State::Unloaded: return "unloaded";
       case State::Disabled: return plugin.failure;
       default: return "pending";  // resolved, not loaded yet
     }
@@ -509,13 +643,15 @@ namespace {
         dependencies += (dependencies.empty() ? "" : ",") + dependency.name + "=" +
                         (found != g_plugins.end() ? found->second.versionText : std::string("missing"));
       }
-      text += name + "\t" + plugin.versionText + "\t" + StateName(plugin) + "\t" + plugin.reason + "\t" + dependencies + "\n";
+      text += name + "\t" + plugin.versionText + "\t" + StateName(plugin) + "\t" + plugin.reason + "\t" + dependencies;
+      if (!plugin.startup.empty()) text += "\t" + plugin.startup;
+      text += '\n';
     }
     for (const std::string& stem : g_refused) {
       text += stem + "\t-\trefused\tno valid " + stem + ".toml manifest next to it\t\n";
     }
     g_status = text;
-    const std::wstring path = g_directory + L"plugins\\status.txt";
+    const std::wstring path = g_stateDirectory + L"plugins\\status.txt";
     const std::wstring temporary = path + L".tmp";
     if (FILE* file = _wfopen(temporary.c_str(), L"wb")) {
       const bool written = std::fwrite(text.data(), 1, text.size(), file) == text.size();
@@ -799,10 +935,40 @@ namespace {
     return {};
   }
 
+  // Like `when`, preview metadata is manager-only. Check its shape without opening media during game startup.
+  bool ValidPreview(const toml::node& node) {
+    const auto* entry = node.as_table();
+    if (!entry) return false;
+    const auto type = (*entry)["type"].value<std::string_view>();
+    const auto text = [entry](std::string_view key) {
+      return !(*entry)[key].value_or(std::string_view{}).empty();
+    };
+    if (type == "image" || type == "benchmark") return entry->size() == 2 && text("source");
+    if (type == "runtime") return entry->size() == 1;
+    if (type == "live") return entry->size() == 2 && text("scene");
+    if (type == "video") return text("source") && (entry->size() == 2 || (entry->size() == 3 && text("poster")));
+    if (type == "comparison" || type == "animated-comparison" || type == "audio") {
+      return entry->size() == 3 && text("before") && text("after");
+    }
+    if (type == "gallery") {
+      const auto* images = (*entry)["images"].as_array();
+      return entry->size() == 2 && images && !images->empty() && IsStringArray(images);
+    }
+    if (type == "variants") {
+      const auto* variants = (*entry)["variants"].as_table();
+      if (entry->size() != 3 || !text("setting") || !variants || variants->empty()) return false;
+      for (const auto& [key, file] : *variants) {
+        if (key.str().empty() || file.value_or(std::string_view{}).empty()) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
   // Why plugins\<file> is not a valid plugin file, or empty with `plugin` filled in.
   std::string ReadManifest(const std::string& file, Plugin& plugin) {
     // Read through the wide path: toml::parse_file takes a UTF-8 path.
-    std::ifstream input(g_directory + L"plugins\\" + Wide(file), std::ios::binary);
+    std::ifstream input(g_stateDirectory + L"plugins\\" + Wide(file), std::ios::binary);
     if (!input) {
       return "cannot open";
     }
@@ -814,7 +980,16 @@ namespace {
       return "line " + std::to_string(error.source().begin.line) + ": " + std::string(error.description());
     }
     // "exe" is the [exe] table builds for host 1.5.0 wrote (relsigs checked at runtime): accepted and ignored.
-    static const std::set<std::string_view> keys = {"name", "category", "version", "description", "conflicts", "libs", "dependencies", "settings", "exe"};
+    static const std::set<std::string_view> keys = {"name", "category", "version", "description", "conflicts", "libs", "dependencies", "settings", "exe", "preview", "unload"};
+    if (root.contains("unload")) {
+      const auto unload = root["unload"].value<std::string_view>();
+      if (unload != "live" && unload != "restart") return "unload must be \"live\" or \"restart\"";
+      plugin.live = unload == "live";
+    }
+    if (root.contains("preview")) {
+      const auto* previews = root["preview"].as_array();
+      if (!previews || !std::all_of(previews->begin(), previews->end(), ValidPreview)) return "invalid preview declaration";
+    }
     for (const auto& [key, unused] : root) {
       if (!keys.count(key.str())) {
         return "unknown key " + std::string(key.str());
@@ -874,6 +1049,10 @@ namespace {
         }
         plugin.settings.push_back(std::move(setting));
       }
+      // SetPlugins reloads a plugin whose settings changed: compare the settings table as written.
+      std::ostringstream text;
+      text << *settings;
+      plugin.settingsText = text.str();
     }
     return {};
   }
@@ -886,7 +1065,7 @@ namespace {
       Log("%s(%s, %s): no such plugin or key", call, plugin ? plugin : "(null)", key ? key : "(null)");
       return nullptr;
     }
-    for (const Setting& setting : found->second.settings) {
+    for (Setting& setting : found->second.settings) {
       if (setting.key == key) {
         const bool typed = std::find(types.begin(), types.end(), setting.type) != types.end() &&
                            (setting.type != Type::List || std::find(of.begin(), of.end(), setting.of) != of.end());
@@ -894,6 +1073,7 @@ namespace {
           Log("%s: %s(%s): the setting has another type", plugin, call, key);
           return nullptr;
         }
+        if (found->second.state == State::Resolved) setting.readDuringInit = true;
         return &setting;
       }
     }
@@ -958,9 +1138,10 @@ namespace {
     return setting ? setting->paths[index].c_str() : L"";
   }
 
+  bool SetPlugins(const char* list);
   const RoHostApi g_api = {RoHostApiVersion, Resolve, Replace, Log, PluginVersion, PluginStatus, Hook, HookSystem,
                            SettingBool, SettingInt, SettingFloat, SettingString, SettingCount, SettingItem, SettingItemInt,
-                           SettingPath, SettingPathItem};
+                           SettingPath, SettingPathItem, SetPlugins};
 
   std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
@@ -968,10 +1149,10 @@ namespace {
   }
 
   // File names (UTF-8) in plugins\ matching `pattern`.
-  std::vector<std::string> List(const wchar_t* pattern) {
+  std::vector<std::string> List(const std::wstring& directory, const wchar_t* pattern) {
     std::vector<std::string> names;
     WIN32_FIND_DATAW found;
-    const HANDLE search = FindFirstFileW((g_directory + L"plugins\\" + pattern).c_str(), &found);
+    const HANDLE search = FindFirstFileW((directory + L"plugins\\" + pattern).c_str(), &found);
     if (search != INVALID_HANDLE_VALUE) {
       do {
         names.push_back(Narrow(found.cFileName));
@@ -1124,20 +1305,215 @@ namespace {
       Fail(plugin, "failed-load", "no RoPlugin_Init export");
       return;
     }
+    const unsigned previousHooks = g_hookRegistrations;
+    const auto previousReplacements = g_replaced.size();
+    LARGE_INTEGER start, end, frequency;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&start);
     const bool initialized = init(&g_api);
+    QueryPerformanceCounter(&end);
+    const auto hooks = g_hookRegistrations - previousHooks;
+    const auto replacements = g_replaced.size() - previousReplacements;
+    plugin.startup = std::to_string((end.QuadPart - start.QuadPart) * 1000000 / frequency.QuadPart) + "," +
+                     std::to_string(hooks) + "," + std::to_string(replacements);
+    // Only names of settings read, never their values (which may include URLs, keys and local paths).
+    for (const auto& setting : plugin.settings) {
+      if (setting.readDuringInit && setting.key.find_first_of(",\t\r\n") == std::string::npos) plugin.startup += "," + setting.key;
+    }
     if (initialized) {
       plugin.state = State::Loaded;
+      plugin.module = module;
       Log("%s %s: loaded", plugin.name.c_str(), plugin.versionText.c_str());
     } else {
       Fail(plugin, "failed-init", "RoPlugin_Init failed");
+      // While the game runs, a live plugin's failed init must not leave half its hooks behind.
+      if (g_running && plugin.live) {
+        Unhook(plugin.name);
+        FreeLibrary(module);
+      }
     }
     WriteStatus();
+  }
+
+  // The plugin whose RoPlugin_Shutdown is running (ro::CallerModule).
+  HMODULE g_unloading = nullptr;
+
+  // Runs RoPlugin_Shutdown, removes the plugin's registrations and frees its DLL. Dependents are already unloaded.
+  void Unload(Plugin& plugin) {
+    using Shutdown = void (*)(const RoHostApi*);
+    const auto shutdown = reinterpret_cast<Shutdown>(GetProcAddress(plugin.module, "RoPlugin_Shutdown"));
+    LARGE_INTEGER start, end, frequency;
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&start);
+    g_unloading = plugin.module;
+    shutdown(&g_api);
+    g_unloading = nullptr;
+    Unhook(plugin.name);
+    FreeLibrary(plugin.module);
+    QueryPerformanceCounter(&end);
+    plugin.module = nullptr;
+    plugin.state = State::Unloaded;
+    plugin.startup.clear();
+    Log("%s %s: unloaded in %lld us", plugin.name.c_str(), plugin.versionText.c_str(),
+        (end.QuadPart - start.QuadPart) * 1000000 / frequency.QuadPart);
+  }
+
+  // Plugins in dependency order (each after its dependencies), among `names`.
+  std::vector<Plugin*> Ordered(const std::set<std::string>& names) {
+    std::vector<Plugin*> order;
+    std::set<std::string> seen;
+    std::function<void(Plugin&)> visit = [&](Plugin& plugin) {
+      if (!seen.insert(plugin.name).second) return;
+      for (const Dependency& dependency : plugin.dependencies) {
+        if (const auto found = g_plugins.find(dependency.name); found != g_plugins.end() && names.count(Lower(found->first))) visit(found->second);
+      }
+      order.push_back(&plugin);
+    };
+    for (auto& [name, plugin] : g_plugins) {
+      if (names.count(Lower(name))) visit(plugin);
+    }
+    return order;
+  }
+
+  // Names in a comma, semicolon or space separated list (lower case).
+  std::set<std::string> Names(const char* list) {
+    std::string value(list);
+    for (char& c : value) {
+      if (c == ',' || c == ';') c = ' ';
+    }
+    std::set<std::string> names;
+    std::stringstream fields(value);
+    std::string name;
+    while (fields >> name) names.insert(Lower(name));
+    return names;
+  }
+
+  bool SetPlugins(const char* list) {
+    if (!list) return false;
+    const std::set<std::string> wanted = Names(list);
+    // Re-read the manifests: the caller may have changed settings since the last load.
+    std::map<std::string, Plugin> fresh;
+    for (const std::string& file : List(g_stateDirectory, L"*.toml")) {
+      Plugin plugin;
+      if (const std::string why = ReadManifest(file, plugin); !why.empty()) {
+        Log("%s: invalid, %s", file.c_str(), why.c_str());
+        continue;
+      }
+      fresh[Lower(plugin.name)] = std::move(plugin);
+    }
+    const auto current = [](const std::string& name) -> Plugin* {
+      for (auto& [key, plugin] : g_plugins) {
+        if (Lower(key) == name) return &plugin;
+      }
+      return nullptr;
+    };
+    for (const std::string& name : wanted) {
+      const auto found = fresh.find(name);
+      if (found == fresh.end()) {
+        Log("RoPluginHost: SetPlugins: %s has no valid manifest", name.c_str());
+        return false;
+      }
+      for (const Dependency& dependency : found->second.dependencies) {
+        if (!wanted.count(Lower(dependency.name))) {
+          Log("RoPluginHost: SetPlugins: %s needs %s, which is not in the list", found->second.name.c_str(), dependency.name.c_str());
+          return false;
+        }
+      }
+    }
+    // Leaving: loaded and not wanted, or wanted with a changed version or settings (reloaded to apply them).
+    std::set<std::string> leaving;
+    for (auto& [key, plugin] : g_plugins) {
+      if (plugin.state != State::Loaded) continue;
+      const std::string name = Lower(key);
+      const auto found = fresh.find(name);
+      if (!wanted.count(name) || found == fresh.end() || found->second.versionText != plugin.versionText ||
+          found->second.settingsText != plugin.settingsText) {
+        leaving.insert(name);
+      }
+    }
+    // A plugin whose dependency leaves leaves too.
+    for (bool grew = true; grew;) {
+      grew = false;
+      for (auto& [key, plugin] : g_plugins) {
+        if (plugin.state != State::Loaded || leaving.count(Lower(key))) continue;
+        for (const Dependency& dependency : plugin.dependencies) {
+          if (leaving.count(Lower(dependency.name))) {
+            grew = leaving.insert(Lower(key)).second;
+            break;
+          }
+        }
+      }
+    }
+    std::set<std::string> joining;
+    for (const std::string& name : wanted) {
+      const Plugin* plugin = current(name);
+      if (!plugin || plugin->state != State::Loaded || leaving.count(name)) joining.insert(name);
+    }
+    // Every plugin that changes must be live; otherwise change nothing.
+    for (const std::string& name : leaving) {
+      if (!current(name)->live) {
+        Log("RoPluginHost: SetPlugins: %s is unload = \"restart\", a new process is needed", current(name)->name.c_str());
+        return false;
+      }
+    }
+    for (const std::string& name : joining) {
+      if (!fresh.at(name).live) {
+        Log("RoPluginHost: SetPlugins: %s is unload = \"restart\", a new process is needed", fresh.at(name).name.c_str());
+        return false;
+      }
+    }
+    // Unload dependents first: reverse dependency order.
+    const std::vector<Plugin*> out = Ordered(leaving);
+    for (auto it = out.rbegin(); it != out.rend(); ++it) Unload(**it);
+    // Replace every manifest that is not loaded with the fresh one; joining plugins become Resolved.
+    for (auto& [name, plugin] : fresh) {
+      Plugin* existing = current(name);
+      if (existing && existing->state == State::Loaded) continue;
+      if (joining.count(name)) plugin.state = State::Resolved;
+      else if (existing && existing->state == State::Unloaded) plugin.state = State::Unloaded;
+      else {
+        plugin.state = State::Off;
+        plugin.reason = "not in the requested set";
+      }
+      if (existing) *existing = std::move(plugin);
+      else g_plugins[plugin.name] = std::move(plugin);
+    }
+    bool ok = true;
+    const std::vector<Plugin*> in = Ordered(joining);
+    // A plugin whose init fails is unhooked at once, which also takes its hooks out of the queue.
+    g_queueHooks = true;
+    for (Plugin* plugin : in) {
+      Load(*plugin);
+      ok = ok && plugin->state == State::Loaded;
+    }
+    if (!EnableQueuedHooks()) {
+      // Some hooks may be missing: none of the new plugins may stay, dependents first.
+      ok = false;
+      for (auto it = in.rbegin(); it != in.rend(); ++it) {
+        if ((*it)->state != State::Loaded) continue;
+        Unload(**it);
+        Fail(**it, "failed-load", "its hooks could not be enabled");
+      }
+    }
+    WriteStatus();
+    std::size_t links = 0;
+    for (const auto& [target, chain] : g_hooks) links += chain.links.size();
+    DWORD handles = 0;
+    GetProcessHandleCount(GetCurrentProcess(), &handles);
+    PROCESS_MEMORY_COUNTERS memory{sizeof(memory)};
+    GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+    // One line per switch, so repeated switches show any growth in patches, detours, handles or memory.
+    Log("RoPluginHost: SetPlugins: %zu unloaded, %zu loaded%s; %u patched functions, %zu detours, %zu spare relays, "
+        "%zu replacements, %lu handles, %zu KiB private",
+        out.size(), joining.size(), ok ? "" : ", some failed", g_relayChains, links, g_freeRelays.size(), g_replaced.size(),
+        handles, memory.PagefileUsage / 1024);
+    return ok;
   }
 
   // plugins\disabled.txt: plugin names the user turned off, one per line, `#` starts a comment.
   std::set<std::string> TurnedOff() {
     std::set<std::string> names;
-    std::ifstream input(g_directory + L"plugins\\disabled.txt");
+    std::ifstream input(g_stateDirectory + L"plugins\\disabled.txt");
     std::string line;
     while (std::getline(input, line)) {
       line.erase(std::min(line.find('#'), line.size()));
@@ -1197,8 +1573,13 @@ namespace {
   }
 }
 
+extern "C" __declspec(dllexport) HMODULE RoHost_UnloadingModule() {
+  return g_unloading;
+}
+
 extern "C" __declspec(dllexport) void RoHost_Start() {
   g_exe = GetModuleHandleW(nullptr);
+  g_previousFilter = SetUnhandledExceptionFilter(&LogCrash);
   std::wstring path(MAX_PATH, L'\0');
   DWORD length;
   while ((length = GetModuleFileNameW(g_exe, path.data(), static_cast<DWORD>(path.size()))) == path.size()) {
@@ -1213,12 +1594,22 @@ extern "C" __declspec(dllexport) void RoHost_Start() {
   g_started = started;
   g_exeName = Narrow(std::wstring_view(path).substr(path.find_last_of(L"\\/") + 1));
   g_directory = path.substr(0, path.find_last_of(L"\\/") + 1);
-  DeleteFileW((g_directory + L"RoPluginHost.log").c_str());
+  g_stateDirectory = g_directory;
+  if (GetEnvironmentVariableW(L"RO_PREVIEW_PARENT", nullptr, 0)) {
+    const DWORD size = GetEnvironmentVariableW(L"RO_PREVIEW_STATE", nullptr, 0);
+    if (size) {
+      std::wstring state(size, L'\0');
+      if (GetEnvironmentVariableW(L"RO_PREVIEW_STATE", state.data(), size) != size - 1) return;
+      state.back() = L'\\';
+      g_stateDirectory = std::move(state);
+    }
+  }
+  DeleteFileW((g_stateDirectory + L"RoPluginHost.log").c_str());
   IndexExports();
   Log("RoPluginHost: %zu exported symbols", g_exportRvas.size());
 
   std::set<std::string> manifests;
-  for (const std::string& file : List(L"*.toml")) {
+  for (const std::string& file : List(g_stateDirectory, L"*.toml")) {
     Plugin plugin;
     if (const std::string why = ReadManifest(file, plugin); !why.empty()) {
       Log("%s: invalid, %s", file.c_str(), why.c_str());
@@ -1228,10 +1619,10 @@ extern "C" __declspec(dllexport) void RoHost_Start() {
     g_plugins[plugin.name] = std::move(plugin);
   }
   std::set<std::string> dlls;
-  for (const std::string& file : List(L"*.dll")) {
+  for (const std::string& file : List(g_directory, L"*.dll")) {
     const std::string stem = file.substr(0, file.size() - 4);
     dlls.insert(Lower(stem));
-    if (!manifests.count(Lower(stem))) {
+    if (g_stateDirectory == g_directory && !manifests.count(Lower(stem))) {
       Log("%s: refused, no valid %s.toml manifest next to it", file.c_str(), stem.c_str());
       g_refused.push_back(stem);
     }
@@ -1284,8 +1675,6 @@ extern "C" __declspec(dllexport) void RoHost_Start() {
       Load(*plugin);
     }
   }
-  g_queueHooks = false;
-  if (const MH_STATUS status = MH_ApplyQueued(); status != MH_OK && status != MH_ERROR_NOT_INITIALIZED) {
-    Log("RoPluginHost: enabling the plugins' hooks failed: %s", MH_StatusToString(status));
-  }
+  EnableQueuedHooks();
+  g_running = true;
 }

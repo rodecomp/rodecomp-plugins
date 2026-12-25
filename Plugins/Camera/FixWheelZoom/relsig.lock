@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?Message@CMouse@@QAEXPAUHWND__@@IIJ@Z 9c428212114bf8ab
 ?ProcessMouseWheel@CGameMode@@QAEXH@Z afca3f8ea9754d5e
-# source 1d01b172825725c0
+# source 9bc4b86fefc0a79e
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AEXH@Z@ro@@YAPAXP8CGameMode@@AEXH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CMouse@@AEXPAUHWND__@@IIJ@Z@ro@@YAPAXP8CMouse@@AEXPAUHWND__@@IIJ@Z@Z 93e56a5b52f24625
@@ -107,10 +107,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init fcdcab0c227896b5
+@ _RoPlugin_Init 1f7b2bfa21d07b54
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AEXH@ZP8GameModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXH@ZP8GameModeHook@?A@@AEXH@ZAAP82@AEXH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CMouse@@AEXPAUHWND__@@IIJ@ZP8MouseHook@?A@@AEX0IIJ@Z@ro@@YA_NPBURoHostApi@@P8CMouse@@AEXPAUHWND__@@IIJ@ZP8MouseHook@?A@@AEX1IIJ@ZAAP82@AEX1IIJ@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CGameMode@@AEXH@ZP8GameModeHook@?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXH@ZP8GameModeHook@?A@@AEXH@ZAAP82@AEXH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CMouse@@AEXPAUHWND__@@IIJ@ZP8MouseHook@?A@@AEX0IIJ@Z@ro@@YA_NPBURoHostApi@@P8CMouse@@AEXPAUHWND__@@IIJ@ZP8MouseHook@?A@@AEX1IIJ@ZAAP82@AEX1IIJ@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Message@MouseHook@?A@@QAEXPAUHWND__@@IIJ@Z 586b96d8f9d0a04e
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

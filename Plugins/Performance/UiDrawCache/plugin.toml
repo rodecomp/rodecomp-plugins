@@ -1,7 +1,11 @@
 name = "UiDrawCache"
 category = "Performance"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Stops the game from sending an interface window's picture to the graphics card again when it has not changed since the last time, and sends only the changed parts of a large window. Windows and their text look exactly the same."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

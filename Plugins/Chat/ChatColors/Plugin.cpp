@@ -154,11 +154,18 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Chat";
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_hooked ? &panel : nullptr; }
 
+// Only the hooks, which the host removes; lines already in the chat history keep their colour.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_active = nullptr;
+  g_activeCount = 0;
+  g_hooked = false;
+  g_custom = true;
   std::intptr_t gm;
   Read(host, "GM", 0xFFFF, gm);
   g_actorChat[0] = {0xFFFF, gm};

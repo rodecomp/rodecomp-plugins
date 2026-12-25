@@ -26,6 +26,12 @@ namespace enhanced {
   }
 }
 
+// GraphicsCore drops the callbacks and resets the weather look; the rain / snow textures made here are freed.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  enhanced::GraphicsCore_RemoveAll();
+  enhanced::ForgetPrecipitation();
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi*) {
   using namespace enhanced;
   return GraphicsCore_RegisterCleanup(ForgetPrecipitation) && GraphicsCore_RegisterWeather(DrawPrecipitation) &&

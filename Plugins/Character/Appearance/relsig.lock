@@ -14,7 +14,7 @@
 ?IsDoramJob@CSession@@QBE_NH@Z 8177c5c615e711d0
 ?IsSecondJob@CSession@@QAE_NH@Z badadd49793e4f39
 ?NormalizeHead@CSession@@QAEXPAHH@Z 371787f822a639db
-# source 21d90aced226cb47
+# source 0aff78c4fdeb14eb
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@AAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?0ABV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@ABV?$allocator@D@1@@Z 489ac091883789ae
@@ -180,18 +180,19 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 1dab6ff821fc7d12
+@ _RoPlugin_Init 670b7affaede56c8
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ ___local_stdio_scanf_options 96ac3e58925efd67
 @ __vsscanf_s_l dc1fe026e63a3ffe
 @ _sscanf_s 2d9bccf86c09af51
 @ _vsscanf_s 45f745e01780d08c
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CSession@@AEHHH_N@ZP8SessionHook@?A@@AEHHH0@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHHH_N@ZP8SessionHook@?A@@AEHHH1@ZAAP82@AEHHH1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@AE_NH@ZP8SessionHook@?A@@AE_NH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AE_NH@ZP8SessionHook@?A@@AE_NH@ZAAP82@AE_NH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHH@ZP8ResourceHook@?A@@AE?AV23@HHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHH@ZP8ResourceHook@?A@@AE?AV34@HHHH@ZAAP82@AE?AV34@HHHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHH@ZP8ResourceHook@?A@@AE?AV23@HHHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHH@ZP8ResourceHook@?A@@AE?AV34@HHHHH@ZAAP82@AE?AV34@HHHHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHHH@ZP8ResourceHook@?A@@AE?AV23@HHHHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHHH@ZP8ResourceHook@?A@@AE?AV34@HHHHHH@ZAAP82@AE?AV34@HHHHHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHPAH@ZP8ResourceHook@?A@@AE?AV23@HHH0@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHPAH@ZP8ResourceHook@?A@@AE?AV34@HHH1@ZAAP82@AE?AV34@HHH1@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CSession@@AEHHH_N@ZP8SessionHook@?A@@AEHHH0@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHHH_N@ZP8SessionHook@?A@@AEHHH1@ZAAP82@AEHHH1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@AE_NH@ZP8SessionHook@?A@@AE_NH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AE_NH@ZP8SessionHook@?A@@AE_NH@ZAAP82@AE_NH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHH@ZP8ResourceHook@?A@@AE?AV23@HHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHH@ZP8ResourceHook@?A@@AE?AV34@HHHH@ZAAP82@AE?AV34@HHHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHH@ZP8ResourceHook@?A@@AE?AV23@HHHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHH@ZP8ResourceHook@?A@@AE?AV34@HHHHH@ZAAP82@AE?AV34@HHHHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHHH@ZP8ResourceHook@?A@@AE?AV23@HHHHHH@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHHHH@ZP8ResourceHook@?A@@AE?AV34@HHHHHH@ZAAP82@AE?AV34@HHHHHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHPAH@ZP8ResourceHook@?A@@AE?AV23@HHH0@Z@ro@@YA_NPBURoHostApi@@P8EquipmentResourceMgr@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@HHHPAH@ZP8ResourceHook@?A@@AE?AV34@HHH1@ZAAP82@AE?AV34@HHH1@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$_Copy_memmove@PAUOutfit@?A@@PAU12@@std@@YAPAUOutfit@?A@@PAU12@00@Z b935f3b100ac084b
 @ static:??$_Destroy_range@V?$allocator@UOutfit@?A@@@std@@@std@@YAXPAUOutfit@?A@@QAU12@AAV?$allocator@UOutfit@?A@@@0@@Z a1e928dac7d269cb
 @ static:??$_Emplace_back@UOutfit@?A@@@?$_Uninitialized_backout_al@V?$allocator@UOutfit@?A@@@std@@@std@@QAEX$$QAUOutfit@?A@@@Z fea7d071e1b20cda
@@ -252,6 +253,7 @@
 @ static:?_Xlength@?$vector@UOutfit@?A@@V?$allocator@UOutfit@?A@@@std@@@std@@CAXXZ c78d1c8577f87c55
 @ static:?allocate@?$allocator@UOutfit@?A@@@std@@QAEPAUOutfit@?A@@I@Z 4218ededa3965a3a
 @ static:?capacity@?$vector@UOutfit@?A@@V?$allocator@UOutfit@?A@@@std@@@std@@QBEIXZ 9c92ab0f678f0fa0
+@ static:?clear@?$vector@UOutfit@?A@@V?$allocator@UOutfit@?A@@@std@@@std@@QAEXXZ c0a7b330d911b8c9
 @ static:?deallocate@?$allocator@UOutfit@?A@@@std@@QAEXQAUOutfit@?A@@I@Z ea2f6e193d517a6b
 @ static:?empty@?$vector@UOutfit@?A@@V?$allocator@UOutfit@?A@@@std@@@std@@QBE_NXZ f646931cca4daa52
 @ static:?max_size@?$_Default_allocator_traits@V?$allocator@UOutfit@?A@@@std@@@std@@SAIABV?$allocator@UOutfit@?A@@@2@@Z de6cd9423e6690e6

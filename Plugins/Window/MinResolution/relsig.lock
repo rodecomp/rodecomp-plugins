@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?GetOptionInteger@CSession@@QAEHPBDH@Z 90ac9828f0a588c5
 ?LoadOptionInfo@CSession@@QAEXXZ 6e1307174cefbab0
-# source bf3a2002cdb3a4b6
+# source 054a5505cb90cd9d
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CSession@@AEXXZ@ro@@YAPAXP8CSession@@AEXXZ@Z 93e56a5b52f24625
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
@@ -109,11 +109,13 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _MinResolution_MinWidth 181fe5fd9b1c2d90
 @ _MinResolution_SmallestHeight f0edc72b9c4f517d
-@ _RoPlugin_Init ed84aff815f224cb
+@ _RoPlugin_Init c6ac1fdb92804e5b
+@ _RoPlugin_Shutdown 384fab70d0ed7ff0
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
-@ static:?LoadOptionInfoDetour@SessionHook@?A@@QAEXXZ 5fb13f70dee7df45
+@ static:?Limit@SessionHook@?A@@QAEXXZ 69bb16843e58d629
+@ static:?LoadOptionInfoDetour@SessionHook@?A@@QAEXXZ 673ddefa8de951c5
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab

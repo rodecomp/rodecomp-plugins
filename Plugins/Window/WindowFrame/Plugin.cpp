@@ -20,6 +20,7 @@
 //   - For dependent plugins (WindowFrameApi.h), in a window: WM_SIZING, the end of a resize (WM_EXITSIZEMOVE, a
 //     restore) and maximize (SC_MAXIMIZE, a double-click on the title bar) go to their callbacks.
 // - Title: InitApp passes g_windowName as the title, so after creation a non-empty Title replaces it.
+// Restart-only: the main window's style, size and title are set when InitApp creates it at startup, and SetProcessDPIAware cannot be undone.
 #include "RoPlugin.h"
 #include "WindowFrameApi.h"
 
@@ -27,6 +28,7 @@
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "Render/DeviceContext/DCSurface.h"
 
+#include <intrin.h>
 #include <windows.h>
 
 namespace {
@@ -44,9 +46,15 @@ namespace {
   // The exe's GetRenderSystemHolder: the header's inline copy would have its own empty static in this DLL.
   RenderSystemHolder* (*g_getRenderSystemHolder)();
 
+  // Each callback remembers the DLL that registered it, so WindowFrame_RemoveAll clears only the caller's.
   WindowFrameSizingCallback g_onSizing;
   WindowFrameResizedCallback g_onResized;
   WindowFrameMaximizeCallback g_onMaximize;
+  HMODULE g_sizingOwner;
+  HMODULE g_resizedOwner;
+  HMODULE g_maximizeOwner;
+
+  HMODULE Caller(void* address) { return ro::CallerModule(address); }
 
   void ReportClientSize(HWND window) {
     RECT client;
@@ -196,14 +204,33 @@ WINDOWFRAME_API bool WindowFrame_Resizable() {
 
 WINDOWFRAME_API void WindowFrame_OnSizing(WindowFrameSizingCallback callback) {
   g_onSizing = callback;
+  g_sizingOwner = Caller(_ReturnAddress());
 }
 
 WINDOWFRAME_API void WindowFrame_OnResized(WindowFrameResizedCallback callback) {
   g_onResized = callback;
+  g_resizedOwner = Caller(_ReturnAddress());
 }
 
 WINDOWFRAME_API void WindowFrame_OnMaximize(WindowFrameMaximizeCallback callback) {
   g_onMaximize = callback;
+  g_maximizeOwner = Caller(_ReturnAddress());
+}
+
+WINDOWFRAME_API void WindowFrame_RemoveAll() {
+  const HMODULE owner = Caller(_ReturnAddress());
+  if (g_sizingOwner == owner) {
+    g_onSizing = nullptr;
+    g_sizingOwner = nullptr;
+  }
+  if (g_resizedOwner == owner) {
+    g_onResized = nullptr;
+    g_resizedOwner = nullptr;
+  }
+  if (g_maximizeOwner == owner) {
+    g_onMaximize = nullptr;
+    g_maximizeOwner = nullptr;
+  }
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

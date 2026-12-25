@@ -7,6 +7,8 @@ namespace litwindows {
   extern const RoHostApi* g_host;
 
   bool Install();
+  // RoPlugin_Shutdown, after the bases dropped the callbacks: the map's windows and masks are dropped.
+  void Uninstall();
 
   // The settings that act on every frame, for the GameControl panel. Game thread.
   struct LiveSettings {

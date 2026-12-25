@@ -30,4 +30,8 @@ struct ResourcePrefetchStats {
 
 extern "C" RESOURCEPREFETCH_API void ResourcePrefetch_Stats(ResourcePrefetchStats* stats);
 
+// (1.1.0) Runs `change(data)`, which removes archives from g_pakRegistry, while no reader is in one, and forgets the files
+// read ahead. `change` must not call PakRegistry::Add. Game thread only.
+extern "C" RESOURCEPREFETCH_API void ResourcePrefetch_ChangeArchives(void (*change)(void*), void* data);
+
 #endif

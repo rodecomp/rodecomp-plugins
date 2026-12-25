@@ -28,13 +28,19 @@ namespace enhanced {
     int count;
   };
 
-  // Register during RoPlugin_Init. Metadata and callback storage must live for the process.
+  // Register during RoPlugin_Init. Metadata and callback storage must live until the plugin calls
+  // GraphicsCore_RemoveAll (for the process when it never does).
   // The setter receives each initial value, then panel edits, indexed within this registration.
   extern "C" {
     GRAPHICSCORE_API bool GraphicsCore_RegisterSettings(const char* plugin, const SettingInfo* settings, int count,
                                                         void (*set)(int index, float value));
     GRAPHICSCORE_API bool GraphicsCore_InWorldRender();
     GRAPHICSCORE_API bool GraphicsCore_RegisterCleanup(void (*forget)());
+    // (1.10.0) Adjust world sprite Z before shadow receivers read the submitted vertices.
+    GRAPHICSCORE_API bool GraphicsCore_RegisterSpriteDepth(void (*submit)(CRenderer&, RenderCommand*, int));
+    // (1.11.0) World contact for this submission only, before shadow capture.
+    GRAPHICSCORE_API void GraphicsCore_SetSpriteContact(float x, float y, float z);
+    GRAPHICSCORE_API bool GraphicsCore_GetSpriteContact(float xyz[3]);
     GRAPHICSCORE_API bool GraphicsCore_RegisterWater(void (*submit)(CRenderer&, RenderCommand*, int));
     GRAPHICSCORE_API bool GraphicsCore_RegisterWeather(void (*draw)(const CView&));
     GRAPHICSCORE_API Weather GraphicsCore_Weather();
@@ -45,6 +51,8 @@ namespace enhanced {
     GRAPHICSCORE_API float GraphicsCore_SkyNight();
     GRAPHICSCORE_API void GraphicsCore_SunTowards(float towards[3], float maxY);
     GRAPHICSCORE_API bool GraphicsCore_RegisterGray(float (*measure)(const CView&, bool continuous, double dt));
+    // (1.9.0) Removes everything the calling plugin registered; a dependent with unload = "live" calls it from RoPlugin_Shutdown.
+    GRAPHICSCORE_API void GraphicsCore_RemoveAll();
   }
 }
 

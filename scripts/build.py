@@ -104,6 +104,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 import plugin_exe
+import plugin_preview
 import plugin_texts
 import plugin_toml
 import relsig
@@ -134,12 +135,12 @@ def optimize_link_flags(tc, mode: str, pgd: Path) -> list:
 
 
 def object_symbols(tc, objects):
-    """(undefined, vcall thunks) of the objects, from dumpbin /symbols: names referenced without a definition
-    (UNDEF External), and the `??_9` vcall thunks they define."""
+    """(undefined, vcall thunks, defined) of the objects, from dumpbin /symbols: names referenced without a definition
+    (UNDEF External), the `??_9` vcall thunks they define, and the external names they define."""
     result = tc.run("dumpbin.exe", ["/nologo", "/symbols", *map(tc.path, objects)])
     if result.returncode != 0:
         sys.exit(result.stdout)
-    undefined, thunks = set(), set()
+    undefined, thunks, defined = set(), set(), set()
     for line in result.stdout.splitlines():
         if "| " not in line:
             continue
@@ -148,7 +149,9 @@ def object_symbols(tc, objects):
             undefined.add(name)
         elif name.startswith("??_9"):
             thunks.add(line.split("| ", 1)[1])
-    return undefined, thunks
+        elif " SECT" in line and " External " in line:
+            defined.add(name)
+    return undefined, thunks, defined
 
 
 # The symbol ro::VirtualTarget<&Class::Virtual>::target, whose template argument MSVC writes as the member pointer
@@ -491,6 +494,7 @@ class Plugin:
         self.vendor = data.get("vendor", {})
         self.rust = data.get("rust")
         self.conflicts = sorted(set(data.get("conflicts", [])))
+        self.live = data.get("unload") == "live"
 
 
 def load_manifest(directory: Path) -> Plugin:
@@ -503,9 +507,11 @@ def load_manifest(directory: Path) -> Plugin:
     except tomllib.TOMLDecodeError as error:
         sys.exit(f"{where}: {error}")
     unknown = data.keys() - {"name", "category", "version", "description", "dependencies", "conflicts", "libs", "vendor",
-                             "rust", "settings"}
+                             "rust", "settings", "preview", "unload"}
     if unknown:
         sys.exit(f"{where}: unknown keys {sorted(unknown)}")
+    if data.get("unload", "restart") not in ("live", "restart"):
+        sys.exit(f"{where}: unload must be \"live\" or \"restart\"")
     if data.get("name") != directory.name:
         sys.exit(f"{where}: name {data.get('name')!r} must equal the directory name {directory.name!r}")
     if data.get("category") != directory.parent.name:
@@ -548,9 +554,11 @@ def load_manifest(directory: Path) -> Plugin:
         sys.exit(f"{where}: {why}")
     version = data.get("version")
     try:
-        return Plugin(directory, data, semver.Version.parse(version if isinstance(version, str) else repr(version)),
-                      dependencies)
-    except semver.SemverError as error:
+        plugin = Plugin(directory, data, semver.Version.parse(version if isinstance(version, str) else repr(version)),
+                        dependencies)
+        plugin.assets = plugin_preview.validate(data, directory, ROOT / "previews" / "scenes.toml")
+        return plugin
+    except (semver.SemverError, ValueError) as error:
         sys.exit(f"{where}: {error}")
 
 
@@ -595,7 +603,7 @@ def installed_manifest(plugin: Plugin) -> dict:
     """build/plugins/<Name>.toml: plugin.toml with normalised ranges and the settings in source order (no values)."""
     data = plugin.data
     document = {"name": plugin.name, "category": plugin.category, "version": str(plugin.version)}
-    for key in ("description", "conflicts", "libs"):
+    for key in ("description", "conflicts", "libs", "unload", "preview"):
         if key in data:
             document[key] = data[key]
     document["dependencies"] = {name: semver.normalise(plugin.dependencies[name]) for name in plugin.ranges}
@@ -698,7 +706,7 @@ def main():
     parser.add_argument("--out", default=str(ROOT / "build"), help="output directory")
     parser.add_argument("--install", help="client directory to copy Ragexe.exe, RoPluginHost.dll and plugins/ into")
     parser.add_argument("--toolchain", help="toolchain directory (td layout); default: RODECOMP_TOOLCHAIN, ...")
-    parser.add_argument("--plugin", help="build only this plugin and its dependencies")
+    parser.add_argument("--plugin", help="build only these plugins (comma separated) and their dependencies")
     parser.add_argument("--exe-name", default="Ragexe.exe",
                         help="file name of the installed exe (default Ragexe.exe); plugins bind to any name")
     parser.add_argument("--strict", action="store_true",
@@ -722,9 +730,14 @@ def main():
                 sys.exit(f"{directory.relative_to(ROOT)}: plugin name {plugin.name} is also used by "
                          f"{plugins[plugin.name].directory.relative_to(ROOT)}")
             plugins[plugin.name] = plugin
-    if args.plugin and args.plugin not in plugins:
-        sys.exit(f"--plugin {args.plugin}: no such plugin (have {', '.join(sorted(plugins))})")
-    order = resolve(plugins, [args.plugin] if args.plugin else list(plugins))
+    wanted = [name.strip() for name in args.plugin.split(",") if name.strip()] if args.plugin else list(plugins)
+    if unknown := [name for name in wanted if name not in plugins]:
+        sys.exit(f"--plugin {', '.join(unknown)}: no such plugin (have {', '.join(sorted(plugins))})")
+    order = resolve(plugins, wanted)
+    dependencies = {name for plugin in plugins.values() for name in plugin.dependencies}
+    missing = [p.name for p in order if not p.data.get("preview") and not plugin_preview.is_base(p.data, dependencies)]
+    if missing:
+        sys.exit(f"{len(missing)} plugins without previews: {', '.join(sorted(missing))}")
     print("plugins: " + ", ".join(f"{p.name} {p.version}" for p in order), flush=True)
 
     out = Path(args.out).resolve()
@@ -850,7 +863,10 @@ def main():
             link_flags = optimize_link_flags(tc, args.optimize, pgd)
             if args.optimize == "pgo-use":
                 link_inputs = [pgd, *sorted(pgd.parent.glob(f"{plugin.name}!*.pgc"))]
-        undefined, thunks = object_symbols(tc, objects)
+        undefined, thunks, defined = object_symbols(tc, objects)
+        # unload = "live": the host calls RoPlugin_Shutdown before removing the plugin's hooks and freeing it.
+        if plugin.live and "_RoPlugin_Shutdown" not in defined:
+            sys.exit(f"{plugin.name}: unload = \"live\" needs an exported RoPlugin_Shutdown (see RoPlugin.h)")
         # A detour named after the virtual it hooks overrides it: its address is a vcall thunk, which jumps back
         # through the vtable to the head of the hook chain, recursing until the stack overflows.
         if thunks:
@@ -883,6 +899,7 @@ def main():
         # (LNK4199: a plugin may import nothing from the exe).
         link_dll(codegen if plugin.name in optimized else tc, [*link_objects, *resources, *rust, sdk / "Ragexe.lib", globals_obj, *import_libs],
                  [*plugin.libs, "delayimp.lib", "/DELAYLOAD:Ragexe.exe", "/IGNORE:4199", *link_flags], dll, link_inputs)
+        plugin_preview.copy_assets(plugin.assets, directory, dll.parent / plugin.name)
         manifest_text = plugin_toml.dumps(installed_manifest(plugin))
         dll.with_suffix(".toml").write_text(manifest_text, encoding="utf-8", newline="\n")
         return warns
@@ -945,6 +962,7 @@ def main():
                 shutil.copy2(pdb, target / 'plugins' / pdb.name)
             installed = target / "plugins" / f"{dll.stem}.toml"
             merged = merge_installed(dll.with_suffix(".toml"), installed)
+            plugin_preview.copy_assets(plugins[dll.stem].assets, dll.parent / dll.stem, installed.parent / dll.stem)
             installed.write_text(merged, encoding="utf-8", newline="\n")
             (target / "plugins" / f"{dll.stem}.plugin").unlink(missing_ok=True)
         print(f"installed into {target}")

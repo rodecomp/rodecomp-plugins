@@ -72,7 +72,13 @@ namespace {
   };
 }
 
+// The budget state only lives for one ProcessIncomingPackets call: only the hooks remain.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_inLoop = false;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_inLoop = g_unlimited = g_first = false;
   QueryPerformanceFrequency(&g_frequency);
   return ro::Hook(host, &CGameMode::ProcessIncomingPackets, &GameModeHook::ProcessIncomingPacketsDetour,
                   g_processIncomingPackets, kName) &&

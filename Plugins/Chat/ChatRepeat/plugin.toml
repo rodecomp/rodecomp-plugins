@@ -1,7 +1,12 @@
 name = "ChatRepeat"
 category = "Chat"
-version = "1.0.2"
+version = "1.1.0"
+unload = "live"
 description = "Changes how often the same chat line may be sent in a row before the client refuses it."
+
+[[preview]]
+type = "live"
+scene = "chat"
 
 [settings.Mode]
 type = "enum"

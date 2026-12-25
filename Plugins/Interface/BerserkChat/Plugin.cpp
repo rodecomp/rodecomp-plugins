@@ -16,6 +16,9 @@ namespace {
   };
 }
 
+// Only the hooks remain, which the host removes; their state is scoped to one detour call.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::Hook(host, &CSession::IsBerserkActive, &SessionHook::IsBerserkActive, g_original, kName);
 }

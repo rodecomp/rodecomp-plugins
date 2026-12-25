@@ -13,6 +13,7 @@ absolute path or user name ships in the exe), and writes dist/rodecomp-plugins-<
             exe/Ragexe.exe          the game exe with the plugin loader
             RoPluginHost.dll
             plugins/<Name>.dll, <Name>.toml
+            plugins/<Name>/preview/ declared media only
 
 The manager finds plugins-build/ next to itself. Debug files (.pdb), import libraries and the build's
 intermediate files are left out. Packaging stops if a shipped file still contains the repository or cargo home path.
@@ -23,8 +24,11 @@ import datetime
 import os
 import subprocess
 import sys
+import tomllib
 import zipfile
 from pathlib import Path
+
+import plugin_preview
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -101,6 +105,7 @@ def main():
     build_manager()
 
     files = [(MANAGER, "RO Plugins.exe"), (exe, "plugins-build/exe/Ragexe.exe"), (host, "plugins-build/RoPluginHost.dll")]
+    files.append((ROOT / "previews" / "combat.toml", "combat.toml"))
     # An incremental build can leave retired plugins in the output directory.
     manifests = sorted(plugins / f"{source.parent.name}.toml" for source in (ROOT / "Plugins").glob("*/*/plugin.toml"))
     for toml in manifests:
@@ -110,6 +115,13 @@ def main():
         if not dll.is_file():
             sys.exit(f"{toml.name} has no {dll.name}: rebuild the plugins")
         files += [(dll, f"plugins-build/plugins/{dll.name}"), (toml, f"plugins-build/plugins/{toml.name}")]
+        owner = plugins / toml.stem
+        try:
+            with toml.open("rb") as stream:
+                assets = plugin_preview.validate(tomllib.load(stream), owner, ROOT / "previews" / "scenes.toml")
+        except (ValueError, OSError) as error:
+            sys.exit(f"{toml}: {error}")
+        files.extend((owner / asset, f"plugins-build/plugins/{toml.stem}/{asset}") for asset in assets)
     for source, _ in files:
         if found := local_paths(source):
             sys.exit(f"{source} contains {', '.join(found)}: a build path would ship; nothing was packaged")
@@ -125,6 +137,8 @@ def main():
         for source, target in files:
             zip_file.write(source, f"{name}/{target}")
     plugin_count = len(manifests)
+    media_bytes = sum(source.stat().st_size for source, target in files if "/preview/" in target)
+    print(f"Preview media: {media_bytes:,} bytes before ZIP compression")
     print(f"{archive} ({archive.stat().st_size / 1e6:.1f} MB): manager, plugin exe, host and {plugin_count} plugins, commit {commit}")
 
 

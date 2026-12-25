@@ -20,6 +20,7 @@
 // - CpsUncompress: zlib's uncompress (GRF entries, emblems, captcha images) is forwarded to cps.dll's "uncompress",
 //   loaded from the client folder on first use, for servers whose data needs Gravity's old cps.dll (WARP
 //   RestoreCpsDll). If cps.dll or its export is missing, that is logged once and the exe's zlib is kept.
+// Restart-only: most settings act in functions that run once at startup (CGuildMgr::Create, InitResourceNameTables, CItemInfoMgr::Load) and change data the game keeps loaded.
 extern "C" {
 #include "../ThirdParty/lua/src/lua.h"
 #include "../ThirdParty/lua/src/lauxlib.h"

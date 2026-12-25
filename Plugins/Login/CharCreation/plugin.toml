@@ -1,8 +1,13 @@
 name = "CharCreation"
 category = "Login"
-version = "1.1.1"
+version = "1.2.0"
+unload = "live"
 description = "Character creation window tweaks: centred window, name field height, more hair styles and colours with a missing-palette guard, custom job ids."
 libs = ["winmm.lib"]
+
+[[preview]]
+type = "live"
+scene = "login"
 
 [settings.CenterWindow]
 type = "bool"

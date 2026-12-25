@@ -1,4 +1,4 @@
-// Resizes the HP bars drawn over actors; a hook is installed only when a size differs from the game's.
+// Outside interactive previews, install hooks only when a size differs from the game's.
 // - Player (WARP ResizePlayerBar): CGameMode::SendMsg creates and refreshes the own HP/SP gauge (CGameMode::itemWindow)
 //   with SetSize(60, 9), or (60, 13) with the extra trait bar, in its MM_TOGGLE_PLAYERGAGE / MM_REFRESH_PLAYERGAGE
 //   cases. After the original the gauge is resized to Width x (Height, plus 4 with the trait bar). The game places
@@ -19,6 +19,7 @@
 #include "Contents/World/World.h"
 #include "UI/Gauges/UIPcGage.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -168,6 +169,16 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Health
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_panel.count ? &g_panel : nullptr; }
 
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  static constexpr const char* keys[] = {"PlayerWidth", "PlayerHeight", "NormalWidth", "NormalHeight",
+                                         "MiniBossWidth", "MiniBossHeight", "BossWidth", "BossHeight"};
+  return g_panel.count == std::size(g_controls) && game && game->scene &&
+         preview::Apply(keys, g_controls, game, key, value, reset);
+}
+
+// No game mode runs, so no resized gauge exists; the panel is emptied for a later load that installs no hook.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_panel.count = 0; }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
@@ -177,8 +188,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_monsters[0] = ReadSize(host, "NormalWidth", "NormalHeight");
   g_monsters[1] = ReadSize(host, "MiniBossWidth", "MiniBossHeight");
   g_monsters[2] = ReadSize(host, "BossWidth", "BossHeight");
-  const bool player = !IsGameSize(g_player, 9);
-  const bool monsters = !IsGameSize(g_monsters[0], 5) || !IsGameSize(g_monsters[1], 5) || !IsGameSize(g_monsters[2], 5);
+  const bool interactive = preview::Interactive();
+  const bool player = interactive || !IsGameSize(g_player, 9);
+  const bool monsters = interactive || !IsGameSize(g_monsters[0], 5) || !IsGameSize(g_monsters[1], 5) || !IsGameSize(g_monsters[2], 5);
   host->Log("%s: player %dx%d, normal %dx%d, mini-boss %dx%d, boss %dx%d", kName, g_player.width, g_player.height,
             g_monsters[0].width, g_monsters[0].height, g_monsters[1].width, g_monsters[1].height, g_monsters[2].width,
             g_monsters[2].height);

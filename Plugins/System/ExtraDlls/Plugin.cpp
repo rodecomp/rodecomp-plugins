@@ -2,6 +2,7 @@
 // RoPlugin_Init runs before the CRT, so the list is only read there; the DLLs are loaded when CModeMgr::Run first
 // starts (right after WinMain's initialisation), where any DllMain sees a fully started process. A DLL that fails to
 // load is logged with its Windows error and the rest still load.
+// Restart-only: the DLLs load once when CModeMgr::Run first starts, and a loaded DLL cannot be safely taken out of the game.
 #include "RoPlugin.h"
 
 #include "Client/Mode/ModeMgr.h"

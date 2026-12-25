@@ -28,6 +28,10 @@ namespace {
   constexpr DWORD kMsPerHour = 60 * 60 * 1000;
 
   bool g_inInitializeState;
+  // g_playTimeNoticeHours before the detour first wrote it; the game itself only writes it when it shows the notice,
+  // which the detour prevents, so this is the game's value until Shutdown.
+  bool g_savedHours;
+  std::uint32_t g_gameHours;
 
   void (CRenderer::*g_drawOverlays)();
   void (CGameMode::*g_initializeState)();
@@ -59,10 +63,24 @@ namespace {
     }
 
     void ProcessIncomingPacketsDetour() {
+      if (!g_savedHours) {
+        g_gameHours = g_playTimeNoticeHours;
+        g_savedHours = true;
+      }
       g_playTimeNoticeHours = (timeGetTime() - g_session.m_loginAcceptTime) / kMsPerHour;
       (this->*g_processIncomingPackets)();
     }
   };
+}
+
+// The hooks are removed by the host. g_playTimeNoticeHours goes back to the game's value (the banner state is left at
+// 0, its idle state, which the game's own state machine returns to).
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_savedHours) {
+    g_playTimeNoticeHours = g_gameHours;
+    g_savedHours = false;
+  }
+  g_inInitializeState = false;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

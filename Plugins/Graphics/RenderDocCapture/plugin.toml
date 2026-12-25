@@ -1,11 +1,15 @@
 name = "RenderDocCapture"
 category = "Graphics"
-version = "3.0.1"
+version = "3.1.0"
+unload = "live"
 libs = ["user32.lib"]
 description = "Launch the game through RenderDoc in DirectX 12, then press Ctrl+Shift+F11 to capture frames. Normal launches are unaffected."
 
+[[preview]]
+type = "runtime"
+
 [dependencies]
-RendererDX12 = "^5.0.0"
+RendererDX12 = "^5.7.0"
 
 [settings.Frames]
 type = "int"

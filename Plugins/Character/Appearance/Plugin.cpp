@@ -261,11 +261,16 @@ namespace {
   }
 }
 
+// Only the hooks, which the host removes. Sprites already loaded keep their names until the game reloads them.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_outfits.clear();
+  g_scope = nullptr;
   g_body = ParseShare(host->SettingString(kName, "BodyPalettes"));
   g_head = ParseShare(host->SettingString(kName, "HeadPalettes"));
   g_doramHead = host->SettingBool(kName, "DoramHeadPalettes");

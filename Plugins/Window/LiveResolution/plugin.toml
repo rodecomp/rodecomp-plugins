@@ -1,11 +1,16 @@
 name = "LiveResolution"
 category = "Window"
-version = "2.3.0"
+version = "2.4.0"
+unload = "live"
 description = "Settings > Graphics: a new resolution or full screen on/off applies right away, without restarting the game or logging out. Changing the graphics API or graphics card still restarts. On by default."
 libs = ["user32.lib", "ddraw.lib"]
 
+[[preview]]
+type = "live"
+scene = "interface"
+
 [dependencies]
-WindowFrame = "^2.2.0"
+WindowFrame = "^2.3.0"
 
 [settings.DragResize]
 type = "bool"

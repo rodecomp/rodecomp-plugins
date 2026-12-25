@@ -43,6 +43,7 @@ namespace enhanced {
   // Its batch textures repeat; which batches to draw depends on the frame's view.
   struct ShadowGeometry {
     unsigned revision = 0;
+    unsigned terrainFirst = 0, terrainEnd = 0;  // terrain triangles in the shared caster buffer, excluding models
     std::vector<ShadowVertex> vertices;
   };
 
@@ -66,6 +67,8 @@ namespace enhanced {
     float focus[3];         // world point the depth map is centred on
     float radius;           // world half-size of the area that receives shadows
     float opacity;          // 0..1
+    float shade[3];         // ambient light left when the direct light is blocked
+    float contact;          // reduce receiver bias on faces toward the light
     float softness;         // penumbra scale; 1 is natural
     float normalRadius;     // terrain receiver normal footprint, zero without SmoothTerrain
   };
@@ -73,7 +76,8 @@ namespace enhanced {
   // RenderLayerStage_Opaque, with this frame's readable depth requested: draws the shadows onto frame.target. False
   // when the device cannot (no readable depth buffer, or the passes failed; logged): nothing was drawn.
   bool DrawShadows(const RenderLayerFrame& frame, const ShadowView& view, const ShadowCasters& casters,
-                   const ShadowGeometry& fixed, const std::vector<ShadowBatch>& fixedBatches);
+                   const ShadowGeometry& fixed, const std::vector<ShadowBatch>& fixedBatches,
+                   reshade::api::resource_view colour = {});
   // RenderLayerStage_Alpha, after DrawShadows drew this frame: darkens the sprites' pixels the sun does not reach
   // through the map and its models.
   void DrawSpriteShadows(const RenderLayerFrame& frame, const ShadowView& view, const ShadowCasters& casters);

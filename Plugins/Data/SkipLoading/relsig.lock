@@ -5,13 +5,13 @@
 ?LoadScript@CMapInfoMgr@@QAE_NXZ 948aeeffd47add6f
 ?LoadScript@CTownInfoMgr@@QAE_NXZ 2953535f6cd91ce4
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
-# source cb994e05291597f8
+# source 83971aa235c5d037
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6IXPAVCSignBoardMgr@@@Z@ro@@YAPAXP6IXPAVCSignBoardMgr@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CMapInfoMgr@@AE_NXZ@ro@@YAPAXP8CMapInfoMgr@@AE_NXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@AEHXZ@ro@@YAPAXP8CSession@@AEHXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CTownInfoMgr@@AE_NXZ@ro@@YAPAXP8CTownInfoMgr@@AE_NXZ@Z 93e56a5b52f24625
-@ ??$Hook@P6IXPAVCSignBoardMgr@@@ZP6IX0@Z@ro@@YA_NPBURoHostApi@@P6IXPAVCSignBoardMgr@@@Z2AAP6IX1@ZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6IXPAVCSignBoardMgr@@@ZP6IX0@Z@ro@@YA_NPBURoHostApi@@P6IXPAVCSignBoardMgr@@@Z2AAP6IX1@ZPBD@Z 3b9af102a5b8e0b1
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -135,11 +135,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init e7c618b843387f5c
+@ _RoPlugin_Init 148dbfac2562f281
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CMapInfoMgr@@AE_NXZP8MapInfoHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8CMapInfoMgr@@AE_NXZP8MapInfoHook@?A@@AE_NXZAAP82@AE_NXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@AEHXZP8SessionHook@?A@@AEHXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEHXZP8SessionHook@?A@@AEHXZAAP82@AEHXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CTownInfoMgr@@AE_NXZP8TownInfoHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8CTownInfoMgr@@AE_NXZP8TownInfoHook@?A@@AE_NXZAAP82@AE_NXZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CMapInfoMgr@@AE_NXZP8MapInfoHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8CMapInfoMgr@@AE_NXZP8MapInfoHook@?A@@AE_NXZAAP82@AE_NXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@AEHXZP8SessionHook@?A@@AEHXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEHXZP8SessionHook@?A@@AEHXZAAP82@AEHXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CTownInfoMgr@@AE_NXZP8TownInfoHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8CTownInfoMgr@@AE_NXZP8TownInfoHook@?A@@AE_NXZAAP82@AE_NXZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?InitializeSignBoardManagerDetour@?A@@YIXPAVCSignBoardMgr@@@Z a1e928dac7d269cb
 @ static:?LoadMapViewParametersDetour@SessionHook@?A@@QAEHXZ 7a7f4a246c7654c8

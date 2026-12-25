@@ -11,6 +11,10 @@ namespace torchfire {
   bool InstallLightmap(const RoHostApi* host);
   // The current map's lightmap carries its torches' light.
   bool TorchesBaked();
+  // The world is left (GraphicsCore cleanup): the ground the bake changed is gone.
+  void ForgetBake();
+  // RoPlugin_Shutdown: the current map's ground gets back the lightmap colours the game built.
+  void UnbakeTorches();
 }
 
 #endif

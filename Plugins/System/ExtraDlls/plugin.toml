@@ -1,7 +1,11 @@
 name = "ExtraDlls"
 category = "System"
-version = "1.1.0"
+version = "1.1.3"
+unload = "restart"
 description = "Loads extra DLLs of your choice into the game when it starts."
+
+[[preview]]
+type = "runtime"
 
 [settings.Dlls]
 type = "list"

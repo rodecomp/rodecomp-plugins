@@ -26,6 +26,7 @@
 //   for GroundLightmapSet::Build; its first 64 bytes are the shadow mask (255 lit, 0 shadowed), which is cleared. The
 //   tile's coloured lighting is untouched. Decided per map load: a map loaded without these shadows keeps its own.
 #include "Shadows.h"
+#include "GraphicsCoreApi.h"
 #include "../../System/GameControl/GameControlApi.h"
 
 #include "ModelTriangles.h"
@@ -37,10 +38,12 @@
 
 #include "RoPlugin.h"
 
+#include "Client/Mode/GameModeEnums.h"
 #include "Contents/Actors/CharacterRender.h"
 #include "Contents/Actors/RenderObject.h"
 #include "Contents/Camera/Camera.h"
 #include "Contents/Configuration/ServiceOptions.h"
+#include "Contents/Effects/Core/MsgEffect.h"
 #include "Contents/Ground/GroundGeometry.h"
 #include "Contents/World/World.h"
 #include "Contents/World/WorldModelLoading.h"
@@ -80,13 +83,15 @@ namespace enhanced {
     };
 
     struct FrameInputs {
-      std::vector<Card> cards;
       ShadowCasters casters;
       ShadowView view{};
       bool ready = false;
     };
 
     struct Building {
+      // Producer-owned source cards survive publication. Their projected caster vertices
+      // depend on this display frame's light and live in the two published slots.
+      std::vector<Card> cards;
       FrameInputs frame;
       bool gathering = false;  // between BeginShadowFrame and FinishShadowFrame, with the shadows turned on
       bool unavailable = false;  // the fallback decision is the same for every actor this frame
@@ -119,6 +124,8 @@ namespace enhanced {
     std::optional<unsigned> g_drawnIndex;      // render side: the opaque stage drew shadows for this publish
     std::atomic<bool> g_unavailable{false};   // render result used by the game to decide whether to keep its shadows
     const CRenderObject* g_caster;
+    const CRenderObject* g_bird;
+    decltype(&CMsgEffect::Render) g_renderEffect;
 
     void (CRenderObject::*g_objectShadow)(int, float);
     RenderPrimitive* (CCharacterRender::*g_characterShadow)(const float*, float) const;
@@ -164,6 +171,7 @@ namespace enhanced {
     void AddTerrain(const GroundGeometry& ground) {
       Building& s = g_building;
       constexpr int kBlock = 16;
+      const Terrain terrain;
       std::vector<ShadowVertex>& out = s.fixed->vertices;
       const auto add = [&](const GroundQuad* quad, bool wall) {
         if (!quad) return;
@@ -184,7 +192,7 @@ namespace enhanced {
           for (int r = row; r < rowEnd; ++r) {
             for (int c = column; c < columnEnd; ++c) {
               const GroundCell& cell = ground.cells[static_cast<std::size_t>(r) * ground.width + c];
-              if (const auto* patch = TerrainFor(cell.top)) {
+              if (const auto* patch = terrain(cell.top)) {
                 s.smoothTerrain = true;
                 for (const auto& part : *patch) add(&part, false);
               } else {
@@ -228,7 +236,7 @@ namespace enhanced {
 
     // The height of the drawn ground at (x, z), from the cell's four corner heights; `fallback` outside the map.
     // The ground must be GroundUsable.
-    float GroundHeight(const GroundGeometry& ground, float x, float z, float fallback) {
+    float GroundHeight(const GroundGeometry& ground, const Terrain& terrain, float x, float z, float fallback) {
       const float fx = x / ground.cellSize + static_cast<float>(ground.width / 2), fz = z / ground.cellSize + static_cast<float>(ground.height / 2);
       // Left of or above the map is outside it; inside, truncation is the floor.
       if (!(fx >= 0.0f) || !(fz >= 0.0f)) return fallback;
@@ -237,7 +245,7 @@ namespace enhanced {
       const GroundCell& cell = ground.cells[static_cast<std::size_t>(row) * ground.width + column];
       if (!cell.top) return fallback;
       const float u = fx - static_cast<float>(column), v = fz - static_cast<float>(row);
-      if (const auto* patch = TerrainFor(cell.top)) {
+      if (const auto* patch = terrain(cell.top)) {
         const int n = patch->divisions;
         const int right = static_cast<int>(u * n), back = static_cast<int>(v * n);
         const auto& p = patch->parts[n * back + right].vertices;
@@ -261,8 +269,8 @@ namespace enhanced {
     // `cached`: the actor's projection is computed once per run of cards with the same pivot (the optimization);
     // otherwise once per card, as before. Both give the same casters.
     void BuildCards(const GroundGeometry& ground, ShadowCasters& casters, bool cached) {
-      FrameInputs& s = g_building.frame;
-      const ShadowView& view = s.view;
+      const Building& s = g_building;
+      const ShadowView& view = s.frame.view;
       const float* m = view.view;
       std::vector<ShadowVertex>& out = casters.moving;
       float rightX = m[0], rightZ = m[6];
@@ -281,7 +289,8 @@ namespace enhanced {
       }
       std::vector<ShadowReceiverVertex>& receivers = casters.receivers;
       const bool usable = GroundUsable(ground);
-      const auto height = [&](float x, float z, float fallback) { return usable ? GroundHeight(ground, x, z, fallback) : fallback; };
+      const Terrain terrain;
+      const auto height = [&](float x, float z, float fallback) { return usable ? GroundHeight(ground, terrain, x, z, fallback) : fallback; };
       // An actor's layers share its point, and a card's top and bottom corners its sides: the same lookup is reused.
       // The projection and the ground lookup depend on the pivot only: computed once per actor (its cells and
       // layers follow each other in the list), with the same arithmetic.
@@ -386,7 +395,7 @@ namespace enhanced {
       reference.receiverBatches.clear();
       BuildCards(ground, reference, false);
       const ShadowCasters& built = g_building.frame.casters;
-      cards += g_building.frame.cards.size();
+      cards += g_building.cards.size();
       vertices += built.moving.size() + built.receivers.size();
       if (!SameBytes(reference.moving, built.moving) || !SameBytes(reference.receivers, built.receivers) ||
           !SameBatches(reference.movingBatches, built.movingBatches) || !SameBatches(reference.receiverBatches, built.receiverBatches)) {
@@ -407,17 +416,27 @@ namespace enhanced {
     }
 
     // The game's round shadows: with Shadow Display on and these shadows not drawn in this frame.
+    bool capturedShadows;
     bool GameShadows() {
       return ServiceOptions::Get(TT_LIGHTMAP_ON_OFF) && !(g_building.gathering && !g_building.unavailable);
     }
 
+    // Companion birds lack a native ground shadow. Identify them only while drawing, without enabling the round blot.
+    struct MsgEffectHook : CMsgEffect {
+      void RenderDetour(int argument) {
+        const CRenderObject* previous = g_bird;
+        g_bird = m_type == MET_BIRD ? this : nullptr;
+        (this->*g_renderEffect)(argument);
+        g_bird = previous;
+      }
+    };
+
     struct RenderObjectHook : CRenderObject {
       void DrawQuadDetour(const SpriteQuad& quad, const std::uint32_t* palette, int blend, float offsetX, float offsetY, int depthOffset) {
         // Sprite cells only: no additive or custom-blend overlays (auras, flashes, outlines), nothing half faded, and
-        // only objects the game gives a shadow (render.shadowVisible: actors and items; effects such as a warp's
-        // sparkles leave it off, as their particles are light, not bodies).
+        // only native shadow casters and companion birds, never particles such as a warp's sparkles.
         const bool cast = g_building.gathering && (blend & (RSF_ADDITIVE | RSF_CUSTOM_BLEND)) == 0 && (quad.color >> 24) >= 0x80 &&
-                          this->render.visible != 0 && this->render.shadowVisible != 0;
+                          this->render.visible != 0 && (this->render.shadowVisible != 0 || this == g_bird);
         const CRenderObject* previous = g_caster;
         g_caster = cast ? this : nullptr;
         (this->*g_drawQuad)(quad, palette, blend, offsetX, offsetY, depthOffset);
@@ -446,11 +465,19 @@ namespace enhanced {
         return;
       }
       // Swap with the retired slot to reuse its sprite storage for the next frame.
-      out.inputs.cards.swap(s.frame.cards);
+
       std::swap(out.inputs.casters, s.frame.casters);
       out.inputs.view = s.frame.view;
       if (out.fixed != s.fixed) out.fixed = s.fixed;
       out.fixedBatches = s.fixedBatches;
+    }
+
+    bool RestoreOpaque(const RenderLayerFrame& frame, reshade::api::resource_view colour, reshade::api::resource_view) {
+      const auto& p = g_published[frame.publishedIndex & 1];
+      if (!p.inputs.ready || !DrawShadows(frame, p.inputs.view, p.inputs.casters, *p.fixed, *p.fixedBatches, colour)) return false;
+      g_drawnIndex = frame.publishedIndex;
+      g_unavailable.store(false, std::memory_order_relaxed);
+      return true;
     }
 
     bool NeedsShadows(unsigned published, unsigned stage) {
@@ -489,7 +516,7 @@ namespace enhanced {
 
   void BeginShadowFrame() {
     FrameInputs& s = g_building.frame;
-    s.cards.clear();
+    g_building.cards.clear();
     s.casters.moving.clear();
     s.casters.movingBatches.clear();
     s.casters.receivers.clear();
@@ -504,14 +531,16 @@ namespace enhanced {
     if (!caster || command->vertexCount != 4 || !command->texture || (flags & RSF_NO_DEPTH)) return;
     Card card;
     card.texture = command->texture;
-    card.pivot[0] = caster->placement.position.x;
-    card.pivot[1] = caster->placement.position.y;
-    card.pivot[2] = caster->placement.position.z;
+    if (!GraphicsCore_GetSpriteContact(card.pivot)) {
+      card.pivot[0] = caster->placement.position.x;
+      card.pivot[1] = caster->placement.position.y;
+      card.pivot[2] = caster->placement.position.z;
+    }
     for (int i = 0; i < 4; ++i) {
       const RenderVertex& v = command->vertices[i];
       card.corner[i] = {v.x, v.y, v.z, v.rhw, v.u, v.v};
     }
-    g_building.frame.cards.push_back(card);
+    g_building.cards.push_back(card);
   }
 
   namespace {
@@ -594,7 +623,13 @@ namespace enhanced {
 
   void FinishShadowFrame(const CView& view, const float towards[3], float strength) {
     Building& s = g_building;
-    if (!s.gathering) return;
+    if (RenderLayer_ReplayingWorld()) {
+      if (!ServiceOptions::Get(TT_LIGHTMAP_ON_OFF)) return;
+      s.frame.casters.moving.clear();
+      s.frame.casters.movingBatches.clear();
+      s.frame.casters.receivers.clear();
+      s.frame.casters.receiverBatches.clear();
+    } else if (!s.gathering) return;
     s.gathering = false;
     CWorld* world = view.scene;
     if (!world || !world->ground || !g_renderer) return;
@@ -609,6 +644,8 @@ namespace enhanced {
         s.fixed = std::make_shared<ShadowGeometry>();
       } else if (s.fixed.use_count() > 1) {
         auto next = std::make_shared<ShadowGeometry>();
+        next->terrainFirst = s.fixed->terrainFirst;
+        next->terrainEnd = s.fixed->terrainEnd;
         const auto& old = s.fixed->vertices;
         // Leave the usual growth room so the first append does not copy the same vertices again.
         next->vertices.reserve(std::min(kMaxFixedVertices, std::max(old.capacity(), old.size() + old.size() / 2)));
@@ -616,7 +653,9 @@ namespace enhanced {
         s.fixed = std::move(next);
       }
       if (addTerrain) {
+        s.fixed->terrainFirst = static_cast<unsigned>(s.fixed->vertices.size());
         AddTerrain(ground);
+        s.fixed->terrainEnd = static_cast<unsigned>(s.fixed->vertices.size());
         s.terrainBuilt = true;
         if (s.full) g_host->Log("%s: this map has more ground than the shadows hold; part of it casts none", kName);
       }
@@ -630,7 +669,7 @@ namespace enhanced {
 
     ShadowView& out = s.frame.view;
     // Panel edits fade in over about half a second instead of jumping.
-    static gamecontrol::Eased opacity, softness, radius;
+    static gamecontrol::Eased opacity, softness, radius, contact;
     const ULONGLONG now = GetTickCount64();
     out.normalRadius = s.smoothTerrain ? ground.cellSize * radius.Step(g_radius, now, 0.18f) : 0.0f;
     std::copy_n(view.frame.view.values, 12, out.view);
@@ -651,6 +690,17 @@ namespace enhanced {
     // The setting's 75% default draws what 50% used to: darkness scales by 2/3.
     out.opacity = opacity.Step(g_opacity * (2.0f / 3.0f), now, 0.18f) * strength;
     out.softness = softness.Step(g_softness, now, 0.18f);
+    out.contact = contact.Step(g_contact, now, 0.18f);
+    // Capture the same sky as the light direction, before the render thread consumes the frame.
+    // The neutral map sky keeps the original cool fill. Subtract the direct light's tint so
+    // warm sunlight leaves cooler shade, even as the horizon itself turns orange.
+    const DayLook& look = GraphicsCore_SkyLook();
+    constexpr float base[] = {0.26f, 0.30f, 0.42f};
+    constexpr float neutral[] = {0.62f, 0.78f, 0.95f};
+    constexpr float sun[] = {1.0f, 0.95f, 0.85f};
+    for (int i = 0; i < 3; ++i) {
+      out.shade[i] = base[i] + 0.18f * (look.sky[i] - neutral[i]) - 0.28f * (look.sun[i] - sun[i]);
+    }
 
     if (!s.fixedBatches || s.selectedGeometry != s.fixed->revision || s.batchesTarget[0] != out.focus[0] || s.batchesTarget[1] != out.focus[2] ||
         s.batchesRadius != out.radius) {
@@ -693,12 +743,31 @@ namespace enhanced {
   void ForgetShadowWorld() {
     ResetWorld(nullptr);
     g_building.frame.ready = false;
+    g_building.cards.clear();
+  }
+
+  void UninstallShadows() {
+    g_building = {};
+    for (PublishedFrame& published : g_published) published = {};
+    for (auto& buffer : g_fixedBatchBuffers) buffer.clear();
+    g_drawnIndex.reset();
+    g_unavailable.store(false, std::memory_order_relaxed);
   }
 
   bool InstallShadows(const RoHostApi* host) {
     PrepareShadowEffect();
     RenderLayer_SetStageDemand(&Stage, &NeedsShadows);
-    return ro::Hook(host, &CGndRes::Lightmap, &GroundResourceHook::LightmapDetour, g_lightmap, kName) &&
+    RenderLayer_SetRestore(&Stage, &RestoreOpaque);
+    return RenderLayer_AddSnapshot({
+               [](auto) {
+                 capturedShadows = ServiceOptions::Get(TT_LIGHTMAP_ON_OFF);
+                 return g_building.frame.ready == capturedShadows;
+               },
+               [] { return capturedShadows == bool(ServiceOptions::Get(TT_LIGHTMAP_ON_OFF)) &&
+                           (!capturedShadows || (g_building.ground && g_building.unavailable == g_unavailable.load(std::memory_order_relaxed))); },
+               nullptr, nullptr, nullptr, nullptr}) &&
+           ro::Hook(host, &CGndRes::Lightmap, &GroundResourceHook::LightmapDetour, g_lightmap, kName) &&
+           ro::HookVirtual<&CMsgEffect::Render>(host, &MsgEffectHook::RenderDetour, g_renderEffect, kName) &&
            ro::Hook(host, &CRenderObject::DrawQuad, &RenderObjectHook::DrawQuadDetour, g_drawQuad, kName) &&
            ro::Hook(host, &CRenderObject::DrawShadow, &RenderObjectHook::DrawShadowDetour, g_objectShadow, kName) &&
            ro::Hook(host, &CCharacterRender::DrawShadow, &CharacterRenderHook::DrawShadowDetour, g_characterShadow, kName) &&

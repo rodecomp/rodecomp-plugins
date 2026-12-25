@@ -1,8 +1,12 @@
 name = "ProcessPriority"
 category = "Performance"
-version = "2.2.0"
+version = "2.2.3"
+unload = "restart"
 libs = ["winmm.lib"]
 description = "Runs the client at the chosen process priority at startup and whenever the window becomes active, and optionally keeps normal priority while it is in the background."
+
+[[preview]]
+type = "runtime"
 
 [settings.Priority]
 type = "enum"

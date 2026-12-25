@@ -7,11 +7,11 @@
 _lua_getfield edf5c32433d925e1
 _lua_settop f4f4fbae9484195a
 _lua_type b3019664bd51d904
-# source e8ac249c7c30f177
+# source fe4ae48109085f8c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6A_NH@Z@ro@@YAPAXP6A_NH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@BEHI@Z@ro@@YAPAXP8CSession@@BEHI@Z@Z 93e56a5b52f24625
-@ ??$Hook@P6A_NH@ZP6A_NH@Z@ro@@YA_NPBURoHostApi@@P6A_NH@Z1AAP6A_NH@ZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6A_NH@ZP6A_NH@Z@ro@@YA_NPBURoHostApi@@P6A_NH@Z1AAP6A_NH@ZPBD@Z 3b9af102a5b8e0b1
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -114,9 +114,10 @@ _lua_type b3019664bd51d904
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init d12623f5954ec0d5
+@ _RoPlugin_Init f8d39ff0938dc264
+@ _RoPlugin_Shutdown 2a0dc4f2b3043a38
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CSession@@BEHI@ZP8SessionHook@?A@@BEHI@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEHI@ZP8SessionHook@?A@@BEHI@ZAAP82@BEHI@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CSession@@BEHI@ZP8SessionHook@?A@@BEHI@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEHI@ZP8SessionHook@?A@@BEHI@ZAAP82@BEHI@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Ask@?A@@YAHPBDI@Z 05479d1cf3dcd091
 @ static:?IsHomunculusSkill@SessionHook@?A@@QBEHI@Z c614a7cffe9b9232

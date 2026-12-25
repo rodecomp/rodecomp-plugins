@@ -41,14 +41,27 @@ uniform float4 Decode;   // depth decode offset, scale; opacity; penumbra (map u
 uniform float4 MapU;     // view -> map u
 uniform float4 MapV;     // view -> map v
 uniform float4 MapZ;     // view -> map depth
-uniform float4 Map;      // one map texel (uv), depth bias, blocker search radius (uv), largest depth slope per uv
+uniform float4 Map;      // one map texel (uv), depth bias, blocker search radius (uv), contact strength
 uniform float4 Shade;    // the colour of the shade
 uniform float4 History; // previous visibility weight, maximum retained difference, terrain normal radius in world units
+#if RENDERLAYER_GATHER
+uniform float4 Dirty;
+#endif
+// DX12 retains the exact receiver Z alongside visibility. A regional hit
+// copies both channels, so the pair always describes the same receiver.
+#if RENDERLAYER_GATHER
+texture VisibilityTexture { Format = RG32F; };
+#else
+texture VisibilityTexture { Format = R32F; };
+#endif
+sampler Visibility { Texture = VisibilityTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
 texture PreviousTexture { Format = R32F; };
 sampler Previous { Texture = PreviousTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
 
 texture CasterTexture { Format = RGBA8; };
 texture DepthTexture { Format = R32F; };
+texture TerrainTexture { Format = R32F; };
+sampler Terrain { Texture = TerrainTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; MipFilter = POINT; };
 texture ShadowMapTexture { Format = R32F; };
 texture SpriteTexture { Format = RGBA8; };
 // The map's models repeat their textures; sprites are clamped.
@@ -97,22 +110,25 @@ float2 Disc(float index, float count) {
   float angle = index * 2.39996323;
   return sqrt((index + 0.5) / count) * float2(cos(angle), sin(angle));
 }
+// Receiver plane at the four texel centres, in MapDepth4 order. The same two offsets
+// on each axis serve both comparisons in that row or column.
+float4 PlaneDepth4(float2 base, float2 centre, float reference, float2 slope) {
+  float2 x = (base.x + float2(0.0, Map.x) - centre.x) * slope.x;
+  float2 y = (base.y + float2(0.0, Map.x) - centre.y) * slope.y;
+  return reference + (x.xyxy + y.xxyy);
+}
 // How lit `uv` is, 0..1: the four texels around it are compared, each with the receiver's plane at its own centre,
 // and the results are blended by where uv lies between them, so the answer changes smoothly across a texel.
 float Lit(float2 uv, float2 centre, float reference, float2 slope) {
   float2 t = uv / Map.x - 0.5;
   float2 f = frac(t);
   float2 base = (floor(t) + 0.5) * Map.x;
-  float4 lit;
-  float2 o = base - centre;
-  float4 d = MapDepth4(base);
-  lit.x = d.x >= reference + dot(slope, o) ? 1.0 : 0.0;
-  lit.y = d.y >= reference + dot(slope, o + float2(Map.x, 0.0)) ? 1.0 : 0.0;
-  lit.z = d.z >= reference + dot(slope, o + float2(0.0, Map.x)) ? 1.0 : 0.0;
-  lit.w = d.w >= reference + dot(slope, o + Map.xx) ? 1.0 : 0.0;
+  float4 lit = step(PlaneDepth4(base, centre, reference, slope), MapDepth4(base));
   return lerp(lerp(lit.x, lit.y, f.x), lerp(lit.z, lit.w, f.x), f.y);
 }
 
+)"
+R"(
 // The world's pixels the sun does not reach, darkened: a full-screen pass multiplying the picture.
 struct ScreenOut { float4 position : SV_Position; float2 uv : TEXCOORD0; };
 ScreenOut VSScreen(float2 position : TEXCOORD0) {
@@ -121,12 +137,27 @@ ScreenOut VSScreen(float2 position : TEXCOORD0) {
   o.uv = float2(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5);
   return o;
 }
-// Estimate a tangent over a fraction of a ground cell rather than a single triangle. Reject
-// depth jumps so a roof or cliff can't pull the receiver normal towards the background.
+// Render the same terrain triangles from the camera, before any models can hide them. Linear
+// view depth is perspective-correct; the depth attachment selects the frontmost terrain face.
+struct TerrainOut { float4 position : SV_Position; float depth : TEXCOORD0; };
+TerrainOut VSTerrain(float3 position : TEXCOORD0, float2 uv : TEXCOORD1) {
+  float4 world = float4(position, 1.0);
+  // The terrain pass binds the camera matrix in the caster projection slots.
+  float3 p = float3(dot(LightX, world), dot(LightY, world), dot(LightZ, world));
+  float2 screen = (p.xy - Ray.yw * p.z) / Ray.xz + 0.5 * p.z;
+  TerrainOut o;
+  o.position = float4((screen * Screen.xy * 2.0 - p.z) * float2(1.0, -1.0), (p.z - Decode.x) * Decode.y, p.z);
+  o.depth = p.z;
+  return o;
+}
+float4 PSTerrain(float4 pixel : SV_Position, float depth : TEXCOORD0) : SV_Target {
+  return float4(depth, 0.0, 0.0, 1.0);
+}
+
+// A point sample belongs to the centre of its actual texel, not the fractional probe position.
 float3 ReceiverOffset(float2 uv, float2 delta, float3 view) {
-  float z = tex2Dlod(Depth, float4(uv + delta, 0.0, 0.0)).r;
-  float depth = Decode.x / max(1.0 - z / Decode.y, 0.000001);
-  float2 pixel = (uv + delta) * Screen.zw - 0.5;
+  float depth = tex2Dlod(Terrain, float4(uv + delta, 0.0, 0.0)).r;
+  float2 pixel = clamp(floor((uv + delta) * Screen.zw), 0.0, Screen.zw - 1.0);
   float3 offset = float3(pixel * Ray.xz + Ray.yw, 1.0) * depth - view;
   return float3(dot(MapU.xyz, offset), dot(MapV.xyz, offset), dot(MapZ.xyz, offset));
 }
@@ -141,77 +172,135 @@ float4 PSReceive(float4 pixelPosition : SV_Position, float2 uv : TEXCOORD0) : SV
   // How the receiver's depth changes across the map, from its neighbours on screen: each sample is compared with
   // the receiver's own plane, so a slope does not shadow itself (receiver-plane depth bias).
   float3 dx = ddx(light), dy = ddy(light);
-  float det = dx.x * dy.y - dx.y * dy.x;
+#if RENDERLAYER_GATHER
+  // Check precisely the receiver stencil, including the derivative quad. Only
+  // reuse outside both the old and new projected caster footprints.
+  if (any(light.xy < Dirty.xy) || any(light.xy > Dirty.zw)) {
+    // All four lanes share the same quad centre, including clamped border lanes.
+    float2 centre = (2.0 * floor(pixelPosition.xy * 0.5) + 1.0) * Screen.xy;
+    bool same = all(tex2DgatherR(Depth, centre) == tex2DgatherG(Visibility, centre));
+    // Terrain depth is immutable for this projection; only the scene's derivative quad can change.
+    if (same) return tex2Dlod(Visibility, float4(uv, 0.0, 0.0));
+  }
+#endif
   // Use the same footprint for blocker bias and grazing visibility. Mixing a triangle-local
   // slope with a filtered incidence leaves triangular steps along low-angle shore shadows.
-  if (History.z > 0.0) {
-    float2 radius = clamp(History.z / (abs(Ray.xz) * depth), 1.0, 80.0) * Screen.xy;
+  // Compare in device depth: projection and rasterization round differently by a few float ULPs.
+  float ground = tex2Dlod(Terrain, float4(uv, 0.0, 0.0)).r;
+  if (History.z > 0.0 && ground > 0.0 && abs((1.0 - Decode.x / ground) * Decode.y - z) < 0.000001) {
+    float2 pixels = clamp(round(History.z / (abs(Ray.xz) * ground)), 1.0, 80.0);
+    float2 radius = pixels * Screen.xy;
+    float2 innerPixels = max(round(pixels * 0.4), 1.0);
+    float2 innerRadius = innerPixels * Screen.xy;
+    float2 ratio = pixels / innerPixels;
     float3 left = ReceiverOffset(uv, float2(-radius.x, 0.0), view.xyz);
     float3 right = ReceiverOffset(uv, float2(radius.x, 0.0), view.xyz);
     float3 up = ReceiverOffset(uv, float2(0.0, -radius.y), view.xyz);
     float3 down = ReceiverOffset(uv, float2(0.0, radius.y), view.xyz);
     // A bend in one axis must not drop both tangents back to a single
     // triangle. Use the inner footprint when the outer one crosses a ledge.
-    float3 west = ReceiverOffset(uv, float2(-radius.x * 0.4, 0.0), view.xyz);
-    float3 east = ReceiverOffset(uv, float2(radius.x * 0.4, 0.0), view.xyz);
-    float3 north = ReceiverOffset(uv, float2(0.0, -radius.y * 0.4), view.xyz);
-    float3 south = ReceiverOffset(uv, float2(0.0, radius.y * 0.4), view.xyz);
+    float3 west = ReceiverOffset(uv, float2(-innerRadius.x, 0.0), view.xyz);
+    float3 east = ReceiverOffset(uv, float2(innerRadius.x, 0.0), view.xyz);
+    float3 north = ReceiverOffset(uv, float2(0.0, -innerRadius.y), view.xyz);
+    float3 south = ReceiverOffset(uv, float2(0.0, innerRadius.y), view.xyz);
     float3 metric = float3(1.0, 1.0, Shade.w) * History.w;
     float2 outer = float2(length((left+right)*metric), length((up+down)*metric));
-    float2 inner = float2(length((west+east)*metric), length((north+south)*metric)) * 2.5;
+    float2 inner = float2(length((west+east)*metric), length((north+south)*metric)) * ratio;
     float2 wide = 1.0 - smoothstep(0.65, 1.6, outer);
     float2 valid = 1.0 - smoothstep(0.75, 1.8, inner);
-    float3 tx = lerp((east-west)*2.5, right-left, wide.x * 0.75);
-    float3 ty = lerp((south-north)*2.5, down-up, wide.y * 0.75);
+    float3 tx = lerp((east-west)*ratio.x, right-left, wide.x * 0.75);
+    float3 ty = lerp((south-north)*ratio.y, down-up, wide.y * 0.75);
     dx = lerp(dx, tx * (0.5 * Screen.x / radius.x), valid.x);
     dy = lerp(dy, ty * (0.5 * Screen.y / radius.y), valid.y);
-    det = dx.x * dy.y - dx.y * dy.x;
   }
-  float2 slope = abs(det) > 1e-12 ? float2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det : float2(0.0, 0.0);
-  slope = clamp(slope, -Map.w, Map.w);
-  float reference = light.z - Map.y;
+  float3 plane = cross(dx, dy);
+  float2 slope = abs(plane.z) > 1e-12 ? -plane.xy / plane.z : float2(0.0, 0.0);
+  float slopeLimit = 6.0 * Map.y / Map.x;
+  slope = clamp(slope, -slopeLimit, slopeLimit);
+  // Plane correction already compensates for texel offsets. Keep the full safety margin on
+  // grazing faces, where a small error in the slope becomes a large error in depth.
+  plane.xy *= Shade.w;
+  float incidence = abs(plane.z) * rsqrt(max(dot(plane, plane), 1e-30));
+  float contact = Map.w * smoothstep(0.18, 0.65, incidence);
+  float bias = Map.y * (1.0 - 0.78 * contact);
+  float reference = light.z - bias;
 
   // Filter the blocker decision, not raw depths: interpolating across a silhouette would invent
   // a caster between the feet and the ground. A moving texel now changes the penumbra gradually.
   float blockers = 0.0, separation = 0.0;
+#if RENDERLAYER_GATHER
+  [unroll]
+#endif
   for (int i = 0; i < SHADOW_BLOCKERS; ++i) {
     float2 sampleUV = light.xy + Disc(i, SHADOW_BLOCKERS) * Map.z;
     float2 grid = sampleUV / Map.x - 0.5;
     float2 f = frac(grid);
     float2 base = (floor(grid) + 0.5) * Map.x;
     float4 d = MapDepth4(base);
-    for (int j = 0; j < 4; ++j) {
-      float2 corner = float2(j % 2, j / 2);
-      float2 tap = base + corner * Map.x;
-      float2 w = lerp(1.0 - f, f, corner);
-      float gap = reference + dot(slope, tap - light.xy) - d[j];
-      float weight = w.x * w.y * saturate(gap / Map.y);
-      blockers += weight;
-      separation += weight * (gap + Map.y);
-    }
+    float4 gap = PlaneDepth4(base, light.xy, reference, slope) - d;
+    float4 w = float4(1.0 - f, f);
+    float4 weight = w.xzxz * w.yyww * saturate(gap / bias);
+    blockers += dot(weight, float4(1.0, 1.0, 1.0, 1.0));
+    separation += dot(weight, gap + bias);
   }
   float radius = clamp(separation * Decode.w / max(blockers, 1.0), Map.x, Map.z);
   // A blocker only just inside the search is far from the pixel: the filter grows with how many were found, so the
   // shadow's outer edge fades in instead of starting where the search first meets it.
   radius = lerp(Map.x, radius, saturate(blockers / 4.0));
+  radius -= Map.x * 0.42 * contact * (1.0 - smoothstep(Map.x, 2.0 * Map.x, radius));
   float lit = 0.0;
+#if RENDERLAYER_GATHER
+  [unroll]
+#endif
   for (int j = 0; j < SHADOW_TAPS; ++j) lit += Lit(light.xy + Disc(j, SHADOW_TAPS) * radius, light.xy, reference, slope);
   float shadow = 1.0 - lit / SHADOW_TAPS;
   // Edge-on faces cover less than a texel and their depth slope changes sign at grazing incidence.
   // Fade the unreliable comparison into partial shade there. Shade.w converts depth to UV units.
-  float3 plane = cross(dx, dy);
-  plane.xy *= Shade.w;
-  float incidence = abs(plane.z) * rsqrt(max(dot(plane, plane), 1e-30));
   shadow = lerp(0.5, shadow, smoothstep(0.02, 0.16, incidence));
 
   // Nothing beyond the map's edge, on the sky, or outside the map's depth.
   float2 edge = min(light.xy, 1.0 - light.xy);
   shadow *= saturate(min(edge.x, edge.y) * 24.0) * step(z, 0.99999) * step(light.z, 1.0);
-  // Filter visibility only, never the character or the world colour. Limit history at moving edges.
-  float prior = tex2Dlod(Previous, float4(uv, 0.0, 0.0)).r;
-  shadow += History.x * clamp(prior - shadow, -History.y, History.y);
+  return float4(shadow, z, 0.0, 1.0);
+}
+// History must continue to converge even on frames that reuse the raw visibility.
+float Accumulate(float shadow, float prior) {
+  return shadow + History.x * clamp(prior - shadow, -History.y, History.y);
+}
+float4 FilterVisibility(float2 uv, float shadow) {
+  if (History.x > 0.0) shadow = Accumulate(shadow, tex2Dlod(Previous, float4(uv, 0.0, 0.0)).r);
   return float4(shadow, 0.0, 0.0, 1.0);
 }
+float4 HistoryValue(float2 uv) {
+  return FilterVisibility(uv, tex2Dlod(Visibility, float4(uv, 0.0, 0.0)).r);
+}
+float4 PSHistory(float4 pixel : SV_Position, float2 uv : TEXCOORD0) : SV_Target { return HistoryValue(uv); }
+#if RENDERLAYER_GATHER
+texture OpaqueTexture;
+sampler OpaqueColour { Texture = OpaqueTexture; AddressU = CLAMP; AddressV = CLAMP; MinFilter = POINT; MagFilter = POINT; };
+struct Restored { float4 colour : SV_Target0; float4 mask : SV_Target1; float depth : SV_Depth; };
+Restored PSRestore(float4 pixel : SV_Position, float2 uv : TEXCOORD0) {
+  Restored o;
+  // Restore is one-to-one: use the raster pixel, not interpolated UVs.
+  int2 cell = int2(pixel.xy);
+  float2 receiver = tex2Dfetch(Visibility, cell).rg;
+  o.colour = tex2Dfetch(OpaqueColour, cell);
+  float shadow = receiver.r;
+  if (History.x > 0.0)
+    shadow = Accumulate(shadow, tex2Dfetch(Previous, cell).r);
+  o.mask = float4(shadow, 0.0, 0.0, 1.0);
+  o.colour.rgb *= lerp(float3(1.0, 1.0, 1.0), Shade.rgb, o.mask.r * Decode.z);
+  o.depth = receiver.g;
+  return o;
+}
+struct Filtered { float4 colour : SV_Target0; float4 mask : SV_Target1; };
+Filtered PSFiltered(float4 pixel : SV_Position, float2 uv : TEXCOORD0) {
+  Filtered o;
+  o.mask = HistoryValue(uv);
+  o.colour = float4(lerp(float3(1.0, 1.0, 1.0), Shade.rgb, o.mask.r * Decode.z), 1.0);
+  return o;
+}
+#endif
 float4 PSApply(float4 pixel : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
   float shadow = tex2Dlod(Previous, float4(uv, 0.0, 0.0)).r;
   return float4(lerp(float3(1.0, 1.0, 1.0), Shade.rgb, shadow * Decode.z), 1.0);
@@ -243,11 +332,12 @@ float4 PSSprite(float4 pixel : SV_Position, float2 uv : TEXCOORD0, float3 light 
   return float4(lerp(float3(1.0, 1.0, 1.0), Shade.rgb, shadow * Decode.z), 1.0);
 }
 
-// Passes 0-2: casters (solid; cut out by a repeating texture; by a clamped one).
+// Passes 0-2: sun casters (solid, repeating, clamped). Pass 3: camera-space terrain only.
 technique Casters {
   pass { VertexShader = VSCaster; PixelShader = PSCasterSolid; PrimitiveTopology = TRIANGLELIST; }
   pass { VertexShader = VSCaster; PixelShader = PSCasterWrap; PrimitiveTopology = TRIANGLELIST; }
   pass { VertexShader = VSCaster; PixelShader = PSCasterClamp; PrimitiveTopology = TRIANGLELIST; }
+  pass { VertexShader = VSTerrain; PixelShader = PSTerrain; PrimitiveTopology = TRIANGLELIST; }
 }
 // The target multiplied by the shade.
 technique Receive {
@@ -265,6 +355,14 @@ technique Receive {
     DestBlend = SRCCOLOR;
     RenderTargetWriteMask = 7;
   }
+  pass { VertexShader = VSScreen; PixelShader = PSHistory; PrimitiveTopology = TRIANGLESTRIP; }
+#if RENDERLAYER_GATHER
+  pass {
+    VertexShader = VSScreen; PixelShader = PSFiltered; PrimitiveTopology = TRIANGLESTRIP;
+    BlendEnable = true; SrcBlend = ZERO; DestBlend = SRCCOLOR; RenderTargetWriteMask = 7;
+  }
+  pass { VertexShader = VSScreen; PixelShader = PSRestore; PrimitiveTopology = TRIANGLESTRIP; }
+#endif
 }
 // Multiplied where the sprite is the nearest thing drawn, and once per pixel: the stencil counts.
 technique Sprites {
@@ -299,11 +397,11 @@ technique Sprites {
       {2, "TEXCOORD", 2, format::r32g32b32_float, 0, offsetof(ShadowReceiverVertex, worldX)},
     };
 
-    enum Row { kLightX, kLightY, kLightZ, kScreen, kRay, kDecode, kMapU, kMapV, kMapZ, kMap, kShade, kHistory, kRows };
-    const char* const kRowNames[kRows] = {"LightX", "LightY", "LightZ", "Screen", "Ray", "Decode", "MapU", "MapV", "MapZ", "Map", "Shade", "History"};
-    enum Tex { kCaster, kDepth, kShadowMap, kSprite, kPrevious, kTextures };
-    const char* const kTextureNames[kTextures] = {"CasterTexture", "DepthTexture", "ShadowMapTexture", "SpriteTexture", "PreviousTexture"};
-    enum CasterPass { kSolid, kCutoutWrap, kCutoutClamp };
+    enum Row { kLightX, kLightY, kLightZ, kScreen, kRay, kDecode, kMapU, kMapV, kMapZ, kMap, kShade, kHistory, kDirty, kRows };
+    const char* const kRowNames[kRows] = {"LightX", "LightY", "LightZ", "Screen", "Ray", "Decode", "MapU", "MapV", "MapZ", "Map", "Shade", "History", "Dirty"};
+    enum Tex { kCaster, kDepth, kShadowMap, kSprite, kPrevious, kVisibility, kOpaque, kTerrain, kTextures };
+    const char* const kTextureNames[kTextures] = {"CasterTexture", "DepthTexture", "ShadowMapTexture", "SpriteTexture", "PreviousTexture", "VisibilityTexture", "OpaqueTexture", "TerrainTexture"};
+    enum CasterPass { kSolid, kCutoutWrap, kCutoutClamp, kTerrainDepth };
 
     struct Program {
       RenderLayerProgram* program = nullptr;
@@ -318,7 +416,14 @@ technique Sprites {
       bool failed = false;
       Program casters, receive, sprites;
       RenderLayerTarget* history[2] = {};
-      bool historyCleared = false;  // history[0] holds numbers (new textures may hold NaNs a zero weight keeps)
+      RenderLayerTarget* visibility = nullptr;
+      RenderLayerTarget* priorVisibility = nullptr;
+      RenderLayerTarget* terrain = nullptr;
+      bool terrainValid = false;
+      unsigned long long visibilityRevision = 0;
+      float visibilityRows[kRows][4] = {};
+      std::vector<ShadowVertex> moving;
+      std::vector<ShadowBatch> movingBatches;
       unsigned width = 0, height = 0;
       ShadowView previous = {};
       ULONGLONG tick = 0;
@@ -380,7 +485,21 @@ technique Sprites {
         g_state.width = frame.width;
         g_state.height = frame.height;
         g_state.tick = 0;
-        g_state.historyCleared = false;
+        g_state.visibilityRevision = 0;
+        RenderLayer_DestroyTarget(frame.device, g_state.visibility);
+        RenderLayer_DestroyTarget(frame.device, g_state.terrain);
+        g_state.terrain = nullptr;
+        g_state.terrainValid = false;
+        const auto visibilityFormat = frame.device->get_api() == device_api::d3d12 ? format::r32g32_float : format::r32_float;
+        g_state.visibility = RenderLayer_CreateTarget(frame.device, frame.width, frame.height, visibilityFormat, false);
+        if (frame.device->get_api() == device_api::d3d12) {
+          RenderLayer_DestroyTarget(frame.device, g_state.priorVisibility);
+          g_state.priorVisibility = RenderLayer_CreateTarget(frame.device, frame.width, frame.height, visibilityFormat, false);
+        }
+        if (!g_state.visibility) {
+          Fail(frame.device, "visibility allocation failed");
+          return false;
+        }
         for (auto& target : g_state.history) {
           RenderLayer_DestroyTarget(frame.device, target);
           target = RenderLayer_CreateTarget(frame.device, frame.width, frame.height, format::r32_float, false);
@@ -396,7 +515,7 @@ technique Sprites {
         Fail(frame.device, "their shaders could not be built");
         return false;
       }
-      if (g_state.receive.textures[kPrevious] < 0) {
+      if (g_state.receive.textures[kPrevious] < 0 || g_state.receive.textures[kVisibility] < 0) {
         Fail(frame.device, "visibility history sampler is unavailable");
         return false;
       }
@@ -519,8 +638,8 @@ technique Sprites {
       r[kMap][1] = bias;
       // The widest penumbra: 5 world units, and no more texels than the filter's samples cover without gaps.
       r[kMap][2] = std::min(5.0f / (2.0f * view.radius), 7.0f * 2048.0f / kMapSize * texelUv);
-      r[kMap][3] = 6.0f * bias / texelUv;  // a slope steeper than this is an edge between two surfaces, not a plane
-      r[kShade][0] = 0.26f, r[kShade][1] = 0.30f, r[kShade][2] = 0.42f;  // the sky's light is left in the shade: cool, not black
+      r[kMap][3] = view.contact;
+      std::copy_n(view.shade, 3, r[kShade]);
       r[kShade][3] = kDepthRange / view.radius;
       return true;
     }
@@ -692,70 +811,163 @@ technique Sprites {
   }
 
   bool DrawShadows(const RenderLayerFrame& frame, const ShadowView& view, const ShadowCasters& casters,
-                   const ShadowGeometry& fixed, const std::vector<ShadowBatch>& fixedBatches) {
+                   const ShadowGeometry& fixed, const std::vector<ShadowBatch>& fixedBatches,
+                   resource_view colour) {
+    const bool restoring = colour != 0;
     g_state.staticReady = false;
-    Rows rows;
+    Rows rows{};
     if (!Prepare(frame)) return false;
-    if (!Build(view, frame.width, frame.height, rows)) return true;
-    // Before anything is bound: a renderer may need the depth buffer out of its role to read it.
-    const resource_view depth = RenderLayer_ReadDepth(frame);
-    if (depth == 0) return false;
+    if (!Build(view, frame.width, frame.height, rows)) return !restoring;
     RenderLayer_MarkGpu(frame, "before shadows");
     if (g_state.fixedRevision != fixed.revision || !g_state.fixedUploaded) {
       g_state.tick = 0;
+      g_state.visibilityRevision = 0;
       const size_t bytes = fixed.vertices.size() * sizeof(ShadowVertex);
       g_state.fixedUploaded = RenderLayer_UploadBuffer(frame, g_state.fixed, fixed.vertices.data(), bytes);
       g_state.fixedRevision = fixed.revision;
+      g_state.terrainValid = false;
       g_state.fixedCount = g_state.fixedUploaded ? static_cast<unsigned>(fixed.vertices.size()) : 0;
     }
     // Without motion vectors, only reuse a pixel when its camera and projection are stationary.
     const ULONGLONG now = GetTickCount64();
     const auto& last = g_state.previous;
-    const bool reuse = g_state.tick && now - g_state.tick < 120 &&
+    const bool sameCamera = g_state.tick &&
                        !std::memcmp(view.view, last.view, sizeof(view.view)) && view.scaleX == last.scaleX &&
                        view.scaleY == last.scaleY && view.centerX == last.centerX && view.centerY == last.centerY &&
-                       view.offset == last.offset && view.numerator == last.numerator && Dot(view.towardsLight, last.towardsLight) > 0.999f;
+                       view.offset == last.offset && view.numerator == last.numerator;
+    const bool reuse = sameCamera && now - g_state.tick < 120 && Dot(view.towardsLight, last.towardsLight) > 0.999f;
     rows.r[kHistory][0] = reuse ? std::exp(-static_cast<float>(std::max<ULONGLONG>(1, now - g_state.tick)) / 65.0f) : 0.0f;
     rows.r[kHistory][1] = 0.35f;
-    rows.r[kHistory][2] = view.normalRadius;
-    rows.r[kHistory][3] = view.normalRadius > 0 ? 2 * view.radius / view.normalRadius : 0;
+    if (view.normalRadius > 0 && g_state.fixedUploaded && !g_state.terrain) {
+      g_state.terrain = RenderLayer_CreateTarget(frame.device, frame.width, frame.height, format::r32_float, true);
+      if (!g_state.terrain) {
+        Fail(frame.device, "terrain depth allocation failed");
+        return false;
+      }
+    }
+    const float radius = g_state.fixedUploaded ? view.normalRadius : 0.0f;
+    rows.r[kHistory][2] = radius;
+    rows.r[kHistory][3] = radius > 0 ? 2 * view.radius / radius : 0;
+    // Whole-frame hits require the same revision. Across revisions the shader checks
+    // receiver depth and excludes the swept caster bounds before using prior visibility.
+    const auto revision = OptimizeSwitch_Enabled() && !g_check ? RenderLayer_WorldRevision(frame) : 0;
+    const float weight = rows.r[kHistory][0];
+    rows.r[kHistory][0] = 0;
+    const bool hit = revision && revision == g_state.visibilityRevision && g_state.fixedUploaded &&
+                     !std::memcmp(rows.r, g_state.visibilityRows, sizeof(rows.r)) &&
+                     SameBatches(casters.movingBatches, g_state.movingBatches) && casters.moving.size() == g_state.moving.size() &&
+                     (casters.moving.empty() || !std::memcmp(casters.moving.data(), g_state.moving.data(), casters.moving.size() * sizeof(ShadowVertex)));
+    if (restoring && !hit) return false;
+    const bool regional = revision && g_state.visibilityRevision && g_state.priorVisibility &&
+                          g_state.fixedMapValid && SameBatches(g_state.fixedMapBatches, fixedBatches) &&
+                          !std::memcmp(rows.r, g_state.visibilityRows, sizeof(rows.r));
+    float dirty[] = {-1e20f, -1e20f, 1e20f, 1e20f};
+    if (!hit && regional) {
+      dirty[0] = dirty[1] = 1.0f;
+      dirty[2] = dirty[3] = 0.0f;
+      const float pad = rows.r[kMap][2] + 3 * rows.r[kMap][0];
+      for (const auto* vertices : {static_cast<const std::vector<ShadowVertex>*>(&g_state.moving), &casters.moving}) {
+        for (const auto& v : *vertices) {
+          const float xyz[] = {v.x, v.y, v.z};
+          for (int axis = 0; axis < 2; ++axis) {
+            const float* row = rows.r[kLightX + axis];
+            const float uv = 0.5f + (axis ? -0.5f : 0.5f) * (Dot(row, xyz) + row[3]);
+            dirty[axis] = std::min(dirty[axis], uv - pad);
+            dirty[axis + 2] = std::max(dirty[axis + 2], uv + pad);
+          }
+        }
+      }
+    }
+    if (!hit) {
+      g_state.visibilityRevision = 0;
+      if (revision) {
+        std::memcpy(g_state.visibilityRows, rows.r, sizeof(rows.r));
+        g_state.moving = casters.moving;
+        g_state.movingBatches = casters.movingBatches;
+      }
+    }
+    rows.r[kHistory][0] = weight;
+    std::memcpy(rows.r[kDirty], dirty, sizeof(dirty));
+    Program& p = g_state.receive;
+    Fill(p, rows);
+    resource_view textures[kTextures] = {};
+    // One oversized triangle avoids shading helper lanes along an internal diagonal.
+    static constexpr float screen[6] = {-1, 1, 3, 1, -1, -3};
+    if (!hit) {
+      const resource_view depth = RenderLayer_ReadDepth(frame);
+      if (depth == 0) return false;
+      Fill(g_state.casters, rows);
+      if (!sameCamera || radius == 0) g_state.terrainValid = false;
+      if (radius > 0 && !g_state.terrainValid) {
+        constexpr float empty[4] = {};
+        RenderLayer_ClearTarget(frame, g_state.terrain, empty, 1.0f);
+        auto& caster = g_state.casters;
+        for (int i = 0; i < 3; ++i) {
+          const float camera[] = {view.view[i], view.view[i+3], view.view[i+6], view.view[i+9]};
+          Set(caster, static_cast<Row>(kLightX + i), camera);
+        }
+        RenderLayer_BindPassTo(caster.program, frame, kTerrainDepth, g_state.terrain, caster.uniforms.data(), textures);
+        for (const auto& batch : fixedBatches) {
+          const unsigned first = std::max(batch.first, fixed.terrainFirst);
+          const unsigned end = std::min(batch.first + batch.count, fixed.terrainEnd);
+          if (end > first) RenderLayer_DrawBuffer(frame, g_state.fixed, sizeof(ShadowVertex), first, end - first);
+        }
+        for (int i = kLightX; i <= kLightZ; ++i) Set(caster, static_cast<Row>(i), rows.r[i]);
+        g_state.terrainValid = true;
+      }
+      if (p.textures[kTerrain] >= 0) textures[p.textures[kTerrain]] = radius > 0 ? RenderLayer_TargetTexture(frame, g_state.terrain) : depth;
+      g_state.spriteMap = DrawCasters(frame, rows, casters, fixedBatches);
+      RenderLayer_MarkGpu(frame, "shadow casters");
+      if (p.textures[kDepth] >= 0) textures[p.textures[kDepth]] = depth;
+      if (p.textures[kShadowMap] >= 0) textures[p.textures[kShadowMap]] = RenderLayer_TargetTexture(frame, g_state.map);
+      if (regional) {
+        std::swap(g_state.visibility, g_state.priorVisibility);
+        textures[p.textures[kVisibility]] = RenderLayer_TargetTexture(frame, g_state.priorVisibility);
+      }
+      RenderLayer_BindPassTo(p.program, frame, 0, g_state.visibility, p.uniforms.data(), textures);
+      RenderLayer_Draw(frame, screen, 3, 2 * sizeof(float));
+      RenderLayer_MarkGpu(frame, regional ? "shadow regional" : "shadow visibility");
+      g_state.visibilityRevision = revision;
+    }
+    g_state.staticReady = g_state.spriteMap != nullptr;
+    textures[p.textures[kVisibility]] = RenderLayer_TargetTexture(frame, g_state.visibility);
+    textures[p.textures[kPrevious]] = RenderLayer_TargetTexture(frame, g_state.history[0]);
+    if (restoring) {
+      if (p.textures[kOpaque] < 0) return false;
+      textures[p.textures[kOpaque]] = colour;
+      if (!RenderLayer_BindRestore(p.program, frame, 4, g_state.history[1], p.uniforms.data(), textures)) return false;
+    }
     g_state.previous = view;
     g_state.tick = now;
-    Fill(g_state.casters, rows);
-    Fill(g_state.receive, rows);
-    Fill(g_state.sprites, rows);
-
-    // 1. The casters, seen from the sun.
-    g_state.spriteMap = DrawCasters(frame, rows, casters, fixedBatches);
-    g_state.staticReady = g_state.spriteMap != nullptr;
-    RenderLayer_MarkGpu(frame, "shadow casters");
-
-    // 2. The world's pixels the sun does not reach are darkened: the target is multiplied by the pass's colour.
-    Program& p = g_state.receive;
-    resource_view textures[kTextures] = {};
-    if (p.textures[kDepth] >= 0) textures[p.textures[kDepth]] = depth;
-    if (p.textures[kShadowMap] >= 0) textures[p.textures[kShadowMap]] = RenderLayer_TargetTexture(frame, g_state.map);
-    static constexpr float quad[8] = {-1, 1, 1, 1, -1, -1, 1, -1};
-    // Without reuse the history's weight is 0: its values only need to be numbers, so it is cleared once, not at every
-    // camera move.
-    if (!g_state.historyCleared) {
-      const float empty[4] = {};
-      RenderLayer_ClearTarget(frame, g_state.history[0], empty, 1.0f);
-      g_state.historyCleared = true;
-    }
-    textures[p.textures[kPrevious]] = RenderLayer_TargetTexture(frame, g_state.history[0]);
-    RenderLayer_BindPassTo(p.program, frame, 0, g_state.history[1], p.uniforms.data(), textures);
-    RenderLayer_Draw(frame, quad, 4, 2 * sizeof(float));
+    const bool fused = restoring || RenderLayer_BindWithHistory(p.program, frame, 3, g_state.history[1], p.uniforms.data(), textures);
+    if (!fused) RenderLayer_BindPassTo(p.program, frame, 2, g_state.history[1], p.uniforms.data(), textures);
+    RenderLayer_Draw(frame, screen, 3, 2 * sizeof(float));
+    RenderLayer_MarkGpu(frame, restoring ? "opaque + shadow" : fused ? "shadow history + apply" : "shadow history");
     std::swap(g_state.history[0], g_state.history[1]);
     textures[p.textures[kPrevious]] = RenderLayer_TargetTexture(frame, g_state.history[0]);
-    RenderLayer_BindPass(p.program, frame, 1, p.uniforms.data(), textures);
-    RenderLayer_Draw(frame, quad, 4, 2 * sizeof(float));
+    if (!fused) {
+      RenderLayer_BindPass(p.program, frame, 1, p.uniforms.data(), textures);
+      RenderLayer_Draw(frame, screen, 3, 2 * sizeof(float));
+    }
+    // Grass samples precisely the mask used by the scene.
+    const float* shade = rows.r[kShade];
+    const float opacity = rows.r[kDecode][2];
+    RenderLayer_SetShadowMask(frame, {textures[p.textures[kPrevious]],
+                                      {(1 - shade[0]) * opacity, (1 - shade[1]) * opacity, (1 - shade[2]) * opacity}});
+    // Light shafts test points in the air against the same map the receivers used.
+    RenderLayerShadowMap map{RenderLayer_TargetTexture(frame, g_state.map)};
+    std::copy_n(rows.r[kMapU], 4, map.mapU);
+    std::copy_n(rows.r[kMapV], 4, map.mapV);
+    std::copy_n(rows.r[kMapZ], 4, map.mapZ);
+    map.bias = rows.r[kMap][1];
+    RenderLayer_SetShadowMap(frame, map);
     RenderLayer_MarkGpu(frame, "shadow receive");
+    RenderLayer_ReportWorldPass(frame, hit ? "Runtime:ShadowReuse" : "Runtime:ShadowReceive");
     return true;
   }
 
   void DrawSpriteShadows(const RenderLayerFrame& frame, const ShadowView& view, const ShadowCasters& casters) {
-    Rows rows;
+    Rows rows{};
     if (!g_state.staticReady || g_state.owner != frame.device || g_state.failed || !Build(view, frame.width, frame.height, rows)) return;
     g_state.staticReady = false;
     Program& p = g_state.sprites;
@@ -799,6 +1011,9 @@ technique Sprites {
   void ReleaseShadowEffect(device* device) {
     if (!device || device != g_state.owner) return;
     RenderLayer_DestroyBuffer(device, g_state.fixed);
+    RenderLayer_DestroyTarget(device, g_state.priorVisibility);
+    RenderLayer_DestroyTarget(device, g_state.terrain);
+    RenderLayer_DestroyTarget(device, g_state.visibility);
     for (auto* target : g_state.history) RenderLayer_DestroyTarget(device, target);
     RenderLayer_DestroyTarget(device, g_state.staticMap);
     RenderLayer_DestroyTarget(device, g_state.fixedMap);

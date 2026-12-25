@@ -564,9 +564,25 @@ namespace {
       g_equip.Painted(this);
     }
   };
+
+  // The kept window copies and the chat signature: forgotten, freeing their pixels.
+  void ResetCaches() {
+    g_skill = PaintCache{};
+    g_equip = PaintCache{};
+    g_skillStep = 0;
+    g_processMouseDepth = g_handlerDepth = 0;
+    g_chatSignature = 0;
+    g_chatGeneration = 0;
+    g_chatPainted = false;
+  }
 }
 
+// Only the hooks remain: without them ProcessMouse invalidates the windows every frame again. The copies are freed.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { ResetCaches(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  ResetCaches();
+  g_mouseStart = g_mouseEnd = 0;
   FindProcessMouse(host);
   using Skill = SkillListHook;
   using Equip = EquipHook;

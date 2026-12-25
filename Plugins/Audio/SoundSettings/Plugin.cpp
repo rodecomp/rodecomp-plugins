@@ -21,8 +21,11 @@
 //   changed and then plays frames 1..curMotion, skipping frame 0. WARP rewinds it to -1 instead; the detour plays the
 //   frame-0 sound itself (same lookup and PlayWave call as the original) in exactly that case (animation changed and
 //   curMotion >= 0) before running the original, which plays the rest as before.
+// Loaded into a running game, Force44kHz closes the audio device and opens it again at the next map load, with the game's
+// own CSoundMgr::Destroy and Create. Unloading unmutes, plays the map's BGM again and reopens the device as the game had it.
 #include "RoPlugin.h"
 
+#include "Client/Application/ApplicationWindow.h"
 #include "Client/Application/ApplicationActivation.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
@@ -61,12 +64,54 @@ namespace {
     return g_openDigitalDriver(rate, bits, channels, flags);
   }
   bool g_continueWithoutAudio;
+  bool g_reopen;  // loaded into a running game whose device is not at 44.1 kHz yet
+  int g_savedMode = -1;  // the sound mode replaced by "no sound", -1: not replaced
   const RoHostApi* g_host;
   decltype(&SetApplicationActive) g_setApplicationActive;
   void (CRenderObject::*g_playFrameSounds)();
 
+  void RunWithoutSound() {
+    g_savedMode = g_soundConfiguration.mode;
+    g_soundConfiguration.mode = SOUND_MODE_DISABLED;
+  }
+
+  // Closes the audio device and opens it again with the player's volumes; the music starts over.
+  void ReopenDevice() {
+    CSoundMgr* sound = g_soundMgr;
+    if (sound->fadeThread != INVALID_HANDLE_VALUE) {
+      do {  // how the game ends a fade; a thread that has just started has no message queue yet
+        PostThreadMessageA(GetThreadId(sound->fadeThread), WM_USER, 0, 0);
+      } while (WaitForSingleObject(sound->fadeThread, 10) == WAIT_TIMEOUT);
+      CloseHandle(sound->fadeThread);
+      sound->fadeThread = INVALID_HANDLE_VALUE;
+    }
+    const std::string music = sound->currentName, defaultName = sound->defaultName;
+    const int tingOnly = sound->tingOnly, targetVolume = sound->targetVolume, streamVolume = sound->streamVolume,
+              sampleVolume = sound->sampleVolume, volume3D = sound->volume3D;
+    CSoundMgr::Destroy();
+    if (!CSoundMgr::Create()) {
+      g_host->Log("%s: the audio device could not be opened again, the game runs without sound", kName);
+      RunWithoutSound();
+      CSoundMgr::Create();  // opens nothing in this mode
+    }
+    sound = g_soundMgr;
+    sound->defaultName = defaultName;
+    sound->tingOnly = tingOnly;
+    sound->targetVolume = targetVolume;
+    sound->streamVolume = streamVolume;
+    sound->sampleVolume = sampleVolume;
+    sound->volume3D = volume3D;
+    if (!music.empty()) {
+      sound->PlayStream(music.c_str(), 0, false);
+    }
+  }
+
   struct SessionHook : CSession {
     const char* GetBgmFileNameDetour(const char* rswName) {
+      if (g_reopen) {
+        g_reopen = false;
+        ReopenDevice();
+      }
       return g_noBgm ? "" : (this->*g_getBgmFileName)(rswName);
     }
   };
@@ -88,7 +133,7 @@ namespace {
       }
       if (!result && g_continueWithoutAudio && g_soundConfiguration.mode != 0) {
         g_host->Log("%s: audio initialization failed, the game runs without sound", kName);
-        g_soundConfiguration.mode = 0;
+        RunWithoutSound();
         result = (this->*g_initialize)();
       }
       return result;
@@ -98,8 +143,7 @@ namespace {
   int g_savedSample = -1;
   int g_saved3D = -1;
 
-  void SetApplicationActiveDetour(int value) {
-    g_setApplicationActive(value);
+  void ApplyMute(int value) {
     if (g_soundMgr == nullptr) {
       return;
     }
@@ -121,6 +165,11 @@ namespace {
       }
       g_savedSample = -1;
     }
+  }
+
+  void SetApplicationActiveDetour(int value) {
+    g_setApplicationActive(value);
+    ApplyMute(value);
   }
 
   struct RenderObjectHook : CRenderObject {
@@ -175,6 +224,11 @@ namespace {
     }};
 }
 
+// Exercise the real volume policy without transferring focus away from the manager.
+RO_PLUGIN_EXPORT void PreviewAudioFocusV1(bool active) {
+  if (GetEnvironmentVariableW(L"RO_PREVIEW_PRIVATE_REPLAY", nullptr, 0)) ApplyMute(active);
+}
+
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
 
 RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
@@ -188,6 +242,27 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
   return text;
 }
 
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_soundMgr == nullptr) {
+    return;
+  }
+  if (g_savedSample >= 0) {
+    g_autoMute = true;
+    ApplyMute(1);
+  }
+  const bool forced = g_force44kHz && !g_reopen && g_soundConfiguration.mode != SOUND_MODE_DISABLED;
+  g_force44kHz = g_continueWithoutAudio = g_reopen = false;
+  if (g_savedMode >= 0) {
+    g_soundConfiguration.mode = g_savedMode;
+  }
+  if (forced || g_savedMode >= 0) {
+    ReopenDevice();
+  }
+  if (CGameMode* game = g_modeMgr.GetGameMode()) {
+    SetNoBgm(*game, false);
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
@@ -199,6 +274,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_continueWithoutAudio = host->SettingBool(kName, "ContinueWithoutAudio");
   g_savedAutoMute = g_autoMute = host->SettingBool(kName, "AutoMute");
   const bool firstFrameSounds = host->SettingBool(kName, "FirstFrameSounds");
+  g_reopen = g_force44kHz && hWnd && g_soundMgr != nullptr && g_soundMgr->driver != nullptr;
   return ro::Hook(host, &CSession::GetBgmFileName, &SessionHook::GetBgmFileNameDetour, g_getBgmFileName, kName) &&
          ro::Hook(host, &CSoundMgr::PlayStream, &SoundMgrHook::PlayStreamDetour, g_playStream, kName) &&
          (!(g_force44kHz || g_continueWithoutAudio) ||

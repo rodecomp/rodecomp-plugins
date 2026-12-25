@@ -221,14 +221,17 @@ namespace renderlayer {
       g_snapshot = g_renderer->device->state;
     }
 
-    bool CopyTarget(const RenderLayerFrame& frame, reshade::api::resource destination) {
+    bool CopyTarget(const RenderLayerFrame& frame, reshade::api::resource destination, const reshade::api::subresource_box* box) {
       IDirect3DDevice9* native = Native();
       IDirect3DSurface9* surface = nullptr;
       if (FAILED(reinterpret_cast<IDirect3DTexture9*>(destination.handle)->GetSurfaceLevel(0, &surface))) return false;
       // StretchRect is not allowed inside a scene.
       const bool ended = SUCCEEDED(native->EndScene());
+      RECT rect = {};
+      if (box) rect = {LONG(box->left), LONG(box->top), LONG(box->right), LONG(box->bottom)};
+      const RECT* region = box ? &rect : nullptr;
       const HRESULT copied =
-        ended ? native->StretchRect(reinterpret_cast<IDirect3DSurface9*>(frame.targetResource.handle), nullptr, surface, nullptr, D3DTEXF_NONE) : E_FAIL;
+        ended ? native->StretchRect(reinterpret_cast<IDirect3DSurface9*>(frame.targetResource.handle), region, surface, region, D3DTEXF_NONE) : E_FAIL;
       surface->Release();
       return ended && SUCCEEDED(native->BeginScene()) && SUCCEEDED(copied);
     }
@@ -426,6 +429,12 @@ namespace renderlayer {
 
   void FlushDrawsDX9() {
     Flush();
+  }
+
+  // The game's device draws on this thread; Direct3D 9 keeps resources alive while the GPU uses them.
+  void QuiesceDX9(DeviceVisit visit, void* user) {
+    Flush();
+    if (g_device) visit(g_device.get(), user);
   }
 
   reshade::api::resource_view WorldDepthDX9() {

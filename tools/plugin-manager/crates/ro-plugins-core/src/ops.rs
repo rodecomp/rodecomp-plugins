@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::manifest::{self, Manifest, Manifests, is_disabled};
-use crate::settings;
+use crate::setup::{Staging, stage_plugins};
 use crate::resolve::{self, State};
 use crate::status::{Processes, Status};
 
@@ -228,6 +228,11 @@ impl Client {
         }
         let disabled = manifest::read_disabled(&self.plugins);
         let targets: Vec<&String> = users.iter().rev().chain(std::iter::once(&name)).collect();
+        let mut staging = Staging::default();
+        for target in &targets {
+            staging.previews(&self.plugins, found.get(target.as_str()), None)?;
+        }
+        staging.commit_all()?;
         for target in &targets {
             let mut removed = Vec::new();
             for suffix in ["dll", "pdb", manifest::EXTENSION, "plugin"] {
@@ -355,39 +360,16 @@ impl Client {
             }
         }
         fs::create_dir_all(&self.plugins).map_err(|error| io_refused("creating", &self.plugins, error))?;
+        let mut staging = Staging::default();
+        let mut report = Vec::new();
+        stage_plugins(self, &plan, &mut staging, false, &mut report)?;
+        staging.commit_all()?;
+        out.extend(report);
         for item in &plan.items {
             let name = &item.manifest.name;
-            let dll = source.join(format!("{name}.dll"));
-            if !dll.exists() {
-                return Err(Refused::because(
-                    Reason::MissingDll { name: name.clone(), path: dll.display().to_string() },
-                    format!("{name}: {} is missing; rebuild with scripts/build.py", dll.display()),
-                ));
-            }
-            for path in [dll.clone(), dll.with_extension("pdb")] {
-                if path.exists() {
-                    let target = self.plugins.join(path.file_name().expect("a file"));
-                    copy_preserving_mtime(&path, &target).map_err(|error| io_refused("copying", &path, error))?;
-                }
-            }
-            // The build's file plus the user's values from the old installed one that the new declarations accept.
-            let new_text = fs::read_to_string(&item.manifest.path).map_err(|error| io_refused("reading", &item.manifest.path, error))?;
-            let target = self.plugins.join(format!("{name}.{}", manifest::EXTENSION));
-            let old_text = fs::read_to_string(&target).ok();
-            let (text, dropped) = settings::merge(&new_text, &item.manifest.settings, old_text.as_deref())
-                .map_err(|why| Refused::because(Reason::Settings { name: name.clone(), why: why.clone() }, format!("{name}: {why}")))?;
-            settings::write_atomically(&target, &text).map_err(|error| io_refused("writing", &target, error))?;
             let leftover = self.plugins.join(format!("{name}.plugin"));
             if leftover.exists() {
                 fs::remove_file(&leftover).map_err(|error| io_refused("removing", &leftover, error))?;
-            }
-            let change = match &item.previous {
-                Some(previous) => format!("{previous} -> {}", item.manifest.version),
-                None => format!("{} (new)", item.manifest.version),
-            };
-            out.push(format!("installed {name} {change}"));
-            for value in dropped {
-                out.push(format!("{name}: dropped setting {} = {} ({})", value.key, value.value, value.why));
             }
         }
         Ok(EXIT_OK)
@@ -513,6 +495,80 @@ mod tests {
         let client = Client::new(dir.path().join("client"));
         let build = dir.path().join("build");
         (dir, client, build)
+    }
+
+    #[test]
+    fn preview_install_update_and_uninstall_touch_only_declared_files() {
+        let (dir, client, build) = setup();
+        let processes = Processes::new();
+        let image = "\n[[preview]]\ntype='image'\nsource='preview/on.png'\n";
+        let gallery = "\n[[preview]]\ntype='gallery'\nimages=['preview/on.png','preview/off.png']\n";
+        let text = plugin("A", "0.2.0", "") + image;
+        dir.write("build/A.toml", &format!("{text}{gallery}"));
+        dir.write("build/A/preview/on.png", "on");
+        dir.write("build/A/preview/off.png", "off");
+        dir.write("build/A/preview/unlisted.png", "not installed");
+        dir.write("client/plugins/A/preview/mine.png", "mine");
+        let install = || client.install(&build, &["A".into()], false, &processes, &mut Vec::new());
+        install().unwrap();
+        let installed = client.manifests().0.remove("A").unwrap();
+        let on = installed.preview_path("preview/on.png").unwrap();
+        let off = installed.preview_path("preview/off.png").unwrap();
+        assert_eq!(fs::read_to_string(&on).unwrap(), "on");
+        assert_eq!(fs::read_to_string(&off).unwrap(), "off");
+        assert!(!on.with_file_name("unlisted.png").exists());
+        assert!(installed.preview_path("preview/mine.png").is_err());
+        dir.write("build/A.toml", &text);
+        dir.write("build/A/preview/on.png", "new");
+        install().unwrap();
+        assert_eq!(fs::read_to_string(&on).unwrap(), "new");
+        assert!(!off.exists());
+        client.uninstall("A", false, &processes, &mut Vec::new()).unwrap();
+        assert!(!on.exists());
+        assert_eq!(fs::read_to_string(on.with_file_name("mine.png")).unwrap(), "mine");
+    }
+
+    #[test]
+    fn missing_or_oversized_preview_aborts_install_before_replacement() {
+        let (dir, client, build) = setup();
+        let processes = Processes::new();
+        let text = plugin("A", "0.2.0", "") + "\n[[preview]]\ntype='video'\nsource='preview/demo.mp4'\n";
+        dir.write("build/A.toml", &text);
+        dir.write("build/A.dll", "changed");
+        let install = || client.install(&build, &["A".into()], false, &processes, &mut Vec::new());
+        assert!(install().is_err());
+        dir.write("build/A/preview/demo.mp4", "");
+        let video = fs::File::options().write(true).open(build.join("A/preview/demo.mp4")).unwrap();
+        video.set_len(5_000_000).unwrap();
+        assert!(install().unwrap_err().message.contains("5000000"));
+        assert!(!client.plugins.join("A").exists());
+        assert_eq!(fs::read_to_string(client.plugins.join("A.dll")).unwrap(), "");
+        assert_eq!(client.manifests().0["A"].version.to_string(), "0.1.0");
+        video.set_len(4_999_999).unwrap();
+        install().unwrap();
+        assert_eq!(fs::metadata(client.plugins.join("A/preview/demo.mp4")).unwrap().len(), 4_999_999);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn preview_links_cannot_redirect_reads_writes_or_uninstall() {
+        use std::os::unix::fs::symlink;
+        let (dir, client, build) = setup();
+        let processes = Processes::new();
+        let text = plugin("A", "0.2.0", "") + "\n[[preview]]\ntype='image'\nsource='preview/on.png'\n";
+        dir.write("build/A.toml", &text);
+        dir.write("client/plugins/A.toml", &text);
+        dir.write("outside/preview/on.png", "untouched");
+        let outside = dir.path().join("outside");
+        let install = || client.install(&build, &["A".into()], false, &processes, &mut Vec::new());
+        symlink(&outside, build.join("A")).unwrap();
+        assert!(install().is_err());
+        fs::remove_file(build.join("A")).unwrap();
+        dir.write("build/A/preview/on.png", "new");
+        symlink(&outside, client.plugins.join("A")).unwrap();
+        assert!(install().is_err());
+        assert!(client.uninstall("A", false, &processes, &mut Vec::new()).is_err());
+        assert_eq!(fs::read_to_string(outside.join("preview/on.png")).unwrap(), "untouched");
     }
 
     #[test]

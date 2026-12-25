@@ -44,6 +44,8 @@ namespace {
   bool g_crashCommand;
   bool g_makeWindowCommand;
   bool g_pingLog;
+  bool g_pingLogSaved;
+  bool g_savedPingLogEnabled;  // the exe's g_pingLogEnabled before the first write
   bool g_packetErrors;
   bool g_fps;
   FILE* g_resourceLog;
@@ -109,14 +111,16 @@ namespace {
     void FadeDetour() {
       (this->*g_fade)();
       if (g_modeMgr.GetGameMode() != static_cast<CMode*>(this)) return;
-      // DebugTools also works without a plugin renderer. Resolve after plugin loading, not at Init.
-      static const auto readFps = [] {
-        const auto core = GetModuleHandleA("RendererCore.dll");
-        const auto fn = core ? reinterpret_cast<int (*)()>(GetProcAddress(core, "RendererCore_GpuFps")) : nullptr;
-        if (!fn) g_host->Log("%s: GPU FPS needs RendererCore 2.3 or later", kName);
-        return fn;
-      }();
-      if (!readFps) return;
+      // DebugTools also works without a plugin renderer, which is not a dependency and can be unloaded while this
+      // plugin stays: resolved every frame, never cached.
+      const auto core = GetModuleHandleA("RendererCore.dll");
+      const auto readFps = core ? reinterpret_cast<int (*)()>(GetProcAddress(core, "RendererCore_GpuFps")) : nullptr;
+      static bool reported;
+      if (!readFps) {
+        if (!reported) g_host->Log("%s: GPU FPS needs RendererCore 2.3 or later", kName);
+        reported = true;
+        return;
+      }
       if (g_hiddenFrames.load(std::memory_order_relaxed)) {
         g_hiddenFrames.fetch_sub(1, std::memory_order_relaxed);
         return;
@@ -194,6 +198,10 @@ namespace {
 
   struct LoginModeHook : CLoginMode {
     void InitializeDetour(const char* argument) {
+      if (!g_pingLogSaved) {
+        g_savedPingLogEnabled = g_pingLogEnabled;
+        g_pingLogSaved = true;
+      }
       g_pingLogEnabled = true;
       (this->*g_loginInitialize)(argument);
     }
@@ -225,6 +233,17 @@ namespace {
 // Leave the FPS counter out of the next `frames` drawn frames (0 shows it again at once).
 RO_PLUGIN_EXPORT void DebugTools_HideFps(unsigned frames) {
   g_hiddenFrames.store(frames, std::memory_order_relaxed);
+}
+
+// Puts back the exe's g_pingLogEnabled and closes resources.log.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_pingLogSaved) {
+    g_pingLogEnabled = g_savedPingLogEnabled;
+  }
+  if (g_resourceLog != nullptr) {
+    std::fclose(g_resourceLog);
+    g_resourceLog = nullptr;
+  }
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

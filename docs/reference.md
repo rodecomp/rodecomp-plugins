@@ -222,6 +222,125 @@ dependency is missing, out of range, in a cycle, disabled or turned off, logs wh
 the rest in dependency order. Two enabled plugins in conflict: the one first by name loads, the other is `disabled`
 with `conflicts with X`, and its dependents with it. A plugin turned off in `disabled.txt` conflicts with nothing.
 
+## Plugin previews
+
+Select a plugin to see its preview. Drag the comparison divider, hold Shift for the original or double-click to
+centre it. Use actual client captures for visual settings, not schematic artwork. For plugins that do not draw
+anything, **Last game session** reports the host's measured initialization time and registered hooks and
+replacements. These are startup diagnostics, not a frame-rate benchmark or a simulation of unsaved changes.
+MP4 playback needs `ffmpeg` and `ffprobe` on PATH (not bundled); audio examples use WAV. On Windows, the pinned
+**Live** tab embeds a separate matched client. Close the game first. Install PreviewScene and BenchmarkScene for
+offline scenes and camera controls. The manager creates a temporary local replay. The developer rooms are included;
+outdoor scenes require the matching client assets. Use **Restart to apply** for startup-only settings.
+
+The Windows manager automatically loads supported scenes in the right panel after a short selection delay.
+Switch off **Automatic live previews** in the gear menu to use only static media. Settings below the pinned view
+use the normal manager save behavior. The standalone developer command keeps changes temporary.
+
+The manager keeps up to four preview clients running, the visible one included, each using 300 to 450 MiB: one for
+rooms, one for scenes with the game's windows, one for login screens and one for scenes with items. It starts them
+hidden, one after the other, once it opens. Hidden scenes stop rendering. All of them are closed before starting the
+game or changing installed files. Selecting a plugin swaps it into the client for its kind of scene, without a new
+process, when every plugin that leaves or joins is `unload = "live"`. A plugin that is `unload = "restart"`, or that
+needs another renderer, has a client of its own, which comes on top of the four. The manager starts these at low priority,
+one at a time, after three seconds without input while at least 4 GiB of memory are free, and stops the ones not in use
+when less than 2 GiB are. Resting the pointer on such a plugin in the list starts its client at once. The normal game
+archive remains the default.
+
+Preview clients keep the compiled form of large Lua tables and of the DirectX 12 renderer's shaders in
+`%TEMP%\ro-plugins-preview-state\compiled`, so only the first start after a change compiles them. The folder can be
+deleted at any time.
+
+When the English translation is installed, previews show the game's texts in English, whatever the manager's language.
+
+Set `RO_PLUGINS_STORAGE` to a file path when testing the manager, to keep its window settings out of your own.
+
+For developer profiling, `RO_PREVIEW_TRACE` accepts a new absolute trace filename. Use separate files per scene.
+`scripts/preview_grf.py --source data.grf --trace scene.bin --output preview.grf` builds a local subset only when
+all traced entries are available as standard records. Do not distribute local client assets. `RO_PREVIEW_GRF`
+accepts an absolute path for controlled tests. An incomplete trace may omit resources needed by other scenes;
+remove the variable to use the original archive.
+
+A live scene takes the mouse over it, and the keyboard once clicked. Drag rotates the camera, right-drag moves it and
+the wheel zooms. Previews of camera plugins use the game's own camera and controls instead. **Reset view** returns to
+the scene's first view. Clicking the ThirdPerson scene captures the mouse to look around; Esc or Alt releases it.
+
+Each player-facing plugin declares at least one `[[preview]]` in `plugin.toml`, after the top-level fields. The
+first media entry is the default. Keep assets in `preview/` under the plugin folder. Use letters, digits, `_`
+and `-` for the file stem. The build installs only declared media under `plugins/<Name>/preview/`.
+
+```toml
+[[preview]]
+type = "comparison"
+before = "preview/before.webp"
+after = "preview/after.webp"
+
+[[preview]]
+type = "live"
+scene = "town"
+```
+
+| Type | Fields |
+|---|---|
+| `image` | `source` (PNG or WebP) |
+| `comparison` | `before`, `after` (equal image dimensions) |
+| `gallery` | `images` (ordered array) |
+| `variants` | `setting` (enum), `[preview.variants]` mapping stored values to images |
+| `video` | `source` (MP4), optional `poster` image |
+| `animated-comparison` | `before`, `after` (matching MP4 dimensions) |
+| `audio` | `before`, `after` (WAV) |
+| `benchmark` | `source` (JSON, at most 64 KiB): `hardware`, `conditions` and `measurements` with `metric`, `unit`, numeric `before` and `after` |
+| `live` | `scene`, a key from `previews/scenes.toml` compiled into the manager |
+| `runtime` | No fields. Reads the last normal game's status, without running a plugin or opening a connection. |
+
+Use `python scripts/previews.py --validate --strict` to check coverage. MP4 files must be smaller than 5,000,000
+bytes each. For automatic image or comparison capture, use an isolated development client, Pillow 11.2.1 or later
+and a matched manager. Keep the viewport visible. The tool reuses a trusted `Replay/<scene>.rrf` or creates it
+with the native recorder. Review both captures for timing and alignment. `--replace` replaces declared media only.
+
+```sh
+python scripts/previews.py --capture --plugin RealTimeShadows --scene town --client build/preview-hwnd-dev --replace
+python scripts/previews.py --plugin Grass --encode field.webp --input field.png --replace
+python scripts/previews.py --capture --plugin WeatherEffects --variant Weather Rain --scene lab --client build/preview-hwnd-dev --replace
+python scripts/previews.py --capture --plugin EnhancedWater --clip-ms 4000 --scene pool --client build/preview-hwnd-dev --replace
+ro-plugins preview build/preview-hwnd-dev/Ragexe.exe --plugin Grass
+```
+
+A plugin whose interface is a Windows popup in the real game exports `PreviewOverlayV1`
+(`Plugins/System/PreviewScene/OverlayApi.h`): the preview draws the pixels it returns inside the game's frame, so
+nothing floats over the manager. Export `PreviewOverlayInputV1` beside it to receive the mouse over those pixels and,
+once the scene has been clicked, the keyboard. Login scenes render at the client's configured resolution and are
+fitted into the panel.
+
+### Scripted developer rooms
+
+The preview client mounts the room's native terrain, collision, lighting, textures and effects from PreviewScene
+only during preview playback. No GRF edit or server setup is needed. Choose **Studio**, **Grass**, **Pool**, **Torch**
+or **Combat** above the viewport. The outdoor maps remain available for comparison. The first live declaration
+in `plugin.toml` selects a plugin's initial scene from `previews/scenes.toml`.
+
+To author a scene without rebuilding, copy `previews/combat.toml`, edit the copy, then run:
+
+```powershell
+ro-plugins preview C:\Games\Ragnarok\Ragexe.exe --plugin DamageDigits --script .\combat.toml
+```
+
+The `map` selects `ro_lab`, `ro_lab_water`, `ro_lab_grass` or `ro_lab_torch`. `x` and `y` are player cells
+(1–38, centre 20). Set camera `rotation` (0–359), `tilt` (10–89), `distance`, `min_distance` and `max_distance`
+(100–800), `hud` (boolean) and `playback` (`paused`, `play` or `loop`). The optional `[[steps]]` array contains
+at most 32 events in strictly increasing `at_ms` order, from 0 to 59000. Times follow the replay, not wall time.
+
+| `action` | Extra fields |
+|---|---|
+| `spawn` | `monster` (monster job ID, e.g. 1002), `x`, `y` (walkable cells 2–37); one target per script |
+| `attack` | `damage` (1–99999999) and optional `critical` boolean; requires a preceding spawn |
+| `camera` | `rotation`, `tilt`, `distance` within the scene limits |
+
+These are local visual events, not server combat calculations. The player swings and the game displays the
+specified hit. Leave time between hits for the impact animation. The native recorder creates a temporary replay
+on launch. A single pass ends 1.6 seconds after the last scripted event (60 seconds without events). Looping
+scripts repeat in the loaded world so that the target stays visible between attacks.
+
 ## Plugin manager
 
 `<client>/plugins/disabled.txt` holds one plugin name per line, with `#` comments. A listed plugin is `off` and is
@@ -250,6 +369,9 @@ MyEffects     0.1.0  loaded        <reason>  RendererDX12=1.1.0
 The state is one of `loaded`, `disabled`, `failed-init`, `failed-load`, `refused` (no manifest), `off` (in
 disabled.txt) or `pending` (not initialised yet). The reason uses the same wording as the log. Plugins can read the
 same text in game through `RoHostApi::PluginStatus` (API v3).
+Host 1.10 adds an optional sixth field for plugins whose initialization ran: `microseconds,hooks,replacements`,
+followed by the comma-separated keys the plugin read during initialization, never their values.
+The duration measures `RoPlugin_Init`, not loading the DLL, gameplay or frame time.
 
 `ro-plugins` (in `tools/plugin-manager/`, details in its [README](../tools/plugin-manager/README.md)) is one binary:
 without a command it opens the window, with one it is the CLI.
@@ -317,14 +439,16 @@ the CLI stays in English (scripts read its output).
 ## GameControl extensions
 
 Enable GameControl only on a test client. Enter a map, press Pause/Break, and select a page. Click a section
-heading to fold it. **Save settings** and **Restore** apply only to their section. Use `/graphics` to save
-Graphics previews, including weather and overall water strength. MCP still uses the original extension IDs.
+heading to fold it. **Save settings** and **Restore** apply only to their section. The Graphics effects have one
+section per plugin, each saved to that plugin's settings. MCP still uses the original extension IDs.
 A separate plugin window is never required to read data through MCP.
 
 Plugins can export `RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1()` returning a shared page title
 (e.g. `L"Vegetation"`) or `L"Interface/Chat"` to group across categories. Otherwise the manifest category
 and panel title are used. Registry panels may export `GameControl_ControlOwnerV1(unsigned index)` returning
-the contributing plugin name, paired with `GameControl_RestoreControlV1(unsigned index)` for scoped resets.
+the contributing plugin name, paired with `GameControl_RestoreControlV1(unsigned index)` for scoped resets. Each
+contributor then gets its own section; `GameControl_SaveControlsV1(const char* plugin)` returning `bool` adds
+**Save settings** to it.
 Each control appears once. Page names do not affect MCP property paths.
 `game_describe` includes the player-facing `page` for each property. Colour grade and weather choices
 blend from the current picture, including when a second preset is selected during a transition.
@@ -432,3 +556,19 @@ parameter can return one detailed record for `game_get`. Avoid blocking calls, e
    functions are `dllexport`. MyEffects gets `/I Plugins/RendererDX12` and links `RendererDX12.lib`, so it calls
    `RendererDX12_AddFrameCallback(Draw, nullptr)` directly to draw each frame on the scene. At run time the host
    loads RendererDX12 first and skips MyEffects if RendererDX12 is not loaded.
+5. Make it unloadable when you can (API 8). Add `unload = "live"` after `version` in `plugin.toml` and export
+   `RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*)`; the build refuses `live` without it. The preview
+   worker then swaps the plugin in and out of a running client (`SetPlugins`): the host calls `RoPlugin_Shutdown` on
+   the game thread between frames, after the plugin's dependents are gone, then removes every hook and replacement
+   it registered and frees the DLL. A later load calls `RoPlugin_Init` again with the game running. So:
+   - put back every exe global or object field you changed persistently (save the exe's value before your first
+     change, never hardcode it), free what you own (threads, handles, caches, GPU objects), and reset your own
+     statics in `RoPlugin_Init` so a second load starts like the first;
+   - unregister from bases: `TextDrawHooks_RemoveRewriter`, and `LuaFiles_RemoveAll`, `GraphicsCore_RemoveAll`,
+     `RenderLayer_RemoveAll`, `RendererDX12_RemoveAll`, `RendererCore_RemoveAll`, `GameControl_RemoveAll`,
+     `WindowFrame_RemoveAll`, which remove everything the calling plugin registered;
+   - stay `restart` (the default) when the effect only happens at startup (a hook on a function that runs once
+     before login, a setting applied during `InitClientData`), or when a setting would silently not apply on a live
+     load: such a plugin gets a fresh client instead;
+   - never cache another plugin's export (`static auto f = GetProcAddress(...)`) unless that plugin is a declared
+     dependency, which the host keeps loaded while you are.

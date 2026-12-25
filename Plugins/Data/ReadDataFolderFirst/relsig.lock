@@ -3,7 +3,7 @@
 ?Read@PakRegistry@@QAEPAXPBDPAI_N@Z 688297b9ddfed5be
 ?ReadLooseResource@PakRegistry@@QAEPAXPBDPAI@Z e4cbf51ad2513de7
 ?VerifyFile@CGGHashMgr@@QAE_NPBD@Z e37c76e8e16bf35a
-# source f198f8b9db1ffcf7
+# source 9035d4d880550cda
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGGHashMgr@@AE_NPBD@Z@ro@@YAPAXP8CGGHashMgr@@AE_NPBD@Z@Z 93e56a5b52f24625
 @ ??$Address@P8PakRegistry@@AEPAXPBDPAI_N@Z@ro@@YAPAXP8PakRegistry@@AEPAXPBDPAI_N@Z@Z 93e56a5b52f24625
@@ -108,10 +108,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 66536381b625251f
+@ _RoPlugin_Init d6bfdc09a30314fc
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGGHashMgr@@AE_NPBD@ZP8HashMgrHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CGGHashMgr@@AE_NPBD@ZP8HashMgrHook@?A@@AE_N1@ZAAP82@AE_N1@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8PakRegistry@@AEPAXPBDPAI_N@ZP8PakRegistryHook@?A@@AEPAX012@Z@ro@@YA_NPBURoHostApi@@P8PakRegistry@@AEPAXPBDPAI_N@ZP8PakRegistryHook@?A@@AEPAX123@ZAAP82@AEPAX123@Z1@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CGGHashMgr@@AE_NPBD@ZP8HashMgrHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CGGHashMgr@@AE_NPBD@ZP8HashMgrHook@?A@@AE_N1@ZAAP82@AE_N1@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8PakRegistry@@AEPAXPBDPAI_N@ZP8PakRegistryHook@?A@@AEPAX012@Z@ro@@YA_NPBURoHostApi@@P8PakRegistry@@AEPAXPBDPAI_N@ZP8PakRegistryHook@?A@@AEPAX123@ZAAP82@AEPAX123@Z1@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?ReadDetour@PakRegistryHook@?A@@QAEPAXPBDPAI_N@Z cd4d6745f0167180

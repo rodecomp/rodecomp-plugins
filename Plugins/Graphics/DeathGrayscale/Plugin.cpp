@@ -37,6 +37,9 @@ namespace enhanced {
   }
 }
 
+// GraphicsCore drops the grey measure and the setting; nothing else is changed outside this DLL.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { enhanced::GraphicsCore_RemoveAll(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi*) {
   using namespace enhanced;
   return GraphicsCore_RegisterGray(Measure) && GraphicsCore_RegisterSettings(kName, &kGray, 1, SetGray);

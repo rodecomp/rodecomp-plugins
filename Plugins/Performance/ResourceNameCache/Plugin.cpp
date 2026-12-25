@@ -107,8 +107,19 @@ namespace {
   };
 }
 
+namespace {
+  void ResetCache() {
+    g_found.clear();
+    g_invalidations = g_seen = g_optimizeGeneration = 0;
+  }
+}
+
+// Only the hooks remain; the remembered CRes pointers are dropped.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { ResetCache(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
-  // RoPlugin_Init runs on the thread that later runs the game loop (before the CRT starts the exe's WinMain).
+  ResetCache();
+  // RoPlugin_Init runs on the thread that runs the game loop (at startup before WinMain, live from the game thread).
   g_mainThread = GetCurrentThreadId();
   return ro::Hook(host, static_cast<LoadFn>(&ResourceMgr::Load), &Hook::LoadDetour, g_load, kName) &&
          ro::Hook(host, &ResourceMgr::Remove, &Hook::RemoveDetour, g_remove, kName) &&

@@ -12,6 +12,7 @@ namespace impact {
     unsigned ink;
     float weight, slant, outline, gloss;
     int extrusion;
+    bool operator==(const Finish&) const = default;
   };
 
   inline unsigned Mix(unsigned a, unsigned b, float t) {

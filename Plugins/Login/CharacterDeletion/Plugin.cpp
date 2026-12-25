@@ -88,6 +88,9 @@ namespace {
   }
 }
 
+// The hooks are removed by the host; the text rewriter is removed from TextDrawHooks (a no-op when never added).
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { TextDrawHooks_RemoveRewriter(&HideDateLine, nullptr); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

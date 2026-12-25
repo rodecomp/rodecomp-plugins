@@ -35,6 +35,21 @@
 #include <memory>
 #include <vector>
 
+reshade::api::resource_view RenderLayer_ExchangeScene(const RenderLayerFrame& frame) {
+  if (frame.device->get_api() != reshade::api::device_api::d3d12) return {};
+  using Exchange = SIZE_T (*)(RendererDX12WorldContext&);
+  static const auto exchange = reinterpret_cast<Exchange>(GetProcAddress(GetModuleHandleA("RendererDX12.dll"), "RendererDX12_ExchangeScene"));
+  if (!exchange) return {};
+  // Both objects are temporaries owned by the active stage dispatch, shared by later callbacks.
+  auto& context = *static_cast<RendererDX12WorldContext*>(const_cast<void*>(frame.backendData));
+  const auto source = exchange(context);
+  if (!source) return {};
+  auto& current = const_cast<RenderLayerFrame&>(frame);
+  current.target = {static_cast<uint64_t>(context.sceneRtv.ptr)};
+  current.targetResource = {reinterpret_cast<uintptr_t>(context.scene)};
+  return {static_cast<uint64_t>(source)};
+}
+
 namespace renderlayer {
   // ReShade supplies zero optimized clears. The shadow target stores far depth in both colour and depth.
   bool CreateFarTargetDX12(reshade::api::device* device, const reshade::api::resource_desc& desc,
@@ -104,6 +119,7 @@ namespace renderlayer {
     using SequenceFn = unsigned (*)();
     SequenceFn g_sequence;  // RendererDX12_DrawingSequence: the frame being drawn
     unsigned g_lastSlot = ~0u;
+    UINT g_descriptorStep;
     // The vertex buffer Draw last bound: forgotten when RendererDX12 records in between (Begin) or a kept buffer is
     // bound (ForgetVertexBinding, RenderLayer_DrawBuffer).
     struct BoundVertices {
@@ -172,14 +188,15 @@ namespace renderlayer {
         list->SetDescriptorHeaps(1, &heap);
         _current_descriptor_heaps[0] = heap;
       }
-      const UINT step = g_deviceNative->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+      const UINT step = g_descriptorStep;
       auto cpu = heap->GetCPUDescriptorHandleForHeapStart();
       auto gpu = heap->GetGPUDescriptorHandleForHeapStart();
       cpu.ptr += slot.next * step;
       gpu.ptr += slot.next * step;
       D3D12_CPU_DESCRIPTOR_HANDLE handles[16];
       for (unsigned i = 0; i < size; ++i) handles[i].ptr = static_cast<SIZE_T>(source[i].handle);
-      g_deviceNative->CopyDescriptors(1, &cpu, &size, size, handles, nullptr, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+      if (size == 1) g_deviceNative->CopyDescriptorsSimple(1, cpu, handles[0], D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+      else g_deviceNative->CopyDescriptors(1, &cpu, &size, size, handles, nullptr, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
       list->SetGraphicsRootDescriptorTable(2, gpu);
       slot.next += size;
       count = size;
@@ -196,6 +213,7 @@ namespace renderlayer {
         ReleaseAll();
         g_device = std::make_unique<reshade::d3d12::device_impl>(context.device);
         g_deviceNative = context.device;
+        g_descriptorStep = context.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         D3D12_DESCRIPTOR_HEAP_DESC heap = {D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
         if (SUCCEEDED(context.device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&g_nullHeap)))) {
           g_nullSrv = g_nullHeap->GetCPUDescriptorHandleForHeapStart();
@@ -247,8 +265,16 @@ namespace renderlayer {
     }
 
     bool g_keepBindings;  // the draw callback about to run finds its own bindings still in place
+    unsigned g_viewWidth, g_viewHeight;
+    bool SameExtent(unsigned width, unsigned height) {
+      if (width == g_viewWidth && height == g_viewHeight) return true;
+      g_viewWidth = width;
+      g_viewHeight = height;
+      return false;
+    }
 
     bool Begin(const RenderLayerFrame&) {
+      g_viewWidth = g_viewHeight = 0;
       if (!g_keepBindings) {
         g_list->Forget();
         g_boundVertices = {};  // RendererDX12 drew in between: its own vertex buffer is bound
@@ -457,7 +483,14 @@ namespace renderlayer {
       RunWorldCallbacks(Frame(context));
     }
 
+    bool Restore(const RendererDX12WorldContext& context, SIZE_T colour, SIZE_T depth) {
+      return Attach(context) && RestoreWorld(Frame(context), {uint64_t(colour)}, {uint64_t(depth)});
+    }
+
     void Stage(const RendererDX12WorldContext& context, unsigned stage, void*) {
+      using Register = bool (*)(decltype(&Restore));
+      static auto reg = reinterpret_cast<Register>(GetProcAddress(GetModuleHandleA("RendererDX12.dll"), "RendererDX12_SetRestore"));
+      if (stage == 0 && reg) reg(&Restore);
       if (!HasStageCallbacks() || !Attach(context)) return;
       RunStageCallbacks(Frame(context), static_cast<RenderLayerStage>(stage));
     }
@@ -483,6 +516,16 @@ namespace renderlayer {
     g_boundVertices = {};
   }
 
+  void QuiesceDX12(DeviceVisit visit, void* user) {
+    // Draw filters run on RendererDX12's render thread before any device is attached here: wait for it in any case.
+    if (const HMODULE module = GetModuleHandleA("RendererDX12.dll")) {
+      using Finish = void (*)();
+      static const auto finish = reinterpret_cast<Finish>(GetProcAddress(module, "RendererDX12_Finish"));
+      if (finish) finish();
+    }
+    if (g_device) visit(g_device.get(), user);
+  }
+
   bool RegisterLayerDX12(const RoHostApi* host) {
     g_host = host;
     const HMODULE module = GetModuleHandleA("RendererDX12.dll");
@@ -492,6 +535,7 @@ namespace renderlayer {
     const auto addWorld = reinterpret_cast<AddWorld>(GetProcAddress(module, "RendererDX12_AddWorldCallback"));
     using AddFilteredDraw = bool (*)(RendererDX12DrawCallback, RendererDX12DrawFilter, void*);
     const auto addDraw = reinterpret_cast<AddFilteredDraw>(GetProcAddress(module, "RendererDX12_AddFilteredDrawCallback"));
+    kBackend.sameExtent = &SameExtent;
     const auto addStage = reinterpret_cast<AddStage>(GetProcAddress(module, "RendererDX12_AddStageCallback"));
     g_textureSrv = reinterpret_cast<TextureSrvFn>(GetProcAddress(module, "RendererDX12_TextureSrv"));
     using AddPublish = bool (*)(void (*)(unsigned, void*), void*);

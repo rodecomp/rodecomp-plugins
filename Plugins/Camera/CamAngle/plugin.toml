@@ -1,8 +1,13 @@
 name = "CamAngle"
 category = "Camera"
-version = "3.1.1"
+version = "3.2.0"
+unload = "live"
 description = "Starts every map without view parameters at the chosen camera angle, and sets how far Shift+right-drag can tilt the camera."
 libs = ["user32.lib"]
+
+[[preview]]
+type = "live"
+scene = "plaza"
 
 [settings.Pitch]
 type = "float"

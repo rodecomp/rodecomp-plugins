@@ -25,6 +25,8 @@
 // Memory: files held count against MemoryMB, rounded to the 64 KB VirtualAlloc granularity; files not used within
 // KeepSeconds are freed, and journal files are evicted first when a map file needs room. Optimizations off
 // (OptimizeSwitch) passes every call to the original and frees what is held.
+// Restart-only: its CModeMgr::Run detour, which starts and stops the readers, stays on the main thread's stack for the
+// whole game.
 #include "RoPlugin.h"
 #include "OptimizeSwitchApi.h"
 #include "ResourcePrefetchApi.h"
@@ -735,6 +737,15 @@ namespace {
     }
   };
 
+  void ChangeArchives(void (*change)(void*), void* data) {
+    Exclusive archives(&g_archiveLock);
+    {
+      Exclusive lock(&g_lock);
+      FlushAll();
+    }
+    change(data);
+  }
+
   // exit() from the exe (LoginMode's exit flag, a missing font) runs the exe's atexit functions, g_pakRegistry's
   // destructor among them, while a reader may be extracting: the readers stop first.
   decltype(&::exit) g_exit;
@@ -776,6 +787,8 @@ namespace {
     }
   };
 }
+
+void ResourcePrefetch_ChangeArchives(void (*change)(void*), void* data) { ChangeArchives(change, data); }
 
 void ResourcePrefetch_Stats(ResourcePrefetchStats* stats) {
   Exclusive lock(&g_lock);

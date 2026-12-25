@@ -51,6 +51,16 @@ namespace {
   class Engine final : public Rml::FontEngineInterface {
   public:
     Engine() : m_pixels(static_cast<size_t>(kAtlas) * kAtlas, 0) {}
+    ~Engine() override { DeleteDC(m_dc); }
+
+    // Rml::Shutdown, before it drops its render managers: the atlas is released through them.
+    void Shutdown() override {
+      ReleaseFontResources();
+      m_effects.clear();
+      m_source = Rml::CallbackTextureSource();  // releases the atlas if a document drew text from it
+      if (m_texture && !m_textureGiven) cui::Renderer()->ReleaseTexture(m_texture);
+      m_texture = 0;
+    }
 
     Rml::FontFaceHandle GetFontFaceHandle(const Rml::String& family, Rml::Style::FontStyle style, Rml::Style::FontWeight weight, int size) override {
       const std::string key = family + '|' + std::to_string(static_cast<int>(style)) + '|' + std::to_string(static_cast<int>(weight)) + '|' + std::to_string(size);
@@ -277,9 +287,11 @@ namespace {
     bool m_dirty = false;
     int m_version = 1;
     Rml::TextureHandle m_texture = 0;
+    bool m_textureGiven = false;  // RmlUi has it and releases it
     Rml::CallbackTextureSource m_source{[this](const Rml::CallbackTextureInterface& texture) {
       Flush();
       texture.SetTextureHandle(m_texture, {kAtlas, kAtlas});
+      m_textureGiven = m_texture != 0;
       return m_texture != 0;
     }};
   };
@@ -289,9 +301,14 @@ namespace {
 
 Rml::FontEngineInterface* cui::Fonts() {
   if (!g_engine) {
-    g_engine = new Engine;  // lives to the end of the process, as RmlUi's references to it
+    g_engine = new Engine;  // lives until EndFonts, as RmlUi's references to it
   }
   return g_engine;
+}
+
+void cui::EndFonts() {
+  delete g_engine;
+  g_engine = nullptr;
 }
 
 void cui::FlushFonts() {

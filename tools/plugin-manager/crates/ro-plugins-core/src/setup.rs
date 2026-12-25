@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use crate::exe::{ExeKind, exe_kind};
 use crate::manifest::{self, Manifests, is_disabled};
-use crate::ops::{BuildPart, Client, EXIT_OK, Outcome, Reason, Refused, copy_preserving_mtime};
+use crate::ops::{BuildPart, Client, EXIT_OK, InstallPlan, Outcome, Reason, Refused, copy_preserving_mtime};
 use crate::resolve;
 use crate::settings;
 use crate::status::{Processes, Status};
@@ -176,9 +176,60 @@ fn same_file(a: &Path, b: &Path) -> bool {
 #[derive(Default)]
 pub(crate) struct Staging {
     files: Vec<(PathBuf, PathBuf)>,
+    created_dirs: Vec<PathBuf>,
+    obsolete: Vec<PathBuf>,
 }
 
 impl Staging {
+    // Only operate on declared files, never mirror or recursively delete a plugin directory.
+    pub(crate) fn previews(
+        &mut self,
+        plugins: &Path,
+        old: Option<&manifest::Manifest>,
+        new: Option<&manifest::Manifest>,
+    ) -> Result<(), Refused> {
+        let assets = new.map(manifest::Manifest::preview_assets).unwrap_or_default();
+        let previous = old.map(manifest::Manifest::preview_assets).unwrap_or_default();
+        if assets.is_empty() && previous.is_empty() {
+            return Ok(());
+        }
+        let owner = plugins.join(&old.or(new).expect("nonempty preview assets").name);
+        let directory = owner.join("preview");
+        for path in [&owner, &directory] {
+            match manifest::preview_metadata(path) {
+                Ok(meta) if meta.is_dir() => {}
+                Ok(_) => return Err(Refused::new(format!("{}: expected a preview directory", path.display()))),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    if assets.is_empty() {
+                        return Ok(());
+                    }
+                    fs::create_dir(path).map_err(|error| io_refused("creating", path, error))?;
+                    self.created_dirs.push(path.clone());
+                }
+                Err(error) => return Err(io_refused("reading", path, error)),
+            }
+        }
+        if let Some(new) = new {
+            for path in &assets {
+                let from = new.asset_path(path).map_err(Refused::new)?;
+                let target = owner.join(path);
+                let temporary = staged(&target);
+                // Never truncate an existing link, even at the temporary filename.
+                let mut input = fs::File::open(&from).map_err(|error| io_refused("reading", &from, error))?;
+                let mut output = fs::File::create_new(&temporary).map_err(|error| io_refused("creating", &temporary, error))?;
+                self.files.push((temporary, target));
+                std::io::copy(&mut input, &mut output).map_err(|error| io_refused("copying", &from, error))?;
+            }
+        }
+        for path in previous.difference(&assets) {
+            if cfg!(windows) && assets.iter().any(|asset| asset.eq_ignore_ascii_case(path)) {
+                continue;
+            }
+            self.obsolete.push(owner.join(path));
+        }
+        Ok(())
+    }
+
     fn copy(&mut self, from: &Path, to: &Path) -> Result<(), Refused> {
         let temporary = staged(to);
         self.files.push((temporary.clone(), to.to_owned()));
@@ -209,6 +260,19 @@ impl Staging {
         while let Some((_, target)) = self.files.first().cloned() {
             self.commit_one(&target)?;
         }
+        for path in self.obsolete.drain(..) {
+            match fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(io_refused("removing", &path, error)),
+            }
+            if let Some(dir) = path.parent() {
+                if fs::remove_dir(dir).is_ok() {
+                    let _ = fs::remove_dir(dir.parent().unwrap());
+                }
+            }
+        }
+        self.created_dirs.clear();
         Ok(())
     }
 }
@@ -218,19 +282,24 @@ impl Drop for Staging {
         for (temporary, _) in &self.files {
             let _ = fs::remove_file(temporary);
         }
+        for dir in self.created_dirs.iter().rev() {
+            let _ = fs::remove_dir(dir);
+        }
     }
 }
 
-/// Every built plugin, staged into `client.plugins` with the user's setting values merged in; returns the names that
-/// are new to this client.
-fn stage_plugins(client: &Client, set: &PluginSet, staging: &mut Staging, out: &mut Vec<String>) -> Result<Vec<String>, Refused> {
-    let plan = client.plan_install(&set.plugins, &[])?;
-    out.extend(plan.notes.iter().filter(|note| note.starts_with("build: ")).cloned());
-    out.extend(plan.problems.iter().map(|problem| format!("warning: {problem}")));
+/// Stage the planned plugins with the user's settings merged in. Only setup applies recommended defaults to new plugins.
+pub(crate) fn stage_plugins(
+    client: &Client,
+    plan: &InstallPlan,
+    staging: &mut Staging,
+    setup: bool,
+    out: &mut Vec<String>,
+) -> Result<Vec<String>, Refused> {
     let mut new = Vec::new();
     for item in &plan.items {
         let name = &item.manifest.name;
-        let dll = set.plugins.join(format!("{name}.dll"));
+        let dll = plan.source.join(format!("{name}.dll"));
         if !dll.is_file() {
             return Err(Refused::because(
                 Reason::MissingDll { name: name.clone(), path: dll.display().to_string() },
@@ -244,14 +313,16 @@ fn stage_plugins(client: &Client, set: &PluginSet, staging: &mut Staging, out: &
         let new_text = fs::read_to_string(&item.manifest.path).map_err(|error| io_refused("reading", &item.manifest.path, error))?;
         let target = client.plugins.join(format!("{name}.{}", manifest::EXTENSION));
         let old_text = fs::read_to_string(&target).ok();
+        let old = old_text.as_deref().and_then(|text| manifest::Manifest::parse(&target, text).ok());
+        staging.previews(&client.plugins, old.as_ref(), Some(&item.manifest))?;
         let (mut text, dropped) =
             settings::merge(&new_text, &item.manifest.settings, old_text.as_deref()).map_err(|why| settings_refused(name, why))?;
-        if old_text.is_none() {
+        if setup && old_text.is_none() {
             text = with_recommended_settings(name, &text).map_err(|why| settings_refused(name, why))?;
         }
         staging.write(&target, &text)?;
         let change = match &item.previous {
-            Some(previous) if *previous == item.manifest.version => format!("{previous}"),
+            Some(previous) if setup && *previous == item.manifest.version => format!("{previous}"),
             Some(previous) => format!("{previous} -> {}", item.manifest.version),
             None => {
                 new.push(name.clone());
@@ -362,8 +433,11 @@ fn install_set(
             staging.copy(&set.exe_pdb(), &exe.with_extension("pdb"))?;
         }
         staging.copy(&set.host, &client.dir.join(HOST_DLL))?;
-        let new = stage_plugins(&client, set, &mut staging, out)?;
-        let (available, _) = manifest::manifests(&set.plugins);
+        let plan = client.plan_install(&set.plugins, &[])?;
+        out.extend(plan.notes.iter().filter(|note| note.starts_with("build: ")).cloned());
+        out.extend(plan.problems.iter().map(|problem| format!("warning: {problem}")));
+        let new = stage_plugins(&client, &plan, &mut staging, true, out)?;
+        let available: Manifests = plan.items.into_iter().map(|item| (item.manifest.name.clone(), item.manifest)).collect();
         let existing = manifest::read_disabled(&client.plugins);
         let (disabled, off) = disabled_after(&available, &existing, &new);
 
@@ -679,6 +753,27 @@ mod tests {
         fs::copy(&exe, &backup).unwrap();
         assert_eq!(setup(&exe, &set, None, &processes, &mut out), Ok(EXIT_OK));
         assert!(out.iter().any(|line| line.starts_with("kept the backup")));
+    }
+
+    #[test]
+    fn setup_stages_preview_files_and_rolls_back_missing_media() {
+        let (dir, exe, set) = fixture(false).unwrap();
+        let text = plugin("Zoom", "") + "\n[[preview]]\ntype='video'\nsource='preview/a.mp4'\nposter='preview/b.png'\n";
+        dir.write("build/plugins/Zoom.toml", &text);
+        dir.write("build/plugins/Zoom/preview/a.mp4", "clip");
+        dir.write("build/plugins/Zoom/preview/ignored.png", "unused");
+        let processes = Processes::new();
+        assert!(setup(&exe, &set, None, &processes, &mut Vec::new()).unwrap_err().message.contains("b.png"));
+        assert!(!dir.path().join("client/plugins").exists());
+        dir.write("build/plugins/Zoom/preview/b.png", "poster");
+        setup(&exe, &set, None, &processes, &mut Vec::new()).unwrap();
+        let media = dir.path().join("client/plugins/Zoom/preview");
+        assert_eq!(read(&media.join("a.mp4")), "clip");
+        assert_eq!(read(&media.join("b.png")), "poster");
+        assert!(!media.join("ignored.png").exists());
+        dir.write("build/plugins/Zoom.toml", &plugin("Zoom", ""));
+        update(&exe, &set, None, &processes, &mut Vec::new()).unwrap();
+        assert!(!media.exists());
     }
 
     #[test]

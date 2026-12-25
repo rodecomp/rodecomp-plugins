@@ -11,6 +11,7 @@
 namespace {
   NativeWorldLayer g_layer;
   bool g_subscribed;
+  HMODULE g_layerOwner;  // the plugin that subscribed (RendererCore_RemoveAll)
   NativeWorldDevice* g_device;  // the native renderer in use that offers callbacks
   RenderDevice* g_owner;
   unsigned g_sequence;
@@ -146,7 +147,21 @@ void ForgetNativeWorld(RenderDevice& owner) {
 extern "C" RENDERERCORE_API bool RendererCore_SetNativeWorld(const NativeWorldLayer* layer) {
   g_subscribed = layer != nullptr;
   g_layer = layer ? *layer : NativeWorldLayer{};
+  g_layerOwner = layer ? CallerCore(_ReturnAddress()) : nullptr;
   return true;
+}
+
+void ForgetNativeWorldOf(HMODULE owner) {
+  if (!g_subscribed || g_layerOwner != owner) return;
+  // The layer lets go of the device while it is still alive, as when the device goes away.
+  if (g_owner) {
+    NativeDevice::QueueContext previous;
+    g_owner->native->BindQueueContext(previous);
+    if (g_layer.release) g_layer.release(g_layer.user);
+  }
+  g_subscribed = false;
+  g_layer = {};
+  g_layerOwner = nullptr;
 }
 
 extern "C" RENDERERCORE_API void RendererCore_NativeImageDestroyed(std::uint64_t image, std::uint64_t view) {

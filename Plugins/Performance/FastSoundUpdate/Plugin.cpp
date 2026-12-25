@@ -45,7 +45,11 @@ namespace {
   };
 }
 
+// Only the hooks remain; the remembered thread handle is forgotten.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_finished = nullptr; }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_finished = nullptr;
   return ro::Hook(host, &CSoundMgr::Update, &SoundMgrHook::UpdateDetour, g_update, kName) &&
          ro::Hook(host, &CSoundMgr::FadeIn, &SoundMgrHook::FadeInDetour, g_fadeIn, kName) &&
          ro::Hook(host, &CSoundMgr::FadeOut, &SoundMgrHook::FadeOutDetour, g_fadeOut, kName);

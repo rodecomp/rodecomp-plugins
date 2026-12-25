@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?DrawRightAlignedText@UIWindow@@QAEXHHPBDHHHIE@Z bd752c929e1a2c2a
 ?DrawTextAt@UIWindow@@QAEXHHPBDHHHIEE@Z 7bcefe6d1782c54d
-# source 034784e5e66f2b52
+# source 81d66be1a43e9023
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8UIWindow@@AEXHHPBDHHHIE@Z@ro@@YAPAXP8UIWindow@@AEXHHPBDHHHIE@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIWindow@@AEXHHPBDHHHIEE@Z@ro@@YAPAXP8UIWindow@@AEXHHPBDHHHIEE@Z@Z 93e56a5b52f24625
@@ -62,6 +62,7 @@
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
 @ ?TextDrawHooks_AddRewriter@@YA_NP6AXPAVUIWindow@@_NAAH2AAPBDPAX@Z4@Z b0c54399cdf2845c
+@ ?TextDrawHooks_RemoveRewriter@@YA_NP6AXPAVUIWindow@@_NAAH2AAPBDPAX@Z4@Z 4f879d84167998bd
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEII@Z bc12d0ab4d696750
@@ -108,10 +109,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 741eb66649d46eaf
+@ _RoPlugin_Init e9b92e87d1ea1014
+@ _RoPlugin_Shutdown f5f7c45befaed9d1
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8UIWindow@@AEXHHPBDHHHIE@ZP8WindowHook@?A@@AEXHH0HHHIE@Z@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXHHPBDHHHIE@ZP8WindowHook@?A@@AEXHH1HHHIE@ZAAP82@AEXHH1HHHIE@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindow@@AEXHHPBDHHHIEE@ZP8WindowHook@?A@@AEXHH0HHHIEE@Z@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXHHPBDHHHIEE@ZP8WindowHook@?A@@AEXHH1HHHIEE@ZAAP82@AEXHH1HHHIEE@Z1@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8UIWindow@@AEXHHPBDHHHIE@ZP8WindowHook@?A@@AEXHH0HHHIE@Z@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXHHPBDHHHIE@ZP8WindowHook@?A@@AEXHH1HHHIE@ZAAP82@AEXHH1HHHIE@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindow@@AEXHHPBDHHHIEE@ZP8WindowHook@?A@@AEXHH0HHHIEE@Z@ro@@YA_NPBURoHostApi@@P8UIWindow@@AEXHHPBDHHHIEE@ZP8WindowHook@?A@@AEXHH1HHHIEE@ZAAP82@AEXHH1HHHIEE@Z1@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?DrawRightAlignedTextDetour@WindowHook@?A@@QAEXHHPBDHHHIE@Z 84c3cab8334ec0af
 @ static:?DrawTextAtDetour@WindowHook@?A@@QAEXHHPBDHHHIEE@Z fb05a67913b0b5e8

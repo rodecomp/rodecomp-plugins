@@ -1,10 +1,15 @@
 name = "CustomJobs"
 category = "Character"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Lets a server add its own player jobs, defined in Lua files (Lua Files\\JobInfo: PCIds, PCPaths, PCPals, PCHands, PCImfs, PCNames, PCFuncs): their names, body, shield and weapon sprites, head positions, dye palettes and baby size. The same files can also rename official jobs."
 
+[[preview]]
+type = "live"
+scene = "character"
+
 [dependencies]
-LuaFiles = "^1.2.0"
+LuaFiles = "^1.3.0"
 
 [settings.Enabled]
 type = "bool"

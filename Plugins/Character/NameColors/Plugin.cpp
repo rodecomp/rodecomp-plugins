@@ -145,11 +145,18 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Names 
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_panel.count ? &g_panel : nullptr; }
 
+// Only the hooks, which the host removes: the game recolours the name balloon each time it places it, and bubbles
+// already shown fade out with their colour.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_footOn = g_overHeadOn = true;
+  g_footHooked = g_overHeadHooked = false;
+  g_panel.count = 0;
   const std::string scope = host->SettingString(kName, "Scope");
   const bool overHead = scope == "Both" || scope == "OverHead";
   const bool foot = scope == "Both" || scope == "Foot";

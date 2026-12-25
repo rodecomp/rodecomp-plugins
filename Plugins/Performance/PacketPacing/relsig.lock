@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?ProcessIncomingPackets@CGameMode@@QAEXXZ 9be5f4cba0b274b4
 ?ReadPacket@CConnection@@QAE_NPAXPAG@Z f5e19a21924e121a
-# source 94d5f6f7cfad65db
+# source a0fe22dcaa8a1c15
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CConnection@@AE_NPAXPAG@Z@ro@@YAPAXP8CConnection@@AE_NPAXPAG@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGameMode@@AEXXZ@ro@@YAPAXP8CGameMode@@AEXXZ@Z 93e56a5b52f24625
@@ -107,10 +107,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init d35717af07c07340
+@ _RoPlugin_Init 60c1cf823c2c9ba5
+@ _RoPlugin_Shutdown 33e9de0b12184cb2
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?ProcessIncomingPacketsDetour@GameModeHook@?A@@QAEXXZ 2f0b940f01cae3e9

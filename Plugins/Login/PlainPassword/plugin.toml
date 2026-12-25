@@ -1,4 +1,8 @@
 name = "PlainPassword"
 category = "Login"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Sends the login password as typed in the 0x64 login packet for every service type, without the Taiwan (4) and Philippine (7) password ciphers."
+
+[[preview]]
+type = "runtime"

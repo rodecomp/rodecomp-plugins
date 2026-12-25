@@ -1,0 +1,29 @@
+# Use with ro-plugins preview Ragexe.exe --plugin DamageDigits --script previews/combat.toml
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 38
+min_distance = 150
+max_distance = 480
+hud = false
+playback = "loop"
+
+[[steps]]
+at_ms = 0
+action = "spawn"
+monster = 1002
+x = 22
+y = 20
+
+[[steps]]
+at_ms = 900
+action = "attack"
+damage = 12486
+
+[[steps]]
+at_ms = 2450
+action = "attack"
+damage = 1357902
+critical = true

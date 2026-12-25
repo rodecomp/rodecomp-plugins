@@ -236,6 +236,19 @@ namespace {
       m_retired[m_frame % kFrames].clear();
     }
 
+    void End() {
+      if (m_white) {
+        ReleaseTexture(reinterpret_cast<Rml::TextureHandle>(m_white));
+        m_white = nullptr;
+      }
+      for (int frame = 0; frame < kFrames; ++frame) {
+        for (CTexture* texture : m_released[frame]) delete texture;
+        m_released[frame].clear();
+        m_retired[frame].clear();
+        m_arenas[frame] = Arena();
+      }
+    }
+
     Rml::TextureHandle Create(int width, int height, const std::uint32_t* pixels) {
       CTexture* created = g_texMgr.CreateTexture(width, height, kTextureFormatArgb, false, false);
       if (!created) {
@@ -527,6 +540,10 @@ Rml::RenderInterface* cui::Renderer() {
 
 void cui::BeginRender() {
   g_renderInterface.BeginFrame();
+}
+
+void cui::EndRender() {
+  g_renderInterface.End();
 }
 
 Rml::TextureHandle cui::CreateDynamicTexture(int width, int height) {

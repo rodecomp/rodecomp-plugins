@@ -1,8 +1,12 @@
 name = "FixSkillWindowFps"
 category = "Performance"
-version = "1.3.2"
+version = "1.4.0"
+unload = "live"
 description = "Stops the skill (Alt+S) and equipment (Alt+Q) windows from repainting themselves on every frame: only the character in them is redrawn on its own, the rest only when something in the window changes."
 libs = ["winmm.lib"]
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

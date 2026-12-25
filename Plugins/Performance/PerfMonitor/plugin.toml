@@ -1,8 +1,12 @@
 name = "PerfMonitor"
 category = "Performance"
-version = "1.9.0"
+version = "1.12.2"
+unload = "restart"
 description = "Measures frame times, flame graphs, threads and network latency while you play. Read profiles and control sampling through GameControl, the local dashboard or the monitor's own MCP server. Nothing is sent anywhere else."
 libs = ["ws2_32.lib", "dbghelp.lib", "user32.lib", "shell32.lib"]
+
+[[preview]]
+type = "runtime"
 
 [settings.Port]
 type = "int"

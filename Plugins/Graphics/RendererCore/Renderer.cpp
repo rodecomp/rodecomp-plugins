@@ -290,6 +290,13 @@ void PluginRenderer::CaptureState(PluginFrameQueues& q) {
   q.multitexture = g_multitexture;
   q.sequence = this->m_sequence++;
   q.retainedWorld = std::move(replayWorld);
+  bool replay = false;
+  const auto revision = RendererCore_WorldRevision(&replay);
+  const auto* world = replay ? q.retainedWorld.get() : CapturedWorld(revision);
+  q.opaqueRevision = world && auxiliaryQueue.empty() && lightmappedFirst.size() == world->lightmapped.size() &&
+                     opaqueQueue.size() == world->opaque.size() && secondaryOpaqueQueue.size() == world->secondaryOpaque.size() &&
+                     preOpaqueQueue.size() == world->preOpaque.size() && postOpaqueQueue.size() == world->postOpaque.size()
+                         ? revision : 0;
   q.batchSprites = g_fastGeometry && device->fast && OptimizeSwitch_Enabled();
 }
 
@@ -503,11 +510,18 @@ void PluginRenderer::Tuner::Frame(bool threadAllowed, int& out) {
   // round (a burst of monsters arriving) weighs on every choice alike; each choice's slices are compared by their
   // median ms per frame. A slice's first frames are not counted (the render thread's pipeline fills or drains). A
   // choice replaces the one in use only after winning two rounds in a row by kMargin; rounds repeat every kPeriodMs.
-  constexpr double kSliceMs = 100, kSettleMs = 20, kPeriodMs = 10000, kMargin = 0.03;
+  constexpr double kSliceMs = 100, kSettleMs = 20, kPeriodMs = 15000, kMargin = 0.05;
   static const auto frequency = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
   LARGE_INTEGER counter;
   QueryPerformanceCounter(&counter);
   const auto ms = [&](LONGLONG from) { return double(counter.QuadPart - from) * 1000.0 / double(frequency.QuadPart); };
+  // A mode change or a stalled producer invalidates the entire interleaved round.
+  if (allowed != threadAllowed || (slice >= 0 && ms(sliceStart) > 2 * kSliceMs)) {
+    allowed = threadAllowed;
+    slice = candidate = -1;
+    stableRounds = 0;
+    settledAt = counter.QuadPart;
+  }
   if (!threadAllowed) this->choice &= ~1;
   int choices[kChoices];
   int count = 0;
@@ -516,7 +530,7 @@ void PluginRenderer::Tuner::Frame(bool threadAllowed, int& out) {
   }
 
   if (this->slice < 0) {
-    if (this->settledAt != 0 && ms(this->settledAt) < kPeriodMs) {
+    if (this->settledAt != 0 && ms(this->settledAt) < kPeriodMs * (1u << stableRounds)) {
       out = this->choice;
       return;
     }
@@ -562,6 +576,7 @@ void PluginRenderer::Tuner::Frame(bool threadAllowed, int& out) {
                   (this->choice & 1) ? "the render thread" : "one thread", (this->choice & 2) ? " with early submit" : "");
           this->slice = -1;
           // A pending switch is confirmed right away rather than after a full period.
+          stableRounds = !better && winner == previous ? std::min(stableRounds + 1, 3u) : 0;
           this->settledAt = this->candidate >= 0 ? 0 : counter.QuadPart;
           out = this->choice;
           return;
@@ -598,6 +613,7 @@ bool PluginRenderer::Draw() {
     SwapQueues(*this, q);
     this->lightmappedFirst.swap(q.lightmapped);
     if (ext) ext->Publish(q.sequence);
+    WorldPublished();
     device->state.Begin();
     if (ext) ext->drawing = {true, q.sequence, nullptr, nullptr, nullptr};
     this->DrawQueues(q);
@@ -633,9 +649,14 @@ bool PluginRenderer::Draw() {
   }();
   if (q.sequence >= 2 && (!hasPublishers || hasPublishers())) {
     FenceWaitTimer wait;
+    if (m_submittedDraws < q.sequence - 1) {
+      ext->SubmitPacket();
+      m_submittedDraws = q.sequence;
+    }
     ext->WaitDrawn(q.sequence - 1);
   }
   ext->Publish(q.sequence);
+  WorldPublished();
   ext->Defer([this, frame = slot.get()] {
     auto* ext = this->device->extensions;
     this->device->state.Begin();
@@ -686,6 +707,7 @@ void PluginRenderer::Present(bool) {
     RenderDevice* const device = this->device;
     ext->Defer([device] { PresentMeasured(*device); });
     ext->SubmitPacket();
+    m_submittedDraws = m_sequence;
   } else {
     PresentMeasured(*device);
   }

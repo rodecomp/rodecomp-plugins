@@ -40,6 +40,29 @@ pub struct Args {
 pub enum Command {
     /// Open the window (also the default without a command)
     Gui,
+    /// Open an embedded login preview using an isolated development client.
+    #[cfg(windows)]
+    Preview {
+        executable: PathBuf,
+        /// Inspect the installed plugin's first live scene, using temporary settings.
+        #[arg(long, conflicts_with = "replay")]
+        plugin: Option<String>,
+        /// Run a declarative developer-room scene instead of the plugin's default.
+        #[arg(long, requires = "plugin")]
+        script: Option<PathBuf>,
+        /// Trusted recording filename inside the isolated client's Replay directory.
+        #[arg(long)]
+        replay: Option<String>,
+        /// Create a new stationary recording in an isolated client, then play it (MAP X Y).
+        #[arg(long, requires = "replay", num_args = 3, value_names = ["MAP", "X", "Y"])]
+        record_landscape: Vec<String>,
+        /// After the first scene is ready, switch the same worker to each of these plugins in turn (testing).
+        #[arg(long, requires = "plugin", value_delimiter = ',')]
+        then: Vec<String>,
+        /// Once the scene is ready, flip the plugin's bool setting KEY live N times, then leave it on (testing).
+        #[arg(long, requires = "plugin", value_name = "KEY:N")]
+        toggle: Option<String>,
+    },
     /// Installed plugins with recorded and predicted state
     List,
     /// Manifest, dependents, state and reason
@@ -174,6 +197,8 @@ pub fn run(args: Args, command: Command) -> i32 {
     let processes = || Processes::new();
     let outcome: Outcome = match command {
         Command::Gui | Command::Setup | Command::Update | Command::Restore | Command::Elevated { .. } => unreachable!("handled above"),
+        #[cfg(windows)]
+        Command::Preview { .. } => unreachable!("handled by main"),
         Command::List => {
             exe_line(exe.as_deref(), &mut out);
             Ok(list(&client, &processes(), &mut out))

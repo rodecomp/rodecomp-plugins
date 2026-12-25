@@ -1,8 +1,13 @@
 name = "WindowFrame"
 category = "Window"
-version = "2.2.1"
+version = "2.3.3"
+unload = "restart"
 description = "Main window tweaks: custom title, small tool-window title bar, resizable frame with minimize/maximize buttons, borderless full screen."
 libs = ["user32.lib"]
+
+[[preview]]
+type = "live"
+scene = "plaza"
 
 [settings.Title]
 type = "string"

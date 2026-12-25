@@ -11,7 +11,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Lookup@PacketLengths@@QBE?AUPacketLengthResult@@H@Z df3ea7b3e73c660c
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z 419b3ede2da61589
-# source accfaa0201bcb0d0
+# source 4e964f0895aa999e
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$_Tree_node@HPAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@H@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z bc64e68c235b440f
 @ ??$?0AAPAU?$_Tree_node@HPAX@std@@_N$0A@@?$pair@PAU?$_Tree_node@HPAX@std@@_N@std@@QAE@AAPAU?$_Tree_node@HPAX@1@$$QA_N@Z 2421e4d885bb61de
@@ -338,30 +338,30 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _DebugTools_HideFps d6e7028df279feec
-@ _RoPlugin_Init 7f935d06768cfb42
+@ _RoPlugin_Init 7299e08c9b801f8c
+@ _RoPlugin_Shutdown 2d5279a8e06127d1
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vfprintf_l 26e6e44f47eeb0ec
 @ _fprintf c677e308a904d61a
 @ _snprintf bd99a23f286c7c7d
 @ _vsnprintf 20570089cdf569ff
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH1@ZAAP82@AEXH1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CMode@@AEXXZP8ModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CMode@@AEXXZP8ModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH012@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH123@ZAAP82@AEH123@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8PacketLengths@@BE?AUPacketLengthResult@@H@ZP8LengthsHook@?A@@BE?AU2@H@Z@ro@@YA_NPBURoHostApi@@P8PacketLengths@@BE?AUPacketLengthResult@@H@ZP8LengthsHook@?A@@BE?AU3@H@ZAAP82@BE?AU3@H@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8ResourceHook@?A@@AEPAV2@0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8ResourceHook@?A@@AEPAV3@1@ZAAP82@AEPAV3@1@Z1@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8CLoginMode@@AEXPBD@Z1??_91@$B7AEP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXPBD@ZAAP8CLoginMode@@AEX1@Z1@Z e8777b10f687fcd1
+@ static:??$Hook@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8GameModeHook@?A@@AEXH1@ZAAP82@AEXH1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CMode@@AEXXZP8ModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CMode@@AEXXZP8ModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH012@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8SessionHook@?A@@AEH123@ZAAP82@AEH123@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8PacketLengths@@BE?AUPacketLengthResult@@H@ZP8LengthsHook@?A@@BE?AU2@H@Z@ro@@YA_NPBURoHostApi@@P8PacketLengths@@BE?AUPacketLengthResult@@H@ZP8LengthsHook@?A@@BE?AU3@H@ZAAP82@BE?AU3@H@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8ResourceHook@?A@@AEPAV2@0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8ResourceHook@?A@@AEPAV3@1@ZAAP82@AEPAV3@1@Z1@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8CLoginMode@@AEXPBD@Z1??_91@$B7AEP8LoginModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8LoginModeHook@?A@@AEXPBD@ZAAP8CLoginMode@@AEX1@Z1@Z 85f6d4c94ac5f747
 @ static:??0Counter@?A@@QAE@XZ a9d517650667e147
-@ static:??R<lambda_1>@?1??FadeDetour@ModeHook@?A@@QAEXXZ@QBE@XZ 010b38897f980428
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:??__Eg_reportedPackets@?A@@YAXXZ 7e16c28b15b6fcd5
 @ static:??__Fg_reportedPackets@?A@@YAXXZ 4bd4050561875ca0
 @ static:?Build@Counter@?A@@QAEXHHH@Z f99ef82117b45e70
 @ static:?Chat@?A@@YAXPBD@Z be627ef7a2db575f
 @ static:?ExecuteTalkTypeDetour@GameModeHook@?A@@QAEXHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z a5a7a3deb0e34ebb
-@ static:?FadeDetour@ModeHook@?A@@QAEXXZ 2d29a3187be07de4
+@ static:?FadeDetour@ModeHook@?A@@QAEXXZ 5971852f82a3abbe
 @ static:?GetTalkTypeDetour@SessionHook@?A@@QAEHPBDPAHPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 1671f802c9eab4e0
-@ static:?InitializeDetour@LoginModeHook@?A@@QAEXPBD@Z 35a5f8ee1102c1b0
+@ static:?InitializeDetour@LoginModeHook@?A@@QAEXPBD@Z 80fa36a782522b06
 @ static:?LoadDetour@ResourceHook@?A@@QAEPAVCRes@@PBD@Z 37425d3b13897c01
 @ static:?LookupDetour@LengthsHook@?A@@QBE?AUPacketLengthResult@@H@Z cc1240d2563e8b31
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
@@ -397,7 +397,6 @@
 @ static:__ehhandler$??_Gexception@std@@UAEPAXI@Z 2a69b55f23d4da86
 @ static:__ehhandler$??__Eg_reportedPackets@?A@@YAXXZ 02533a4e01d6c5ea
 @ static:__ehhandler$??__Fg_reportedPackets@?A@@YAXXZ 02533a4e01d6c5ea
-@ static:__ehhandler$?FadeDetour@ModeHook@?A@@QAEXXZ 5023d641823eb3ea
 @ static:__ehhandler$?LookupDetour@LengthsHook@?A@@QBE?AUPacketLengthResult@@H@Z b1390687220344eb
 @ static:__ehhandler$?_Tidy_deallocate@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 2a69b55f23d4da86
 @ static:__ehhandler$?_Tidy_init@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 181c3af07ec6dfac
@@ -435,7 +434,6 @@
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$1 07e7236f23239636
 @ static:__unwindfunclet$??__Eg_reportedPackets@?A@@YAXXZ$0 02533a4e01d6c5ea
 @ static:__unwindfunclet$??__Fg_reportedPackets@?A@@YAXXZ$0 02533a4e01d6c5ea
-@ static:__unwindfunclet$?FadeDetour@ModeHook@?A@@QAEXXZ$0 5023d641823eb3ea
 @ static:__unwindfunclet$?LookupDetour@LengthsHook@?A@@QBE?AUPacketLengthResult@@H@Z$0 b1390687220344eb
 @ static:__unwindfunclet$?LookupDetour@LengthsHook@?A@@QBE?AUPacketLengthResult@@H@Z$1 b1390687220344eb
 @ static:__unwindfunclet$?LookupDetour@LengthsHook@?A@@QBE?AUPacketLengthResult@@H@Z$2 b1390687220344eb

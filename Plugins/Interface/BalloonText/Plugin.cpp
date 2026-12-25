@@ -12,8 +12,11 @@
 // - Name balloon font: g_nameBalloonFontHeight (13 on Korea/Indonesia, else 12) and g_serviceFlag06 (bold, same
 //   service types) are set by InitializeServiceStrings; they are overwritten after it.
 // A colour is "RRGGBB" text; empty keeps the game's. A number 0 keeps the game's (or -1 for the icon type).
+// Loaded into a running game, the name font changes at once and balloons as they are created; unloading puts the game's
+// name font back. A balloon belongs to its mode or window, so none outlives the scene it was made for.
 #include "RoPlugin.h"
 
+#include "Client/Application/ApplicationWindow.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "UI/Login/UISelCharForUServerWnd.h"
 #include "UI/Text/UIBalloonText.h"
@@ -51,6 +54,8 @@ namespace {
   int g_nameFontSize;
   int g_nameBold = -1;  // -1 game's, 0 normal, 1 bold
   bool g_fontHooked;
+  int g_gameFontHeight;  // the game's own values
+  bool g_gameBold;
   int g_startFontHeight;  // after InitializeServiceStrings and the overrides
   bool g_startBold;
 
@@ -152,8 +157,9 @@ namespace {
     }
   };
 
-  void InitializeServiceStringsDetour(char* protection) {
-    g_initializeServiceStrings(protection);
+  void ApplyNameFont() {
+    g_gameFontHeight = g_nameBalloonFontHeight;
+    g_gameBold = g_serviceFlag06;
     if (g_nameFontSize > 0) {
       g_nameBalloonFontHeight = g_nameFontSize;
     }
@@ -162,6 +168,11 @@ namespace {
     }
     g_startFontHeight = g_nameBalloonFontHeight;
     g_startBold = g_serviceFlag06;
+  }
+
+  void InitializeServiceStringsDetour(char* protection) {
+    g_initializeServiceStrings(protection);
+    ApplyNameFont();
   }
 
   // Both globals are read when a name is set (its size) and painted; the pointed-at name is re-set every hover.
@@ -207,6 +218,13 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Names 
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_fontHooked ? &panel : nullptr; }
 
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_fontHooked) {
+    g_nameBalloonFontHeight = g_gameFontHeight;
+    g_serviceFlag06 = g_gameBold;
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
@@ -233,7 +251,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: every setting keeps the game's look, nothing to do", kName);
     return true;
   }
-  return (!base || ro::HookNamed(host, "??0UIBalloonText@@QAE@XZ", &BalloonHook::CtorDetour, g_balloonCtor, kName)) &&
+  const bool hooked =
+         (!base || ro::HookNamed(host, "??0UIBalloonText@@QAE@XZ", &BalloonHook::CtorDetour, g_balloonCtor, kName)) &&
          (!trans || ro::HookNamed(host, "??0UITransBalloonText@@QAE@XZ", &TransHook::CtorDetour, g_transCtor, kName)) &&
          (!name || ro::HookNamed(host, "??0UINameBalloonText@@QAE@XZ", &NameHook::CtorDetour, g_nameCtor, kName)) &&
          (!vertical ||
@@ -243,4 +262,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
                    kName)) &&
          (!font ||
           (g_fontHooked = ro::Hook(host, &InitializeServiceStrings, &InitializeServiceStringsDetour, g_initializeServiceStrings, kName)));
+  if (hooked && g_fontHooked && hWnd) {  // the game is running: its service strings are set
+    ApplyNameFont();
+  }
+  return hooked;
 }

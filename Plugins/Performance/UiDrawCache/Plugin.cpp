@@ -290,8 +290,23 @@ namespace {
   };
 }
 
+namespace {
+  void ResetCache() {
+    Clear();
+    g_generation = 0;
+    g_thread = 0;
+    g_counters = Counters{};
+    g_lastReport = 0;
+  }
+}
+
+// Only the hooks remain: the textures hold what the game uploaded or the same pixels. The pixel copies are freed.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { ResetCache(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  ResetCache();
   g_host = host;
+  g_verify = false;
   long long megabytes = 32;
   if (host->version >= 6) {
     g_verify = host->SettingBool(kName, "Verify");

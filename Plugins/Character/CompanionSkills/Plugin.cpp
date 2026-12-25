@@ -58,6 +58,10 @@ namespace {
   }
 }
 
+// Hooks are removed by the host; the Lua rules are removed from LuaFiles. Files already loaded stay in the Lua state
+// until the game reloads it, like any Lua the client has run.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { LuaFiles_RemoveAll(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

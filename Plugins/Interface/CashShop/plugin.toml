@@ -1,7 +1,12 @@
 name = "CashShop"
 category = "Interface"
-version = "1.2.2"
+version = "1.3.0"
+unload = "live"
 description = "Cash Shop tweaks: moves the Cash Shop icon, shows 0 instead of the unused second point balance and reads the equipment-preview item list layouts."
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.MoveIcon]
 type = "bool"

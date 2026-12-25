@@ -1,7 +1,12 @@
 name = "InventoryWindow"
 category = "Interface"
-version = "1.0.3"
+version = "1.1.0"
+unload = "live"
 description = "Raises the inventory window's resize limit and the accepted inventory expansion."
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.MaxWidth]
 type = "int"

@@ -14,6 +14,7 @@ namespace enhanced {
   bool InstallSpriteInterpolation(const RoHostApi* host);
   // The map is being unloaded: the game is about to free unused sprites.
   void ForgetSpriteInterpolation();
+  void ReleaseSpriteInterpolation();
 }
 
 #endif

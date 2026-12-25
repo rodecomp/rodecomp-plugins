@@ -6,7 +6,7 @@
 ??0UIVerticalNameBalloonText@@QAE@XZ 160224ac4a7237c8
 ?InitializeServiceStrings@@YAXPAD@Z 11d4882471a423f0
 ?UpdateCharInfoBalloon@UISelCharForUServerWnd@@QAEXHHI@Z 42d46bc088794631
-# source 6dc96279b49128c3
+# source 742db87cc4fa5aec
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0V?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@$$QAV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@QBD@Z 888c97e0f953df7b
@@ -16,7 +16,7 @@
 @ ??$Address@P8UISelCharForUServerWnd@@AEXHHI@Z@ro@@YAPAXP8UISelCharForUServerWnd@@AEXHHI@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UITransBalloonText@@AEPAV1@XZ@ro@@YAPAXP8UITransBalloonText@@AEPAV1@XZ@Z 93e56a5b52f24625
 @ ??$Address@P8UIVerticalNameBalloonText@@AEPAV1@XZ@ro@@YAPAXP8UIVerticalNameBalloonText@@AEPAV1@XZ@Z 93e56a5b52f24625
-@ ??$Hook@P6AXPAD@ZP6AX0@Z@ro@@YA_NPBURoHostApi@@P6AXPAD@Z2AAP6AX1@ZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6AXPAD@ZP6AX0@Z@ro@@YA_NPBURoHostApi@@P6AXPAD@Z2AAP6AX1@ZPBD@Z 3b9af102a5b8e0b1
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -126,7 +126,8 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 f4351de146552b85
 @ _GameControl_PageV1 97fc5e90680225bd
-@ _RoPlugin_Init ab9d6796e7842f02
+@ _RoPlugin_Init 0bc309d2ffdee417
+@ _RoPlugin_Shutdown 05b90e3d730e8ae0
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb
 @ _swprintf_s 017f670c5eb16381
@@ -137,11 +138,11 @@
 @ static:?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAXAAVCGameMode@@H@Z de0294bd7e95fea0
 @ static:?<lambda_invoker_cdecl>@_Closure_wrapper__5@@CAXAAVCGameMode@@H@Z ea151a3f72bbc479
 @ static:?<lambda_invoker_cdecl>@_Closure_wrapper__6@@CAXAAVCGameMode@@PA_WI@Z bbb31e64a09e95af
-@ static:??$Hook@P8UISelCharForUServerWnd@@AEXHHI@ZP8SelCharHook@?A@@AEXHHI@Z@ro@@YA_NPBURoHostApi@@P8UISelCharForUServerWnd@@AEXHHI@ZP8SelCharHook@?A@@AEXHHI@ZAAP82@AEXHHI@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookNamed@P8UIBalloonText@@AEPAV1@XZP8BalloonHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8BalloonHook@?A@@AEPAVUIBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
-@ static:??$HookNamed@P8UINameBalloonText@@AEPAV1@XZP8NameHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8NameHook@?A@@AEPAVUINameBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
-@ static:??$HookNamed@P8UITransBalloonText@@AEPAV1@XZP8TransHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8TransHook@?A@@AEPAVUITransBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
-@ static:??$HookNamed@P8UIVerticalNameBalloonText@@AEPAV1@XZP8VerticalHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8VerticalHook@?A@@AEPAVUIVerticalNameBalloonText@@XZAAP84@AEPAV4@XZ1@Z 8e91c3d762e32e15
+@ static:??$Hook@P8UISelCharForUServerWnd@@AEXHHI@ZP8SelCharHook@?A@@AEXHHI@Z@ro@@YA_NPBURoHostApi@@P8UISelCharForUServerWnd@@AEXHHI@ZP8SelCharHook@?A@@AEXHHI@ZAAP82@AEXHHI@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookNamed@P8UIBalloonText@@AEPAV1@XZP8BalloonHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8BalloonHook@?A@@AEPAVUIBalloonText@@XZAAP84@AEPAV4@XZ1@Z d263a105de40af88
+@ static:??$HookNamed@P8UINameBalloonText@@AEPAV1@XZP8NameHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8NameHook@?A@@AEPAVUINameBalloonText@@XZAAP84@AEPAV4@XZ1@Z d263a105de40af88
+@ static:??$HookNamed@P8UITransBalloonText@@AEPAV1@XZP8TransHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8TransHook@?A@@AEPAVUITransBalloonText@@XZAAP84@AEPAV4@XZ1@Z d263a105de40af88
+@ static:??$HookNamed@P8UIVerticalNameBalloonText@@AEPAV1@XZP8VerticalHook@?A@@AEPAV1@XZ@ro@@YA_NPBURoHostApi@@PBDP8VerticalHook@?A@@AEPAVUIVerticalNameBalloonText@@XZAAP84@AEPAV4@XZ1@Z d263a105de40af88
 @ static:??0Look@?A@@QAE@XZ ba7b5cba2893904c
 @ static:??B_Closure_wrapper__1@@QBEP6AHAAVCGameMode@@@ZXZ fbcf6bb1cf840231
 @ static:??B_Closure_wrapper__2@@QBEP6AXAAVCGameMode@@H@ZXZ 476ef9f828c4455b
@@ -156,13 +157,14 @@
 @ static:??R<lambda_7>@?A@@QBE@AAVCGameMode@@PA_WI@Z e5f18f3ed1a9d36f
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?ApplyBase@?A@@YAXPAVUIBalloonText@@ABULook@1@@Z 17b2b2442daccfdd
+@ static:?ApplyNameFont@?A@@YAXXZ b3b7441b57ad6c44
 @ static:?ApplyTrans@?A@@YAXPAVUITransBalloonText@@ABULook@1@@Z b486125ed40010da
 @ static:?Changes@?A@@YA_NABULook@1@@Z 2dd21b22c9ede03a
 @ static:?CtorDetour@BalloonHook@?A@@QAEPAVUIBalloonText@@XZ 171dee5e57e7cce7
 @ static:?CtorDetour@NameHook@?A@@QAEPAVUINameBalloonText@@XZ dcbca6eb74fefd59
 @ static:?CtorDetour@TransHook@?A@@QAEPAVUITransBalloonText@@XZ 7b604f9fa7f0c855
 @ static:?CtorDetour@VerticalHook@?A@@QAEPAVUIVerticalNameBalloonText@@XZ 62ef2a3a38b6b417
-@ static:?InitializeServiceStringsDetour@?A@@YAXPAD@Z 89ba62abb621cb76
+@ static:?InitializeServiceStringsDetour@?A@@YAXPAD@Z 5152f204db6c256a
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?ParseColor@?A@@YA_JPBD@Z 4626edf0d7e40941
 @ static:?ReadLook@?A@@YA?AULook@1@PBURoHostApi@@PBD_N@Z f94ec6656b290289

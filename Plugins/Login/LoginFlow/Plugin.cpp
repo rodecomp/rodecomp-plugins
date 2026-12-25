@@ -74,6 +74,10 @@ namespace {
   };
 }
 
+// Only the hooks, which the host removes: the g_loginStartMode change is consumed by CLoginMode::Initialize, which
+// sets it back to LOGIN_STATE_LOGIN itself. (MissingLauncherMessage only matters while WinMain starts.)
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

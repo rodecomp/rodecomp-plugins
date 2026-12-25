@@ -1,5 +1,6 @@
 // Plugin backends share DX9's output identities. The game file keeps DX9 for those backends
 // so removing RendererCore leaves a usable configuration.
+// Restart-only: it is the render system that creates and owns the game's device at startup.
 #include "RoPlugin.h"
 
 #include "RendererCoreApi.h"
@@ -72,6 +73,7 @@ namespace {
   }
 
   void SaveBackend(int backend) {
+    if (GetEnvironmentVariableW(L"RO_PREVIEW_PARENT", nullptr, 0)) return;
     wchar_t path[MAX_PATH];
     if (!ConfigPath(path, L"RendererCore.ini")) return;
     wchar_t value[12];

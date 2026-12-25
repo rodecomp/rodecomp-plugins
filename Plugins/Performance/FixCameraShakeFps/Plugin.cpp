@@ -92,7 +92,12 @@ namespace {
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
 
+// Only the hooks remain: no game mode runs, so its camera (which carried the last displacement) is gone.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_last = {}; }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_last = {};
+  timedShake = true;
   if (host->version < 6) return false;
   g_rate = static_cast<unsigned>(host->SettingInt(kName,"ReferenceFps"));
   initialRate = g_rate;

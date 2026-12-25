@@ -1,6 +1,8 @@
 // Own the shared world render, submission and map unload hooks. Effects register during their
 // own initialization. Without contributions there is no colour pass or change to the scene.
 // CSession::GetTalkType routes /graphics to the live controls registered by the effect DLLs.
+// The first spell subscriber installs CRagEffect::RenderAniClip for all visible spell consumers.
+// Restart-only: it is a base whose exports ThirdPerson and Critters look up and keep without depending on it.
 #include "RoPlugin.h"
 #include "Panel.h"
 #include "PostEffect.h"

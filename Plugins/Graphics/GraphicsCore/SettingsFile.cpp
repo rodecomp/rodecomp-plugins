@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include <charconv>
+#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <format>
@@ -200,10 +201,11 @@ namespace enhanced {
     return true;
   }
 
-  bool SaveSettings() {
+  bool SaveSettings(const char* plugin) {
     bool saved = true;
     for (int first = 0, end; first < kSettingCount; first = end) {
       end = OwnerEnd(first);
+      if (plugin && std::strcmp(g_settingPlugins[first], plugin) != 0) continue;
       int dirty = first;
       while (dirty < end && PersistentSetting(dirty) == g_savedSettings[dirty]) ++dirty;
       if (dirty == end) continue;

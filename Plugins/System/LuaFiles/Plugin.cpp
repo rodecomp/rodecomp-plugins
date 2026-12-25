@@ -6,6 +6,7 @@
 
 #include "Script/LuaScript.h"
 
+#include <intrin.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -14,10 +15,18 @@
 namespace {
   constexpr const char* kName = "LuaFiles";
 
-  std::vector<std::pair<std::string, std::string>> g_replacements;
-  std::vector<std::pair<std::string, std::string>> g_extras;
-  std::vector<std::pair<std::string, std::string>> g_befores;
-  std::vector<std::string> g_ignored;
+  // Each rule remembers the module that registered it (the caller's DLL), so LuaFiles_RemoveAll drops one
+  // dependent's rules when it unloads.
+  struct Rule {
+    std::string first, second;
+    HMODULE owner;
+  };
+  std::vector<Rule> g_replacements;
+  std::vector<Rule> g_extras;
+  std::vector<Rule> g_befores;
+  std::vector<Rule> g_ignored;
+
+  HMODULE Caller(void* address) { return ro::CallerModule(address); }
 
   bool (LuaScript::*g_original)(const char*, bool, bool);
 
@@ -42,7 +51,7 @@ namespace {
       bool result = (this->*g_original)(loaded, resourcePath, looseOnly);
       if (!result) {
         for (const auto& ignored : g_ignored) {
-          if (Same(ignored, name)) {
+          if (Same(ignored.first, name)) {
             OutputDebugStringA(("LuaFiles: failed to load " + std::string(loaded) + ", ignored").c_str());
             result = true;
             break;
@@ -60,21 +69,33 @@ namespace {
 }
 
 LUAFILES_API void LuaFiles_Replace(const char* original, const char* replacement) {
-  g_replacements.emplace_back(original, replacement);
+  g_replacements.push_back({original, replacement, Caller(_ReturnAddress())});
 }
 
 LUAFILES_API void LuaFiles_LoadAfter(const char* original, const char* extra) {
-  g_extras.emplace_back(original, extra);
+  g_extras.push_back({original, extra, Caller(_ReturnAddress())});
 }
 
 LUAFILES_API void LuaFiles_LoadBefore(const char* original, const char* extra) {
-  g_befores.emplace_back(original, extra);
+  g_befores.push_back({original, extra, Caller(_ReturnAddress())});
 }
 
 LUAFILES_API void LuaFiles_IgnoreFailure(const char* name) {
-  g_ignored.emplace_back(name);
+  g_ignored.push_back({name, {}, Caller(_ReturnAddress())});
+}
+
+LUAFILES_API void LuaFiles_RemoveAll() {
+  const HMODULE owner = Caller(_ReturnAddress());
+  for (auto* rules : {&g_replacements, &g_extras, &g_befores, &g_ignored}) {
+    std::erase_if(*rules, [owner](const Rule& rule) { return rule.owner == owner; });
+  }
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::Hook(host, &LuaScript::Load, &LuaScriptHook::Load, g_original, kName);
+}
+
+// Dependents are unloaded first and have removed their rules; drop anything left.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  for (auto* rules : {&g_replacements, &g_extras, &g_befores, &g_ignored}) rules->clear();
 }

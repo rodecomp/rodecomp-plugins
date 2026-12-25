@@ -1,7 +1,12 @@
 name = "SlashCommands"
 category = "Chat"
-version = "1.1.1"
+version = "1.2.0"
+unload = "live"
 description = "Enables /who on every service type, hides the build date of /buildinfo and optionally passes unknown /commands to the server as chat."
+
+[[preview]]
+type = "live"
+scene = "chat"
 
 [settings.Who]
 type = "bool"

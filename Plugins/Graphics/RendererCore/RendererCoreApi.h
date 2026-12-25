@@ -39,7 +39,36 @@ extern "C" RENDERERCORE_API bool RendererCore_BeginWorldCapture();
 extern "C" RENDERERCORE_API void RendererCore_EndWorldCapture();
 extern "C" RENDERERCORE_API bool RendererCore_ReplayWorld();
 extern "C" RENDERERCORE_API void RendererCore_DropWorldSnapshot();
+// 4.2. Game-thread only. A capture has one revision, shared by every replay. The layer
+// retains its own immutable inputs, then publishes them through its normal frame slots.
+struct WorldCapture {
+  unsigned long long revision;
+  const void* (*retainedCommand)(const void* original);
+};
+struct WorldParticipant {
+  bool (*capture)(const WorldCapture&);
+  bool (*valid)();
+  void (*replay)();
+  void (*drop)();
+  void (*finish)();  // append transient draws after the capture boundary, even on failure
+};
+extern "C" RENDERERCORE_API bool RendererCore_SetWorldParticipant(const WorldParticipant* participant);
+extern "C" RENDERERCORE_API bool RendererCore_CapturingWorld();
+extern "C" RENDERERCORE_API bool RendererCore_HasWorldSnapshot();
+extern "C" RENDERERCORE_API unsigned long long RendererCore_WorldRevision(bool* replay);
+extern "C" RENDERERCORE_API void RendererCore_SetWorldDrawCheck(bool (*safe)(bool layerRegistered));
 extern "C" RENDERERCORE_API bool RendererCore_RequestReadback();
+// (4.4.0) Removes everything the calling plugin registered; a dependent with unload = "live" calls it from RoPlugin_Shutdown.
+// The world participant, the world draw check, the alpha sprite drawer and the native world layer it set (the layer's
+// release runs first, with the device alive); a render thread has run everything handed over when it returns.
+// Backends (RendererCore_Register) stay: they register for the whole session.
+extern "C" RENDERERCORE_API void RendererCore_RemoveAll();
 #ifdef RENDERERCORE_EXPORTS
 void InvalidateWorldResources();
+void WorldPublished();
+// The module `address` is in: the owner of a registration made from there (RendererCore_RemoveAll).
+HMODULE CallerCore(void* address);
+// RendererCore_RemoveAll: clears the alpha sprite drawer and the native world layer when `owner` set them.
+void ForgetAlphaSpritesOf(HMODULE owner);
+void ForgetNativeWorldOf(HMODULE owner);
 #endif

@@ -1,7 +1,11 @@
 name = "CustomPaths"
 category = "Data"
-version = "1.2.0"
+version = "1.2.3"
+unload = "restart"
 description = "Loads your own files in place of the client's Lua tables, clientinfo.xml, licence and default BGM; every empty setting keeps the client's file."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 LuaFiles = "^1.0.0"

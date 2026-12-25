@@ -7,6 +7,7 @@
 //   missing, so no map locks the camera.
 // - MapInfo: CMapInfoMgr::LoadScript sets the "nowhere" name the original sets first and reports success without
 //   running system\mapInfo_true.lub, so no map has a sign and ShowMapName draws nothing.
+// Restart-only: every table it skips is loaded once at startup, so a live load would not apply and an unload would not load them back.
 #include "RoPlugin.h"
 
 #include "Client/Session/Session.h"

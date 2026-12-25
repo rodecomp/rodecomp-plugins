@@ -39,6 +39,7 @@
 
 namespace critters {
   namespace {
+    bool previewSky;
     constexpr int kTorchEffect = 47;  // EF_TORCH: the map's torches
     constexpr float kStride = 4.5f;   // world units a step
 
@@ -92,10 +93,9 @@ namespace critters {
       bool placeKnown = false;
       std::string map;
       std::vector<Point> torches;
-      // TorchFire's flames (TorchFire_Flames, looked up when TorchFire is loaded): set on their braziers, so the embers
-      // rise from where its flames burn; flameSerial its list's, as last read.
+      // TorchFire's flames (TorchFire_Flames, looked up each frame: TorchFire may be loaded or unloaded at any time):
+      // set on their braziers, so the embers rise from where its flames burn; flameSerial its list's, as last read.
       unsigned (*flames)(float*, unsigned, unsigned*) = nullptr;
-      bool flamesLookedFor = false;
       unsigned flameSerial = ~0u;
       const GroundGeometry* waterGround = nullptr;
       const GroundGeometry* meadowGround = nullptr;
@@ -247,11 +247,12 @@ namespace critters {
     // TorchFire's flames, when it is loaded and its list changed since the last read: true when read (none yet is a
     // list too: the map's holders are not found yet).
     bool ReadFlames() {
-      if (!g_building.flamesLookedFor) {
-        g_building.flamesLookedFor = true;
-        if (const HMODULE torches = GetModuleHandleA("TorchFire.dll"))
-          g_building.flames = reinterpret_cast<unsigned (*)(float*, unsigned, unsigned*)>(GetProcAddress(torches, "TorchFire_Flames"));
-        g_host->Log(g_building.flames ? "%s: embers rise from TorchFire's flames" : "%s: embers rise from the map's torches", kName);
+      const HMODULE torches = GetModuleHandleA("TorchFire.dll");
+      const auto flames = torches ? reinterpret_cast<unsigned (*)(float*, unsigned, unsigned*)>(GetProcAddress(torches, "TorchFire_Flames")) : nullptr;
+      if (flames != g_building.flames) {
+        g_building.flames = flames;
+        g_building.flameSerial = ~0u;
+        g_host->Log(flames ? "%s: embers rise from TorchFire's flames" : "%s: embers rise from the map's torches", kName);
       }
       if (!g_building.flames) return false;
       unsigned serial = 0;
@@ -362,10 +363,10 @@ namespace critters {
         if (f.fires.size() < 32 && std::hypot(t.x - me.x, t.z - me.z) < 90.0f) f.fires.push_back(t);
       f.waterKnown = g_building.waterKnown;
       f.waterLevel = g_building.waterLevel;
-      f.day = Daytime(Foliage_LocalMinute());
       FindSky();
-      // The sky's night when DayNightCycle runs; without it, always day.
+      // In the preview studio the manager supplies a fixed night for the fireflies.
       f.night = g_building.skyNight && outdoors ? std::clamp(g_building.skyNight(), 0.0f, 1.0f) : 0.0f;
+      f.day = previewSky ? 1.f - f.night : Daytime(Foliage_LocalMinute());
       f.meadow = &g_building.meadow;
       g_building.world.Update(g_settings.on, f);
 
@@ -488,8 +489,15 @@ namespace critters {
     void Release(reshade::api::device* device, void*) { ReleaseCrittersEffect(device); }
   }
 
+  void UninstallCritters() {
+    g_building = {};
+    for (CrittersFrame& frame : g_published) frame = {};
+  }
+
   bool InstallCritters(const RoHostApi*) {
+    previewSky = GetEnvironmentVariableA("RO_PREVIEW_PARENT", nullptr, 0) && GetEnvironmentVariableA("RO_PREVIEW_REPLAY", nullptr, 0);
     PrepareCrittersEffect();
+    RenderLayer_SetStageDemand(&Stage, [](unsigned index, unsigned stage) { return stage == RenderLayerStage_Alpha && g_published[index & 1].valid; });
     return RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddStageCallback(&Stage, nullptr) &&
            RenderLayer_AddReleaseCallback(&Release, nullptr);
   }

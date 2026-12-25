@@ -789,6 +789,21 @@ void cui::SetEnabled(bool on) {
   if (g_modeMgr.currentMode) g_modeMgr.currentMode->SetCursorAction(CURSOR_ACTION_DEFAULT);
 }
 
+void cui::Stop() {
+  SetEnabled(false);
+  RestoreWorldLabels();
+  if (!g_started || g_failed) return;
+  // The context first: its documents and data models use the windows and the types in g_documents.
+  Rml::RemoveContext("game");
+  g_context = nullptr;
+  g_hoverDocument = nullptr;
+  g_documents.clear();
+  g_sheet.reset();
+  Rml::Shutdown();
+  EndFonts();
+  EndRender();
+}
+
 void cui::Restyle() {
   g_restyle = true;
   // Without the engine, only the labels over the world show the theme (ApplyStyle repaints them otherwise).

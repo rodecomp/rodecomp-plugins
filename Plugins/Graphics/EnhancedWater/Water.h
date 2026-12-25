@@ -24,6 +24,8 @@ namespace enhanced {
   // Hooks GroundGeometry::UpdateWater and DrawWaterCell (the waves and the quads) and registers with RenderLayer to
   // publish and draw each frame's quads.
   bool InstallWater(const RoHostApi* host);
+  // RoPlugin_Shutdown: the current map's spatial nodes get back the bounds the game gave them.
+  void UninstallWater();
   // Called by the shared CRenderer::Submit hook, before the original, for world draws.
   void OnWaterSubmit(CRenderer& renderer, RenderCommand* command, int flags);
 }

@@ -21,6 +21,8 @@
 // GameControl panel "Custom interface": a switch (cui::SetEnabled) under which every detour above, the minimap's and
 // the world labels' only call the original, so the game draws and drives its own windows again; and the theme, size
 // and opacity, applied in game (cui::Restyle) and saved with the panel's Save.
+// Loaded into a running game, the documents of the open windows show from the next frame. Unloading switches it off as the
+// panel does, ends RmlUi and frees its fonts and textures (cui::Stop); the labels over the world repaint in the game's colours.
 #include "RoPlugin.h"
 
 #include "CustomUI.h"
@@ -273,6 +275,8 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
                 s.opacity);
   return text;
 }
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { cui::Stop(); }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   cui::g_host = host;

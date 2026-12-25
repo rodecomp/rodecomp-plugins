@@ -81,6 +81,9 @@ namespace {
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_hooked ? &panel : nullptr; }
 
+// Only the hooks remain, which the host removes; g_hooked is cleared so a later load at 255 ms shows no panel.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_hooked = false; }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

@@ -1,7 +1,12 @@
 name = "DisableEffects"
 category = "Graphics"
-version = "2.4.1"
+version = "2.5.0"
+unload = "live"
 description = "Disables the Frost Joke and Scream chat lines and caster animations, screen shaking and the Deep Blind darkening, and restores the Bard/Dancer song ground effects, one switch each."
+
+[[preview]]
+type = "live"
+scene = "lab"
 
 [settings.FrostJoke]
 type = "bool"

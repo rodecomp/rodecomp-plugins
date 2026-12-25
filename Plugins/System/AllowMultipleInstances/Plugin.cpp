@@ -2,6 +2,7 @@
 // into WinMain, which no exe hook can reach without copying all of WinMain, so this plugin is the one exception that
 // hooks a system function: kernel32!CreateMutexA. For the exe's own "MutexInit" call it clears ERROR_ALREADY_EXISTS,
 // the error WinMain reads right after; every other caller and mutex name passes through untouched.
+// Restart-only: WinMain creates the mutex once at startup, before any live load could happen.
 #include "RoPlugin.h"
 
 #include <windows.h>

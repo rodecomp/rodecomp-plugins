@@ -38,6 +38,8 @@
 //   slabs, never released): a freed effect's block goes on a free list and the next effect takes it. Their 64 KB units
 //   are marked kEffectOwner in the same unit table, so free/realloc/_msize recognise them. The constructor initialises
 //   everything it reads, as it does on heap memory, so the block's old contents do not matter.
+// Restart-only: particles and effects the game still holds live in its pool, which only its free/realloc/_msize hooks
+// recognise.
 #include "RoPlugin.h"
 #include "OptimizeSwitchApi.h"
 

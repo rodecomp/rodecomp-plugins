@@ -230,6 +230,8 @@ mod tests {
             depends,
             conflicts: Vec::new(),
             settings: Vec::new(),
+            previews: Vec::new(),
+            live: false,
         })
     }
 

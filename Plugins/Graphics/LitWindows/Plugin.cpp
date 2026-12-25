@@ -2,6 +2,8 @@
 // selection, timing and intensity controls once before any map geometry is discovered.
 #include "RoPlugin.h"
 
+#include "GraphicsCoreApi.h"
+#include "RenderLayerApi.h"
 #include "WindowLights.h"
 #include "../../System/GameControl/GameControlApi.h"
 
@@ -68,6 +70,15 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Lighting"; }
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   using namespace litwindows;
   return !g_installed ? nullptr : g_startup.fireflies ? &fliesPanel : &plainPanel;
+}
+
+// GraphicsCore and RenderLayer drop the registrations (Release frees the window passes); the map's windows are dropped.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  using namespace litwindows;
+  enhanced::GraphicsCore_RemoveAll();
+  RenderLayer_RemoveAll();
+  Uninstall();
+  g_installed = false;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

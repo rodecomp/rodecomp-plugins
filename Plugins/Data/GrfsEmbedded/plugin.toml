@@ -1,7 +1,11 @@
 name = "GrfsEmbedded"
 category = "Data"
-version = "2.1.1"
+version = "2.1.4"
+unload = "restart"
 description = "Which GRF archives the game loads in place of its single data.grf: DATA.INI's [Data] entries, or the Archives list."
+
+[[preview]]
+type = "runtime"
 
 [settings.Source]
 type = "enum"

@@ -260,11 +260,23 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Health
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_panel.count ? &g_panel : nullptr; }
 
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  delete g_text;
+  g_text = nullptr;
+  if (g_numbersHooked && g_windowMgr.basicInfoWnd) g_windowMgr.basicInfoWnd->Invalidate();
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_limits.clear();
+  g_textWidth = 0;
+  std::memset(g_shown, 0xFF, sizeof(g_shown));
+  g_numbersOn = g_bottomOn = true;
+  g_numbersHooked = g_bottomHooked = false;
+  g_panel.count = 0;
   for (int index = 0, count = host->SettingCount(kName, "Limits"); index < count; ++index) {
     const char* entry = host->SettingItem(kName, "Limits", index);
     Limit limit;

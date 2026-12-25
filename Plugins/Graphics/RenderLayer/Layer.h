@@ -33,7 +33,8 @@ struct RenderLayerBackend {
   // Around each callback: false skips it (nothing to draw on). end puts the renderer's own state back.
   bool (*beginCallback)(const RenderLayerFrame& frame);
   void (*endCallback)(const RenderLayerFrame& frame);
-  bool (*copyTarget)(const RenderLayerFrame& frame, reshade::api::resource destination);
+  // `box` null: the whole picture; else that rectangle, to the same place in `destination`.
+  bool (*copyTarget)(const RenderLayerFrame& frame, reshade::api::resource destination, const reshade::api::subresource_box* box);
   reshade::api::resource_view (*readDepth)(const RenderLayerFrame& frame);
   // Uploads the vertices (alive until the GPU has drawn them) and draws them with the bound pass.
   bool (*draw)(const RenderLayerFrame& frame, const void* vertices, unsigned count, unsigned stride);
@@ -65,6 +66,7 @@ struct RenderLayerBackend {
   // OpenGL (null elsewhere): after each bind_pipeline, the state ReShade's bind sets that effects need otherwise
   // (Direct3D's 0..1 clip depth).
   void (*boundPipeline)(const RenderLayerFrame& frame) = nullptr;
+  bool (*sameExtent)(unsigned width, unsigned height) = nullptr;
 };
 
 namespace renderlayer {
@@ -75,6 +77,7 @@ namespace renderlayer {
   constexpr const char* kName = "RenderLayer";
 
   // False while no plugin asked for that stage: the renderer's side then does nothing at all.
+  void ConnectWorldSnapshots();
   bool HasWorldCallbacks();
   bool NeedsPass(unsigned published, unsigned stage);
   bool HasDrawCallbacks();
@@ -91,10 +94,24 @@ namespace renderlayer {
   bool WantsDraw(const void* command);
   void RunWorldCallbacks(const RenderLayerFrame& frame);
   void RunStageCallbacks(const RenderLayerFrame& frame, RenderLayerStage stage);
+  bool RestoreWorld(const RenderLayerFrame&, reshade::api::resource_view, reshade::api::resource_view);
   // `draw.continued` as the renderer sees it; RenderLayer narrows it to the same callback drawing again.
   bool RunDrawCallbacks(const RenderLayerDraw& draw);
   // Runs the release callbacks for `device`.
   void ReleaseDevice(reshade::api::device* device);
+  // The module `address` is in: the owner of a registration made from there.
+  HMODULE Caller(void* address);
+  // Before a dependent leaves (RenderLayer_RemoveAll), on the game's thread between frames: waits until the renderer
+  // has run every callback handed over and the GPU has finished their work, then calls `visit` with each device
+  // RenderLayer has (on DirectX 9, 12, Vulkan and OpenGL in turn; OpenGL with its context current).
+  using DeviceVisit = void (*)(reshade::api::device* device, void* user);
+  void Quiesce(DeviceVisit visit, void* user);
+  void QuiesceDX9(DeviceVisit visit, void* user);
+  void QuiesceDX12(DeviceVisit visit, void* user);
+  void QuiesceVulkan(DeviceVisit visit, void* user);
+  void QuiesceOpenGL(DeviceVisit visit, void* user);
+  // ShaderCache.cpp: drops the programs `owner` prepared that the worker has not compiled yet.
+  void ForgetPrepared(HMODULE owner);
   // GPU work was recorded since the last timestamp (RenderLayer_MarkGpu): by RenderLayer, or by the renderer before a
   // run of callbacks. TakeGpuWork answers and starts over.
   void NoteGpuWork();
@@ -103,7 +120,7 @@ namespace renderlayer {
   // A Direct3D 9 alpha test (D3DRS_ALPHATESTENABLE, ALPHAFUNC, ALPHAREF) as RenderLayerDraw's alphaMin/alphaMax.
   void AlphaRange(unsigned test, unsigned function, unsigned reference, float& low, float& high);
   // The copy every backend shares: barriers and a copy through reshade::api.
-  bool CopyTargetCommon(const RenderLayerFrame& frame, reshade::api::resource destination);
+  bool CopyTargetCommon(const RenderLayerFrame& frame, reshade::api::resource destination, const reshade::api::subresource_box* box);
   // The clear every backend but Direct3D 9 shares.
   void ClearCommon(const RenderLayerFrame& frame, RenderLayerTarget& target, const float color[4], float depth);
 

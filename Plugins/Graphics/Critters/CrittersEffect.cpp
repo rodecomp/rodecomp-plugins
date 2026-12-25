@@ -338,25 +338,61 @@ float moteShare(int layer, float2 p, float t, out float3 colour) {
   return saturate(shape) * 0.55;
 }
 
+#if RENDERLAYER_INSTANCING
+// Each instance covers one candidate cell per layer. Its three quads cover only
+// the visible Gaussian support. Keep the original summed alpha at intersections.
+struct MoteOut { float4 position : SV_Position; float layer : TEXCOORD0; };
+MoteOut VSMote(float2 grid : TEXCOORD0, uint vertex : SV_VertexID) {
+  MoteOut o;
+  int layer = int(vertex) / 6;
+  o.layer = float(layer);
+  float depth = 0.6 + 0.5 * o.layer;
+  float cell = 80.0 * depth;
+  float t = Decode.w;
+  float2 shift = Motes.xy * depth - float2(5.0, -3.0) * depth * t - float2(Motes.z * 0.4, 0.0) * depth;
+  float2 id = floor(shift / cell) + grid;
+  o.position = float4(0.0, 0.0, -1.0, 1.0);
+  if (hash12(id + float2(91.0, 17.0) * float(layer + 1)) > 0.3 * Look.y) return o;
+  float2 h = float2(hash12(id + float(layer) * 17.0), hash12(id * 1.7 + float(layer) * 3.1));
+  float2 centre = (id + (0.2 + 0.6 * h)) * cell - shift;
+  centre -= float2(sin(t * 0.37 + h.x * 6.28), cos(t * 0.29 + h.y * 6.28)) * 6.0 * depth;
+  int k = int(vertex) - layer * 6;
+  float2 side = float2(k == 0 || k == 2 || k == 3 ? -1.0 : 1.0, k == 0 || k == 1 || k == 4 ? -1.0 : 1.0);
+  o.position = Clip(centre * Decode.z + side * (4.0 * (0.45 + 0.35 * depth) * Decode.z + 1.0));
+  return o;
+}
+float4 PSPollen(MoteOut i) : SV_Target {
+#else
 float4 PSPollen(CritterOut i) : SV_Target {
+#endif
   float2 p = (i.position.xy + RENDERLAYER_PIXEL_OFFSET) / Decode.z;  // game pixels
   float t = Decode.w;
-  float3 sum = float3(0.0, 0.0, 0.0);
+  float strongest = 0.0, owner = 0.0;
   float a = 0.0;
   [unroll] for (int layer = 0; layer < 3; ++layer) {
     float3 colour;
     float s = moteShare(layer, p, t, colour);
-    sum += colour * s;
+    if (s > strongest) { strongest = s; owner = float(layer); }
     a += s;
   }
   if (a < 0.003) discard;
-  return float4(sum / a, saturate(a));
+#if RENDERLAYER_INSTANCING
+  if (abs(owner - i.layer) > 0.5) discard;
+#endif
+  return float4(1.0, 0.95, 0.75, saturate(a));
 }
 
 technique Critters {
   pass { VertexShader = VSCritter; PixelShader = PSCritter; BlendEnable = true; SrcBlend = ONE; DestBlend = INVSRCALPHA; RenderTargetWriteMask = 7; }
+#if !RENDERLAYER_INSTANCING
   pass { VertexShader = VSCritter; PixelShader = PSPollen; BlendEnable = true; SrcBlend = SRCALPHA; DestBlend = INVSRCALPHA; RenderTargetWriteMask = 7; }
+#endif
 }
+#if RENDERLAYER_INSTANCING
+technique Pollen {
+  pass { VertexShader = VSMote; PixelShader = PSPollen; BlendEnable = true; SrcBlend = SRCALPHA; DestBlend = INVSRCALPHA; RenderTargetWriteMask = 7; }
+}
+#endif
 )";
 
     struct Vertex {
@@ -384,6 +420,9 @@ technique Critters {
       int screen = -1, decode = -1, look = -1, motes = -1, sun = -1, depth = -1;
       std::vector<unsigned char> uniforms;
       std::vector<Vertex> vertices;
+      RenderLayerProgram* pollen = nullptr;
+      RenderLayerBuffer* grid = nullptr;
+      unsigned columns = 0, rows = 0;
     } g_state;
 
     void Set(int at, float x, float y, float z, float w) {
@@ -401,7 +440,17 @@ technique Critters {
       if (s.failed) return false;
       if (s.program) return true;
       std::string errors;
-      s.program = RenderLayer_CreateProgram(frame.device, frame.format, kSource, kInputs, 9, errors);
+      s.program = RenderLayer_CreateProgram(frame.device, frame.format, kSource, kInputs, 9, errors, "Critters");
+      if (frame.device->get_api() != device_api::d3d9) {
+        const input_element grid = {0, "TEXCOORD", 0, format::r32g32_float, 0, 0, 2 * sizeof(float), 1};
+        s.pollen = RenderLayer_CreateProgram(frame.device, frame.format, kSource, &grid, 1, errors, "Pollen");
+        if (!s.pollen) {
+          g_host->Log("%s: pollen shader: %s", kName, errors.c_str());
+          s.failed = true;
+          return false;
+        }
+        s.grid = RenderLayer_CreateBuffer(frame.device);
+      }
       if (!s.program) {
         g_host->Log("%s: shader: %s", kName, errors.c_str());
         g_host->Log("%s: unavailable on this device (its shader could not be built)", kName);
@@ -438,8 +487,9 @@ technique Critters {
     State& s = g_state;
     const float w = float(frame.width), h = float(frame.height);
     const float k = w / float(in.gameWidth);  // target pixels per game pixel
-    const resource_view depth = RenderLayer_ReadDepth(frame);
-    if (depth == 0) return;
+    const bool needsDepth = !in.sprites.empty() || in.seaLight;
+    const resource_view depth = needsDepth ? RenderLayer_ReadDepth(frame) : resource_view{};
+    if (needsDepth && depth == 0) return;
     Set(s.screen, w, h, 1.0f / w, 1.0f / h);
     Set(s.decode, in.nearZ, in.farScale, k, in.time);
     Set(s.look, in.light, in.pollen.amount, 0.0f, 0.0f);
@@ -480,20 +530,39 @@ technique Critters {
       s.logged = true;
     }
     if (pollen) {
-      s.vertices.clear();
-      Quad(s.vertices, Vertex{}, 0.0f, 0.0f, w, h);
-      RenderLayer_BindPass(s.program, frame, kPassPollen, s.uniforms.data(), textures);
-      RenderLayer_Draw(frame, s.vertices.data(), 6, sizeof(Vertex));
+      if (s.pollen) {
+        const unsigned columns = static_cast<unsigned>(std::ceil(w / (48 * k))) + 1;
+        const unsigned rows = static_cast<unsigned>(std::ceil(h / (48 * k))) + 1;
+        if (s.columns != columns || s.rows != rows) {
+          struct Cell { float x, y; };
+          std::vector<Cell> grid;
+          grid.reserve(columns * rows);
+          for (unsigned y = 0; y < rows; ++y)
+            for (unsigned x = 0; x < columns; ++x) grid.push_back({float(x), float(y)});
+          if (!RenderLayer_UploadBuffer(frame, s.grid, grid.data(), grid.size() * sizeof(Cell))) return;
+          s.columns = columns;
+          s.rows = rows;
+        }
+        RenderLayer_BindPass(s.pollen, frame, 0, s.uniforms.data(), textures);
+        RenderLayer_DrawInstances(frame, s.grid, 2 * sizeof(float), 18, columns * rows);
+      } else {
+        s.vertices.clear();
+        Quad(s.vertices, Vertex{}, 0.0f, 0.0f, w, h);
+        RenderLayer_BindPass(s.program, frame, kPassPollen, s.uniforms.data(), textures);
+        RenderLayer_Draw(frame, s.vertices.data(), 6, sizeof(Vertex));
+      }
       RenderLayer_MarkGpu(frame, "pollen");
       if (!s.pollenLogged) g_host->Log("%s: drawing pollen in the air", kName);
       s.pollenLogged = true;
     }
   }
 
-  void PrepareCrittersEffect() { RenderLayer_PrepareProgram(kSource); }
+  void PrepareCrittersEffect() { RenderLayer_PrepareProgram(kSource, "Critters"); }
 
   void ReleaseCrittersEffect(device* device) {
     if (!device || device != g_state.owner) return;
+    if (g_state.grid) RenderLayer_DestroyBuffer(device, g_state.grid);
+    if (g_state.pollen) RenderLayer_DestroyProgram(g_state.pollen);
     RenderLayer_DestroyProgram(g_state.program);
     const bool logged = g_state.logged, pollenLogged = g_state.pollenLogged;
     g_state = {};

@@ -1,5 +1,7 @@
 #include "Sun.h"
 
+#include "Settings.h"
+
 #include "Contents/World/WorldModelLoading.h"
 
 #include <algorithm>
@@ -10,6 +12,7 @@ namespace enhanced {
     constexpr DayLook kNeutral{{1, 1, 1}, {1, 1, 1}, 1, 0, 1, {.5f, .5f, .5f}, {.5f, .5f, .5f}, 0, 0, {0, 0, 0}, 0, .5f,
                                {.62f, .78f, .95f}, {1, .95f, .85f}};
     SkyCallback g_provider;
+    HMODULE g_providerOwner;
     SkyFrame g_sky;
     bool g_active;
 
@@ -22,7 +25,16 @@ namespace enhanced {
   extern "C" GRAPHICSCORE_API bool GraphicsCore_RegisterSky(SkyCallback callback) {
     if (!callback || g_provider) return false;
     g_provider = callback;
+    g_providerOwner = Caller(_ReturnAddress());
     return true;
+  }
+
+  // The map's own light from now on, as before the provider registered.
+  void RemoveSky(HMODULE owner) {
+    if (g_providerOwner != owner) return;
+    g_provider = nullptr;
+    g_providerOwner = nullptr;
+    g_active = false;
   }
 
   void UpdateSky(bool world) {

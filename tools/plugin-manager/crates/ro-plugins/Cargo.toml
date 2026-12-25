@@ -8,15 +8,24 @@ license.workspace = true
 [dependencies]
 ro-plugins-core = { path = "../ro-plugins-core" }
 clap = { version = "4", features = ["derive"] }
-eframe = { version = "0.36", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
 egui-phosphor = "0.14"
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 notify = "8"
 rfd = "0.15"
+rodio = { version = "0.21", default-features = false, features = ["playback", "wav"] }
+serde_json = "1"
 toml_edit = "0.25"
 
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.36", default-features = false, features = ["default_fonts", "glow", "persistence", "wayland", "x11"] }
+
 [target.'cfg(windows)'.dependencies]
+# Present the clear and UI together, even when the embedded preview HWND repaints during a cursor change.
+eframe = { version = "0.36", default-features = false, features = ["default_fonts", "wgpu", "persistence"] }
+tempfile = "3"
 # Win32_System_Registry gates SHELLEXECUTEINFOW (it holds an HKEY); Security + Threading read the user's SID and wait
 # for the elevated run; Globalization reads the Windows display language for the window's first language.
-windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Console", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-# The version eframe uses: its event loop builder takes this crate's types (gui::throttle's message hook).
-winit = { version = "0.30", default-features = false }
+# Preview uses a kill-on-close job and a black STATIC child window.
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# Match eframe's event loop types (gui::throttle) and window handle trait (gui::preview).
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }

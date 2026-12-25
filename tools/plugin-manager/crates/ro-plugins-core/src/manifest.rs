@@ -1,7 +1,7 @@
 //! `<Name>.toml` plugin files (the build output `build/plugins/<Name>.toml`, installed as `plugins\<Name>.toml` next to
 //! the DLL and read by Host.cpp): manifest, setting declarations and the user's values. Also `disabled.txt`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -31,6 +31,155 @@ pub struct Manifest {
     pub conflicts: Vec<String>,
     /// `[settings.*]` in file order.
     pub settings: Vec<Setting>,
+    /// `[[preview]]` in display order; the first is the default.
+    pub previews: Vec<Preview>,
+    /// `unload = "live"`: the host can unload and reload it in a running game (preview workers switch in place).
+    pub live: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Preview {
+    Image { source: String },
+    Comparison { before: String, after: String },
+    Gallery { images: Vec<String> },
+    Variants { setting: String, variants: BTreeMap<String, String> },
+    Video { source: String, poster: Option<String> },
+    AnimatedComparison { before: String, after: String },
+    Audio { before: String, after: String },
+    Benchmark { source: String },
+    Live { scene: String },
+    Runtime,
+}
+
+fn identifier(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+}
+
+// Windows also treats device names with a media extension (e.g. NUL.png) as devices.
+fn device_name(stem: &str) -> bool {
+    ["NUL", "CON", "AUX", "PRN"].iter().any(|name| stem.eq_ignore_ascii_case(name))
+        || (stem.len() == 4 && matches!(stem.as_bytes()[3], b'1'..=b'9')
+            && (stem[..3].eq_ignore_ascii_case("COM") || stem[..3].eq_ignore_ascii_case("LPT")))
+}
+
+fn asset(path: &str, extensions: &[&str]) -> Result<(), String> {
+    let parts = path.strip_prefix("preview/").and_then(|file| file.split_once('.'));
+    if let Some((stem, ext)) = parts {
+        if identifier(stem) && !device_name(stem) && extensions.contains(&ext) {
+            return Ok(());
+        }
+    }
+    Err(format!("expected preview/<filename>.{}, got {path:?}", extensions.join(" or .")))
+}
+
+/// Check each component below the manifest's directory, including Windows junctions, before using it.
+pub(crate) fn preview_metadata(path: &Path) -> io::Result<fs::Metadata> {
+    let meta = fs::symlink_metadata(path)?;
+    #[cfg(windows)]
+    let linked = {
+        use std::os::windows::fs::MetadataExt;
+        meta.file_attributes() & 0x400 != 0 // FILE_ATTRIBUTE_REPARSE_POINT
+    };
+    #[cfg(not(windows))]
+    let linked = meta.is_symlink();
+    if linked {
+        return Err(io::Error::other("preview path must not be a link"));
+    }
+    Ok(meta)
+}
+
+impl Preview {
+    fn parse(table: &toml_edit::Table, settings: &[Setting]) -> Result<Self, String> {
+        const IMAGE: &[&str] = &["png", "webp"];
+        let string = |key: &str| {
+            table.get(key).and_then(Item::as_str).filter(|s| !s.is_empty()).ok_or_else(|| format!("{key}: expected a non-empty string"))
+        };
+        let file = |key: &str, extensions: &[&str]| {
+            let path = string(key)?;
+            asset(path, extensions).map_err(|why| format!("{key}: {why}"))?;
+            Ok::<_, String>(path.to_owned())
+        };
+        let keys = |allowed: &[&str]| {
+            for (key, _) in table.iter() {
+                if key != "type" && !allowed.contains(&key) {
+                    return Err(format!("unknown key {key}"));
+                }
+            }
+            Ok(())
+        };
+        match string("type")? {
+            "image" => {
+                keys(&["source"])?;
+                Ok(Self::Image { source: file("source", IMAGE)? })
+            }
+            "comparison" => {
+                keys(&["before", "after"])?;
+                Ok(Self::Comparison { before: file("before", IMAGE)?, after: file("after", IMAGE)? })
+            }
+            "gallery" => {
+                keys(&["images"])?;
+                let images = strings(table.get("images").ok_or("needs images")?)?;
+                if images.is_empty() {
+                    return Err("images must not be empty".into());
+                }
+                for path in &images {
+                    asset(path, IMAGE)?;
+                }
+                Ok(Self::Gallery { images })
+            }
+            "variants" => {
+                keys(&["setting", "variants"])?;
+                let setting = string("setting")?;
+                let Some(settings::Kind::Enum(choices)) = settings.iter().find(|s| s.key == setting).map(|s| &s.kind) else {
+                    return Err(format!("{setting} is not an enum setting"));
+                };
+                let entries = table.get("variants").and_then(Item::as_table_like).ok_or("variants: expected a table")?;
+                let mut variants = BTreeMap::new();
+                for (value, item) in entries.iter() {
+                    if !choices.iter().any(|choice| choice.value == value) {
+                        return Err(format!("{value:?} is not a value of {setting}"));
+                    }
+                    let path = item.as_str().ok_or_else(|| format!("variants.{value}: expected a string"))?;
+                    asset(path, IMAGE)?;
+                    variants.insert(value.to_owned(), path.to_owned());
+                }
+                if variants.is_empty() {
+                    return Err("variants must not be empty".into());
+                }
+                Ok(Self::Variants { setting: setting.to_owned(), variants })
+            }
+            "video" => {
+                keys(&["source", "poster"])?;
+                let poster = table.contains_key("poster").then(|| file("poster", IMAGE)).transpose()?;
+                Ok(Self::Video { source: file("source", &["mp4"])?, poster })
+            }
+            "animated-comparison" => {
+                keys(&["before", "after"])?;
+                Ok(Self::AnimatedComparison { before: file("before", &["mp4"])?, after: file("after", &["mp4"])? })
+            }
+            "audio" => {
+                keys(&["before", "after"])?;
+                Ok(Self::Audio { before: file("before", &["wav"])?, after: file("after", &["wav"])? })
+            }
+            "benchmark" => {
+                keys(&["source"])?;
+                Ok(Self::Benchmark { source: file("source", &["json"])? })
+            }
+            "runtime" => {
+                keys(&[])?;
+                Ok(Self::Runtime)
+            }
+            "live" => {
+                keys(&["scene"])?;
+                let scene = string("scene")?;
+                if scene.len() > 80 || !identifier(scene) {
+                    return Err(format!("invalid scene {scene:?}"));
+                }
+                Ok(Self::Live { scene: scene.to_owned() })
+            }
+            other => Err(format!("unknown type {other:?}")),
+        }
+    }
 }
 
 /// Valid manifests by name (ordinal order, like Host.cpp's std::map).
@@ -68,7 +217,7 @@ fn host_range_ok(text: &str) -> bool {
 }
 
 /// `exe` is the `[exe]` table older builds wrote (relsigs checked at runtime); still accepted, ignored.
-const TOP_LEVEL: [&str; 9] = ["name", "category", "version", "description", "conflicts", "libs", "dependencies", "settings", "exe"];
+const TOP_LEVEL: &[&str] = &["name", "category", "version", "description", "conflicts", "libs", "dependencies", "settings", "exe", "preview", "unload"];
 
 impl Manifest {
     /// Reads and validates a plugin file; `<file>: <why>` when the host would refuse it.
@@ -139,7 +288,77 @@ impl Manifest {
             }
         }
         settings::check_conditions(&settings)?;
-        Ok(Manifest { path: path.to_owned(), name, category, version, description, depends, conflicts, settings })
+        let mut previews = Vec::new();
+        if let Some(item) = root.get("preview") {
+            let tables = item.as_array_of_tables().ok_or("preview: expected [[preview]] tables")?;
+            if name.ends_with(['.', ' ']) || name.contains(['/', '\\', ':']) || device_name(name.split('.').next().unwrap()) {
+                return Err(format!("preview: invalid plugin directory {name:?}"));
+            }
+            for (i, table) in tables.iter().enumerate() {
+                previews.push(Preview::parse(table, &settings).map_err(|why| format!("preview[{}]: {why}", i + 1))?);
+            }
+        }
+        let live = match root.get("unload").map(|item| item.as_str()) {
+            None => false,
+            Some(Some("live")) => true,
+            Some(Some("restart")) => false,
+            Some(_) => return Err("unload: expected \"live\" or \"restart\"".into()),
+        };
+        Ok(Manifest { path: path.to_owned(), name, category, version, description, depends, conflicts, settings, previews, live })
+    }
+
+    fn visit_assets<'a>(&'a self, mut visit: impl FnMut(&'a str)) {
+        for preview in &self.previews {
+            match preview {
+                Preview::Image { source } | Preview::Benchmark { source } => visit(source),
+                Preview::Comparison { before, after } | Preview::AnimatedComparison { before, after } | Preview::Audio { before, after } => {
+                    visit(before);
+                    visit(after);
+                }
+                Preview::Video { source, poster } => {
+                    visit(source);
+                    if let Some(path) = poster {
+                        visit(path);
+                    }
+                }
+                Preview::Gallery { images } => images.iter().for_each(|path| visit(path)),
+                Preview::Variants { variants, .. } => variants.values().for_each(|path| visit(path)),
+                Preview::Live { .. } | Preview::Runtime => {}
+            }
+        }
+    }
+
+    pub(crate) fn preview_assets(&self) -> BTreeSet<&str> {
+        let mut assets = BTreeSet::new();
+        self.visit_assets(|path| { assets.insert(path); });
+        assets
+    }
+
+    /// Resolve a declared asset on demand. A missing preview does not invalidate installed settings or prevent uninstall.
+    pub fn preview_path(&self, path: &str) -> Result<PathBuf, String> {
+        let mut found = false;
+        self.visit_assets(|declared| found |= declared == path);
+        if !found {
+            return Err(format!("{}: undeclared preview {path:?}", self.name));
+        }
+        self.asset_path(path)
+    }
+
+    pub(crate) fn asset_path(&self, path: &str) -> Result<PathBuf, String> {
+        let mut file = self.path.with_file_name(&self.name);
+        let check = |file: &Path| preview_metadata(file).map_err(|why| format!("{}: {why}", file.display()));
+        check(&file)?;
+        file.push("preview");
+        check(&file)?;
+        file.push(path.strip_prefix("preview/").expect("validated preview path"));
+        let meta = check(&file)?;
+        if !meta.is_file() {
+            return Err(format!("{}: expected a preview file", file.display()));
+        }
+        if path.ends_with(".mp4") && meta.len() >= 5_000_000 {
+            return Err(format!("{}: video must be smaller than 5000000 bytes", file.display()));
+        }
+        Ok(file)
     }
 
     pub fn text(&self) -> String {
@@ -270,6 +489,88 @@ mod tests {
         assert_eq!(manifest.depends[0].name, "B");
         assert_eq!(manifest.depends[0].text, ">=1.0.0 <2.0.0-0");
         assert_eq!(manifest.settings[0].current(), &Value::Str("t".into()));
+    }
+
+    const PREVIEW_PLUGIN: &str = "name='A'\ncategory='C'\nversion='1.0.0'\n";
+
+    #[test]
+    fn previews_keep_order_and_share_declared_media() {
+        let text = r#"
+[[preview]]
+type='comparison'
+before='preview/off.png'
+after='preview/on.webp'
+[[preview]]
+type='variants'
+setting='Style'
+[preview.variants]
+Default='preview/on.webp'
+[[preview]]
+type='image'
+source='preview/still.png'
+[[preview]]
+type='gallery'
+images=['preview/on.webp','preview/other.png']
+[[preview]]
+type='video'
+source='preview/demo.mp4'
+poster='preview/poster.png'
+[[preview]]
+type='animated-comparison'
+before='preview/start.mp4'
+after='preview/end.mp4'
+[[preview]]
+type='audio'
+before='preview/original.wav'
+after='preview/effect.wav'
+[[preview]]
+type='benchmark'
+source='preview/stats.json'
+[[preview]]
+type='live'
+scene='water_1-test'
+[[preview]]
+type='runtime'
+[settings.Style]
+type='enum'
+values=['Default','Classic']
+default='Classic'
+"#;
+        let manifest = Manifest::parse(Path::new("A.toml"), &format!("{PREVIEW_PLUGIN}{text}")).unwrap();
+        assert!(matches!(&manifest.previews[0], Preview::Comparison { before, after } if before == "preview/off.png" && after == "preview/on.webp"));
+        assert!(matches!(&manifest.previews[1], Preview::Variants { setting, variants } if setting == "Style" && variants["Default"] == "preview/on.webp"));
+        assert!(matches!(&manifest.previews[8], Preview::Live { scene } if scene == "water_1-test"));
+        assert!(matches!(manifest.previews[9], Preview::Runtime));
+        assert_eq!(manifest.preview_assets(), BTreeSet::from([
+            "preview/off.png", "preview/on.webp", "preview/still.png", "preview/other.png", "preview/demo.mp4",
+            "preview/poster.png", "preview/start.mp4", "preview/end.mp4", "preview/original.wav", "preview/effect.wav", "preview/stats.json",
+        ]));
+    }
+
+    #[test]
+    fn previews_reject_bad_fields_paths_and_references() {
+        let settings = "[settings.Style]\ntype='enum'\nvalues=['One']\ndefault='One'\n[settings.N]\ntype='int'\ndefault=1\n";
+        for entry in [
+            "type='unknown'", "type='image'", "type='image'\nsource='preview/a.png'\nposter='preview/a.png'",
+            "type='runtime'\nsource='../game.log'",
+            "type='image'\nsource='preview/../a.png'", "type='image'\nsource='preview/a/b.png'",
+            "type='image'\nsource='preview/a\\b.png'", "type='image'\nsource='preview/a.b.png'",
+            "type='image'\nsource='C:/a.png'", "type='image'\nsource='preview/a.mp4'",
+            "type='image'\nsource='preview/nUl.png'", "type='video'\nsource='preview/COM1.mp4'",
+            "type='gallery'\nimages=[]", "type='gallery'\nimages=['preview/a.png',1]",
+            "type='video'\nsource='preview/a.mp4'\nposter='preview/a.mp4'", "type='audio'\nbefore='preview/a.wav'",
+            "type='live'\nscene='water/01'", "type='live'\nscene=''", "type='live'\nscene='é'",
+            "type='variants'\nsetting='Style'\nvariants={}", "type='variants'\nsetting='Style'\nvariants={Two='preview/a.png'}",
+            "type='variants'\nsetting='N'\nvariants={One='preview/a.png'}", "type='variants'\nsetting='Missing'\nvariants={One='preview/a.png'}",
+        ] {
+            let text = format!("{PREVIEW_PLUGIN}{settings}[[preview]]\n{entry}\n");
+            let why = Manifest::parse(Path::new("A.toml"), &text).unwrap_err();
+            assert!(why.starts_with("preview[1]:"), "{entry}: {why}");
+        }
+        for len in [80, 81] {
+            let text = format!("{PREVIEW_PLUGIN}[[preview]]\ntype='live'\nscene='{}'", "x".repeat(len));
+            assert_eq!(Manifest::parse(Path::new("A.toml"), &text).is_ok(), len == 80);
+        }
     }
 
     #[test]

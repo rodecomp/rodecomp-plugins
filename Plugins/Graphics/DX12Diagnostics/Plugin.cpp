@@ -5,6 +5,8 @@
 //     marks a clean session. A dedicated worker captures faults and optional timed-out renderer work.
 //   - Validation and isolation settings are applied before device creation. The diagnostic sink supplies
 //     borrowed partial devices, GPU events and optional texture lifetime events without frame callbacks.
+// Restart-only: its validation, DRED and isolation settings reach RendererDX12 before the device is created at startup,
+// and it installs the process's crash filter.
 #include "RoPlugin.h"
 #include "RendererDX12Api.h"
 #include "Client/Application/UnhandledExceptionHandler.h"

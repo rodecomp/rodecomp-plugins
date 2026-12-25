@@ -1,4 +1,9 @@
 name = "GuildFlags"
 category = "Interface"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Restores the waving animation of the War of Emperium guild flags."
+
+[[preview]]
+type = "live"
+scene = "interface"

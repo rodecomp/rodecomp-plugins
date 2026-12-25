@@ -1,10 +1,15 @@
 name = "CompanionSkills"
 category = "Character"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Which skills count as homunculus, mercenary or player support skills comes from Lua (Lua Files\\SkillInfoz\\SkillType and SkillType_F, which define IsHomunSkill / IsMercenarySkill / IsPlayerSkill) instead of the client's fixed id ranges."
 
+[[preview]]
+type = "live"
+scene = "character_hud"
+
 [dependencies]
-LuaFiles = "^1.0.0"
+LuaFiles = "^1.3.0"
 
 [settings.HomunSkills]
 type = "bool"

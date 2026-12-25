@@ -9,6 +9,7 @@
 // whose "<name>.kafra" exists is kept: KafraArchives opens the .kafra in its place.
 // The game opens archives with CreateFileA, so a listed archive is handed to it in the ANSI code page or, when its
 // path has a character that code page lacks, as its 8.3 short name; an archive with neither is skipped and logged.
+// Restart-only: its hook acts on WinMain's one PakRegistry::Add("data.grf") at startup, and the archives it added cannot be removed from the game's archive list.
 #include "RoPlugin.h"
 
 #include "Archive/PakRegistry.h"

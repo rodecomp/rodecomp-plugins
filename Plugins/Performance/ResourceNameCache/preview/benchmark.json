@@ -1,0 +1,54 @@
+{
+ "hardware": "AMD Ryzen 9 5900X, NVIDIA GeForce RTX 3080, 64 GiB, DirectX 12 renderer (RendererDX12)",
+ "conditions": "PerfMonitor 1.7.0 summaries from 3 client runs without and 3 with ResourceNameCache 1.0.0, all other plugins identical (graphics plugins off, uncapped frames). Each run measures the same four scripted scenes in order; windows of 4 to 20 s. Before = without ResourceNameCache, after = with it. Run-to-run spread is of the same order as the difference.",
+ "measurements": [
+  {
+   "metric": "quiet scene: frames per second, mean of 3 runs",
+   "unit": "FPS",
+   "before": 16608.5,
+   "after": 16603.4
+  },
+  {
+   "metric": "quiet scene: 1% low, mean of 3 runs",
+   "unit": "FPS",
+   "before": 2558.6,
+   "after": 2456.0
+  },
+  {
+   "metric": "field with 386 dropped items: frames per second, mean of 3 runs",
+   "unit": "FPS",
+   "before": 10936.3,
+   "after": 10923.3
+  },
+  {
+   "metric": "field with 386 dropped items: 1% low, mean of 3 runs",
+   "unit": "FPS",
+   "before": 1069.1,
+   "after": 1370.4
+  },
+  {
+   "metric": "crowd of 789 actors: frames per second, mean of 3 runs",
+   "unit": "FPS",
+   "before": 2359.4,
+   "after": 2227.3
+  },
+  {
+   "metric": "crowd of 789 actors: 1% low, mean of 3 runs",
+   "unit": "FPS",
+   "before": 284.1,
+   "after": 288.8
+  },
+  {
+   "metric": "kill burst with 412 dropped items: frames per second, mean of 3 runs",
+   "unit": "FPS",
+   "before": 10140.0,
+   "after": 10987.4
+  },
+  {
+   "metric": "kill burst with 412 dropped items: 1% low, mean of 3 runs",
+   "unit": "FPS",
+   "before": 953.4,
+   "after": 1400.7
+  }
+ ]
+}

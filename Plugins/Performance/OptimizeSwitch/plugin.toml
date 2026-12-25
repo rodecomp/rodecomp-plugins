@@ -1,6 +1,7 @@
 name = "OptimizeSwitch"
 category = "Performance"
-version = "2.1.0"
+version = "2.1.1"
+unload = "restart"
 description = "Type /optimize in chat to turn performance optimizations on or off while playing and compare your frame rate. Optimizations start on; /optimize on and /optimize off set them directly. Off also gives back the game's own frame sleep that Sleep Delays removes."
 
 [dependencies]

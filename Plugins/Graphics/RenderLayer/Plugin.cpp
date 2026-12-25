@@ -15,11 +15,18 @@
 //   that renderer: a Layer<Api>.cpp and its ThirdParty/reshade sources in plugin.toml.
 //   DirectX 7 has no shaders and no reshade::api implementation.
 // - Shader compiles: ShaderCache.cpp (bytecode cache, programs prepared on a worker once the renderer is created).
+// Restart-only: ThirdPerson looks up and keeps its exports without depending on it, and its layer attaches to the
+// renderer when the game creates it at startup.
 #include "RoPlugin.h"
 
 #include "Layer.h"
 
 #include "Render/DeviceContext/DCSurface.h"
+#include "UI/GameSettings/GameSettingsUI.h"
+#include "UI/Window/UIWindowMgr.h"
+#include "UI/Window/WindowId.h"
+#include "../../System/GameControl/GameControlApi.h"
+#include <cwchar>
 
 namespace {
   using renderlayer::kName;
@@ -36,6 +43,37 @@ namespace {
   bool g_openglTried;
   bool g_openglRegistered;
   int g_backend;  // of the renderer last created
+
+  const wchar_t* switchStatus = L"DirectX 7: shader effects unavailable";
+
+  void ChooseDX9(CGameMode&, int) {
+    if (g_backend != RENDER_BACKEND_DX7) return;
+    switchStatus = L"Could not open graphics settings";
+    auto* window = g_windowMgr.LookupWindow(WID_GAMESETTINGSUI);
+    if (!window) window = g_windowMgr.EnsureWindow(WID_GAMESETTINGSUI);
+    auto* settings = static_cast<CUIGameSettingsUI*>(window);
+    if (!settings || !settings->m_tab || !settings->m_graphicsPage) return;
+    settings->m_tab->SelectIndex(3);
+    auto* api = settings->m_graphicsPage->m_graphicsApi;
+    auto* list = api->m_combo->listBox;
+    switchStatus = L"DirectX 9 unavailable";
+    int index = 0;
+    for (const auto& backend : list->data) {
+      if (backend.identity == RENDER_BACKEND_DX9) {
+        list->SelectIndex(index);
+        if (api->m_pendingBackend == RENDER_BACKEND_DX9)
+          switchStatus = L"Review Graphics settings and press Apply to restart";
+        return;
+      }
+      ++index;
+    }
+  }
+
+  const gamecontrol::PanelControl chooseRenderer = {
+    L"Select DirectX 9 in Graphics settings", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, ChooseDX9};
+  const gamecontrol::ExtensionPanel shaderPanel = {
+    L"Shader effects", L"DirectX 7 has no shaders. Review the adapter and resolution, then Apply to restart or cancel to keep DirectX 7.",
+    &chooseRenderer, 1, [](CGameMode&, wchar_t* text, unsigned size) { swprintf_s(text, size, L"%ls", switchStatus); }};
 
   struct HolderHook : RenderSystemHolder {
     CRenderer* CreateRendererDetour() {
@@ -58,6 +96,7 @@ namespace {
         g_host->Log("%s: %s", kName,
                     g_openglRegistered ? "registered with RendererCore's native world" : "OpenGL needs RendererCore 4.1.0's native world, not found");
       }
+      if (g_backend >= kBackendDX12) renderlayer::ConnectWorldSnapshots();
       CRenderer* renderer = (this->*g_createRenderer)();
       if (renderlayer::Active())
         renderlayer::WarmFor(g_backend == RENDER_BACKEND_DX9 ? reshade::api::device_api::d3d9
@@ -67,6 +106,12 @@ namespace {
       return renderer;
     }
   };
+}
+
+RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Graphics/Effects"; }
+
+RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
+  return g_backend == RENDER_BACKEND_DX7 ? &shaderPanel : nullptr;
 }
 
 bool renderlayer::Active() {

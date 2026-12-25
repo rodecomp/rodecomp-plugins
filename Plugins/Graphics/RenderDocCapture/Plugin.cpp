@@ -38,6 +38,13 @@ namespace {
   }
 }
 
+// RendererDX12 drops the frame callback (the render thread is done with it); a capture still open is ended.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  RendererDX12_RemoveAll();
+  if (g_api && g_api->IsFrameCapturing()) g_api->EndFrameCapture(nullptr, nullptr);
+  g_api = nullptr;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   HMODULE module = GetModuleHandleW(L"renderdoc.dll");
   if (!module) {

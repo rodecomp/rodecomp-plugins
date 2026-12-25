@@ -5,6 +5,7 @@
 // - CGGHashMgr::VerifyPendingFiles: CGameMode / CLoginMode check the sky map files queued in g_session.skyMapNames
 //   through the hash directly; the detour clears the queue without checking.
 // Loose files (CGGHashMgr::VerifyFile) are ReadDataFolderFirst's.
+// Restart-only: the archives the game opened at startup stay loaded, so once the hooks are gone the next read of a modified file closes the game.
 #include "RoPlugin.h"
 
 #include "Client/Session/Session.h"

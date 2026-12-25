@@ -16,7 +16,7 @@
 ?SendMsg@UICashShopWnd_Cart@@UAEHPAVUIWindow@@HHHHH@Z 6e74c933cd1a5bbc
 ?SetItemId@ITEM_INFO@@QAEXH@Z a7cb6a6ce4a94cba
 ?SetName@ITEM_INFO@@QAE_NPBD@Z 465044fa5d443411
-# source 6782109a940d62b3
+# source 9cda596d50e50b35
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABUITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@ABUITEM_INFO@@@Z fac77974c6dedd26
 @ ??$Address@P8CGameMode@@AEXPBE@Z@ro@@YAPAXP8CGameMode@@AEXPBE@Z@Z 93e56a5b52f24625
@@ -170,13 +170,14 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init f33dddbf080888aa
+@ _RoPlugin_Init 4045493a83716177
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _RtlSecureZeroMemory 6e3beda188c0c49e
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV2@H@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV3@H@ZAAP82@AEPAV3@H@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8UICashShopWnd@@AEXXZ1??_91@$BFA@AEP8CashShopHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CashShopHook@?A@@AEXXZAAP8UICashShopWnd@@AEXXZPBD@Z b0a4368afa6e68ed
-@ static:??$HookVirtual@$MP8UICashShopWnd_Cart@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8CartHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8CartHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UICashShopWnd_Cart@@AEH1HHHHH@ZPBD@Z d04c950b82bea235
+@ static:??$Hook@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8GameModeHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV2@H@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AEPAVUIWindow@@H@ZP8WindowMgrHook@?A@@AEPAV3@H@ZAAP82@AEPAV3@H@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8UICashShopWnd@@AEXXZ1??_91@$BFA@AEP8CashShopHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CashShopHook@?A@@AEXXZAAP8UICashShopWnd@@AEXXZPBD@Z 24e7a9e712497bbb
+@ static:??$HookVirtual@$MP8UICashShopWnd_Cart@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8CartHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8CartHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UICashShopWnd_Cart@@AEH1HHHHH@ZPBD@Z 8bb91bcbfcfc142c
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?EnsureWindowDetour@WindowMgrHook@?A@@QAEPAVUIWindow@@H@Z 0b502b9dde2afae3
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

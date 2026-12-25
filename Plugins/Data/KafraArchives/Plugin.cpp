@@ -25,6 +25,7 @@
 //   its .kafra exists, the detour skips the updater (a .kafra is not patched in place).
 // Rebuilt pictures and sounds are not byte for byte Gravity's, so RagHash would reject them and close the game:
 // AllowModifiedGrfs, a dependency, accepts them. Archives stay open until the game exits, as GRFs do.
+// Restart-only: the .kafra archives opened at startup stay in the game's archive list and can only be read through this plugin's hooks.
 #include "RoPlugin.h"
 
 #include "Archive/GPak.h"

@@ -331,6 +331,8 @@ struct Hook : CMode {
     auto* game=g_modeMgr.GetGameMode();
     if(!game || game!=static_cast<CMode*>(this) || !game->scene || !game->scene->ground || !game->scene->terrain || !game->camera) return;
     modeldebug::Frame(*game);
+    static const bool preview = GetEnvironmentVariableW(L"RO_PREVIEW_PRIVATE_REPLAY", nullptr, 0) != 0;
+    if (preview && overlay.layer == Off) overlay = {Water, 0, 0, 6, true, game->MapName()};
     static bool held=false;
     const bool down=(GetAsyncKeyState(VK_F8)&GetAsyncKeyState(VK_CONTROL)&GetAsyncKeyState(VK_SHIFT)&0x8000)!=0;
     if(down && !held) {
@@ -347,11 +349,12 @@ struct Hook : CMode {
     static uint16_t indices[25*25*4*6];
     int count=0;
     float sun[3]; enhanced::GraphicsCore_SunTowards(sun,-0.55f);
+    const Terrain terrain;
     for(int y=std::max(0,cy/2-overlay.radius);y<=std::min(g.height-1,cy/2+overlay.radius);++y)
       for(int x=std::max(0,cx/2-overlay.radius);x<=std::min(g.width-1,cx/2+overlay.radius);++x) {
         const auto& cell=g.cells[y*g.width+x];
         if(!cell.top) continue;
-        const auto* patch=TerrainFor(cell.top);
+        const auto* patch=terrain(cell.top);
         const int n=patch?patch->divisions:1;
         for(int j=0;j<4;++j) {
           const int a=x*2+(j&1), b=y*2+(j>>1);
@@ -413,6 +416,11 @@ struct Hook : CMode {
 };
 }
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionV2* GameControl_GetExtensionV2() { return &extension; }
+// Removes the inspector window and the GameControl panel; overlays only draw from the hook the host removes.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  modeldebug::Uninstall();
+  gamecontrol::GameControl_RemoveAll();
+}
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return modeldebug::Install(host) &&
          ro::Hook(host,&CMode::DrawFadeIn,&Hook::Draw,original,kName) &&

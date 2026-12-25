@@ -1,8 +1,12 @@
 name = "TextWidthCache"
 category = "Performance"
-version = "1.4.0"
+version = "1.6.0"
+unload = "live"
 libs = ["gdi32.lib"]
 description = "Remembers how wide and how tall each piece of interface text is, instead of asking Windows again every time it is measured. The name over the character under the mouse is measured on every frame, and a crowd of monsters talking at once measures hundreds of lines in one frame; text looks exactly the same."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

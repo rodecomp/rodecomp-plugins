@@ -5,7 +5,7 @@
 ?InitWorld@CWorld@@QAEXXZ 3995c727327d4124
 ?LoadMapEffects@CWorld@@QAEXXZ 3279ab2ddd419c89
 ?WaterLevel@GroundGeometry@@QBEMHH@Z 857ad9398501a031
-# source 8c578b205d8c8abb
+# source 4356c6231293090d
 @ ??$<move>@AAU?$pair@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBVCTexture@@_N@std@@@std@@@std@@@std@@_N@std@@@@YA$$QAU?$pair@V?$_List_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBVCTexture@@_N@std@@@std@@@std@@@std@@_N@std@@AAU01@@Z 93e56a5b52f24625
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAPAU?$_List_node@U?$pair@QBUGroundQuad@@UTerrainPatch@@@std@@PAX@std@@_N$0A@@?$pair@PAU?$_List_node@U?$pair@QBUGroundQuad@@UTerrainPatch@@@std@@PAX@std@@_N@std@@QAE@AAPAU?$_List_node@U?$pair@QBUGroundQuad@@UTerrainPatch@@@std@@PAX@1@$$QA_N@Z 2421e4d885bb61de
@@ -581,14 +581,15 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 6b5fa3cc811cd53c
+@ _RoPlugin_Init e78ddfad7286a82f
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _SmoothTerrain_PatchV2 c6b25e54b5417da9
 @ _ceilf 3f7ca043c092eda6
 @ _fabsf 840e1bbeeb6ca6a6
 @ _sqrtf dd880696cdb4c048
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8GroundGeometry@@AEXPBMABUGroundQuad@@_N@ZP8GroundHook@?A@@AEX012@Z@ro@@YA_NPBURoHostApi@@P8GroundGeometry@@AEXPBMABUGroundQuad@@_N@ZP8GroundHook@?A@@AEX123@ZAAP82@AEX123@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CWorld@@AEXXZP8WorldHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8GroundGeometry@@AEXPBMABUGroundQuad@@_N@ZP8GroundHook@?A@@AEX012@Z@ro@@YA_NPBURoHostApi@@P8GroundGeometry@@AEXPBMABUGroundQuad@@_N@ZP8GroundHook@?A@@AEX123@ZAAP82@AEX123@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$count_if@V?$_Vector_iterator@V?$_Vector_val@U?$_Simple_types@E@std@@@std@@@std@@V<lambda_2>@?1??Build@?A@@YAXABVCWorld@@@Z@@std@@YAHV?$_Vector_iterator@V?$_Vector_val@U?$_Simple_types@E@std@@@std@@@0@0V<lambda_2>@?1??Build@?A@@YAXABVCWorld@@@Z@@Z 455bf64e7e18f081
 @ static:??0<lambda_1>@?1??Build@?A@@YAXABVCWorld@@@Z@QAE@ABMABH2AAV?$vector@EV?$allocator@E@std@@@std@@@Z ca64691c41e3d3d9
 @ static:??0<lambda_1>@?1??Relight@?A@@YAXAAUGroundVertex@@MM@Z@QAE@AAM1@Z bd32e9d837d43420

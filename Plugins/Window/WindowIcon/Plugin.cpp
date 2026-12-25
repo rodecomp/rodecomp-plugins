@@ -6,6 +6,7 @@
 //   LoadIconA(123) finds nothing (WARP RestoreIcon).
 // - Icon a path: the icon loaded from that .ico file (WARP CustomIcon); if it cannot be loaded, the window keeps the
 //   game's own icon and the failure is logged.
+// Loaded into a running game, it sets the icon of the window that is already open; unloading puts the game's icons back.
 #include "RoPlugin.h"
 
 #include "Client/Application/ApplicationWindow.h"
@@ -19,6 +20,16 @@ namespace {
   const wchar_t* g_icon;  // absolute path or empty, host-owned, valid for the life of the process
   const char* g_iconName;  // the same path in UTF-8, for the log
 
+  // One icon size: ours, and what the window class and the main window had.
+  struct Icon {
+    int metric, classIndex, windowIndex;
+    HICON own;
+    LONG_PTR classIcon;
+    LPARAM windowIcon;
+  };
+  Icon g_icons[] = {{SM_CXICON, GCLP_HICON, ICON_BIG}, {SM_CXSMICON, GCLP_HICONSM, ICON_SMALL}};
+  bool g_applied;  // to the main window, which is always the first
+
   HICON LoadWindowIcon(int sizeMetric) {
     const int size = GetSystemMetrics(sizeMetric);
     if (*g_icon) {
@@ -30,27 +41,41 @@ namespace {
     return static_cast<HICON>(LoadImageA(self, MAKEINTRESOURCEA(123), IMAGE_ICON, size, size, 0));
   }
 
+  void SetIcons(HWND window) {
+    for (Icon& icon : g_icons) {
+      if (!icon.own && !(icon.own = LoadWindowIcon(icon.metric))) {
+        continue;
+      }
+      const LONG_PTR classIcon = SetClassLongPtrA(window, icon.classIndex, reinterpret_cast<LONG_PTR>(icon.own));
+      const LPARAM windowIcon = SendMessageA(window, WM_SETICON, icon.windowIndex, reinterpret_cast<LPARAM>(icon.own));
+      if (!g_applied) {
+        icon.classIcon = classIcon;
+        icon.windowIcon = windowIcon;
+      }
+    }
+    if (!g_icons[0].own && !g_icons[1].own) {
+      g_host->Log("%s: cannot load icon %s", kName, *g_icon ? g_iconName : "123 (built-in)");
+    }
+    g_applied = true;
+  }
+
   HWND WINAPI CreateWindowWithIcon(DWORD extendedStyle, LPCSTR className, LPCSTR title, DWORD style, int x, int y,
                                    int width, int height, HWND parent, HMENU menu, HINSTANCE instance, LPVOID parameter) {
     HWND window = g_original(extendedStyle, className, title, style, x, y, width, height, parent, menu, instance, parameter);
-    if (!window || className != g_windowName) {
-      return window;
-    }
-    HICON big = LoadWindowIcon(SM_CXICON);
-    HICON small = LoadWindowIcon(SM_CXSMICON);
-    if (!big && !small) {
-      g_host->Log("%s: cannot load icon %s", kName, *g_icon ? g_iconName : "123 (built-in)");
-      return window;
-    }
-    if (big) {
-      SetClassLongPtrA(window, GCLP_HICON, reinterpret_cast<LONG_PTR>(big));
-      SendMessageA(window, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
-    }
-    if (small) {
-      SetClassLongPtrA(window, GCLP_HICONSM, reinterpret_cast<LONG_PTR>(small));
-      SendMessageA(window, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small));
+    if (window && className == g_windowName) {
+      SetIcons(window);
     }
     return window;
+  }
+}
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  for (Icon& icon : g_icons) {
+    if (icon.own) {
+      SetClassLongPtrA(hWnd, icon.classIndex, icon.classIcon);
+      SendMessageA(hWnd, WM_SETICON, icon.windowIndex, icon.windowIcon);
+      DestroyIcon(icon.own);
+    }
   }
 }
 
@@ -63,5 +88,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_icon = host->SettingPath(kName, "Icon");
   g_iconName = host->SettingString(kName, "Icon");
   host->Log("%s: icon %s", kName, *g_icon ? g_iconName : "built-in");
-  return ro::HookSystem(host, "user32.dll", "CreateWindowExA", &CreateWindowWithIcon, g_original, kName);
+  if (!ro::HookSystem(host, "user32.dll", "CreateWindowExA", &CreateWindowWithIcon, g_original, kName)) {
+    return false;
+  }
+  if (hWnd) {  // the game is running: its window is open
+    SetIcons(hWnd);
+  }
+  return true;
 }

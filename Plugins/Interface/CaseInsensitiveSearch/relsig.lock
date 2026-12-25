@@ -12,7 +12,7 @@
 ?SendMsg@UICashShopWnd@@UAEHPAVUIWindow@@HHHHH@Z dc9958b581982e69
 ?Text@UIEditCtrl@@QAEPBDXZ 732e8d2572078e9d
 ?UpdateItemNames@UIItemStoreFindWnd@@QAE_NXZ 68407a693fc20348
-# source 8382e6fe2f8806ae
+# source 60e25acda4500347
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABUITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@ABUITEM_INFO@@@Z fac77974c6dedd26
 @ ??$?0UITEM_INFO@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@UITEM_INFO@@PAX@std@@@1@$$QAUITEM_INFO@@@Z fac77974c6dedd26
@@ -219,10 +219,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 3aa67bfeb3d8730e
+@ _RoPlugin_Init 74b4ac7b78ee251c
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N1@ZAAP82@AE_N1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8UICashShopWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8CashShopHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8CashShopHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UICashShopWnd@@AEH1HHHHH@ZPBD@Z 510188077f3aa733
+@ static:??$Hook@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8UIItemStoreFindWnd@@AE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@ZP8FindWndHook@?A@@AE_N1@ZAAP82@AE_N1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8UICashShopWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8CashShopHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8CashShopHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UICashShopWnd@@AEH1HHHHH@ZPBD@Z a1ce70df09a6c459
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?FilterByNameDetour@FindWndHook@?A@@QAE_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z a2bc011c6c1a26e5
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

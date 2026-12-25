@@ -527,6 +527,14 @@ namespace recorder {
     if (g.thread) WaitForSingleObject(g.thread, milliseconds);
   }
 
+  void Finish() {
+    Stop();
+    if (!g.thread) return;
+    WaitForSingleObject(g.thread, INFINITE);
+    CloseHandle(g.thread);
+    g.thread = nullptr;
+  }
+
   bool Busy() {
     AcquireSRWLockShared(&g.lock);
     const bool busy = g.status.state == State::Recording || g.status.state == State::Saving;

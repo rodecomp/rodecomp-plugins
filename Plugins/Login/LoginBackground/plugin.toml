@@ -1,4 +1,9 @@
 name = "LoginBackground"
 category = "Login"
-version = "1.0.1"
+version = "1.1.0"
+unload = "live"
 description = "Draws the official login screen overlay (logo panels and background layout) on every service type."
+
+[[preview]]
+type = "live"
+scene = "login"

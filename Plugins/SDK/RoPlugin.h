@@ -14,6 +14,19 @@
 // which runs from the exe's entry point, before the CRT and the exe's static constructors: install replacements
 // there, touch no exe global. Returning false disables the plugin and every plugin that depends on it.
 //
+// Unloading (API 8). A plugin whose manifest says `unload = "live"` also exports
+//     extern "C" __declspec(dllexport) void RoPlugin_Shutdown(const RoHostApi* host);
+// and can then be unloaded and loaded again while the game runs (the preview worker switches plugins this way).
+// The host calls it on the game thread between frames, after every dependent has been unloaded. It must leave the
+// game as if the plugin had never loaded: unregister from base plugins, stop its threads, remove window subclasses,
+// free GPU and other resources, and put back every exe global and object field it changed. The host then removes
+// all of the plugin's Hook/HookSystem/Replace registrations and frees the DLL. A later load calls RoPlugin_Init again
+// with the game running (exe globals are initialised then), so a live plugin must not depend on running before the
+// CRT. `unload = "restart"` (the default) plugins are never unloaded; switching them needs a new process. State
+// `unload = "restart"` explicitly and give the reason in Plugin.cpp's header comment ("Restart-only: ...").
+// Never keep another plugin's export (GetProcAddress result, a function-local static) unless that plugin is a
+// declared dependency: a live one can be unloaded and its address reused. Look it up again on each use instead.
+//
 // Manifests, settings and dependencies. Every plugin has Plugins/<Category>/<Name>/plugin.toml (TOML 1.0):
 //     name = "MyEffects"
 //     category = "Graphics"
@@ -69,12 +82,14 @@
 //       RoPluginHost <host version> api <N> pid <pid> started <YYYY-MM-DDTHH:MM:SS> exe <exe file name>
 //       <name> <version> <state> <reason> <dependency>=<resolved version>[,...]
 //     state: loaded | disabled | failed-init | failed-load | refused (DLL without manifest, version `-`) | off |
-//     pending (resolved, not initialised yet); reason is the log wording, empty when loaded.
+//     pending (resolved, not initialised yet) | unloaded (API 8: was loaded, then unloaded); reason is the log
+//     wording, empty when loaded.
 #ifndef RAGEXE_PLUGIN_SDK_ROPLUGIN_H
 #define RAGEXE_PLUGIN_SDK_ROPLUGIN_H
 
 #include <cstdint>
 #include <cstring>
+#include <windows.h>
 
 // Fields are only ever appended; check `version` before using one added after version 1.
 struct RoHostApi {
@@ -96,6 +111,8 @@ struct RoHostApi {
   // to continue: the previous plugin's detour, or the original function. Several plugins may hook one function; the
   // last hooked runs first. A detour that does not call `*original` skips every detour hooked before it and the
   // original. False (and a log line) under the same conditions as Replace, or when `target` is replaced.
+  // `original` must be the plugin's own lasting slot (a global), never a temporary: when a detour behind this one is
+  // unloaded (API 8), the host rewrites `*original` so the chain skips it.
   bool (*Hook)(void* target, const void* detour, void** original, const char* plugin);
   // Version 5. Hook, for `function` exported by the loaded system DLL `module` (e.g. "kernel32.dll",
   // "CreateMutexA"). The exception to hooking exe functions: only for behaviour the exe inlines where no exe hook
@@ -115,9 +132,17 @@ struct RoHostApi {
   // folder name works. SettingString/SettingItem give the same path in UTF-8, for logs only (the A APIs read ANSI).
   const wchar_t* (*SettingPath)(const char* plugin, const char* key);
   const wchar_t* (*SettingPathItem)(const char* plugin, const char* key, int index);
+  // Version 8. Make the loaded set equal `names` (comma separated, every dependency listed too), re-reading the
+  // manifests and settings from the plugins folder first. Call only from the game thread, between frames, and never
+  // from a plugin that is itself unloaded by the call. Plugins leaving the set are unloaded (dependents first), new ones
+  // loaded in dependency order. False when a plugin that would have to change is `unload = "restart"`: nothing is
+  // changed then, and the caller must start a new process. Each step is logged and status.txt is rewritten.
+  // As at startup, the new plugins' hooks take effect together once all have loaded, not while RoPlugin_Init runs. If
+  // they cannot be enabled, the new plugins are unloaded again and the result is false.
+  bool (*SetPlugins)(const char* names);
 };
 
-constexpr std::uint32_t RoHostApiVersion = 7;
+constexpr std::uint32_t RoHostApiVersion = 8;
 
 namespace ro {
   // Address of a member function, e.g. ro::Address(&RenderSystemHolder::Initialize): the import thunk of
@@ -141,12 +166,8 @@ namespace ro {
       host->Log("%s: needs RoPluginHost API 4 for Hook, found %u", plugin, host->version);
       return false;
     }
-    void* next = nullptr;
-    if (!host->Hook(Address(target), Address(static_cast<Target>(detour)), &next, plugin)) {
-      return false;
-    }
-    std::memcpy(&original, &next, sizeof(next));
-    return true;
+    // The host keeps &original: when a detour chained behind this one is removed, it rewrites `original` in place.
+    return host->Hook(Address(target), Address(static_cast<Target>(detour)), reinterpret_cast<void**>(&original), plugin);
   }
 
   // The exe function a virtual's member pointer designates. Never defined in C++: the address of `target` is a
@@ -173,13 +194,8 @@ namespace ro {
       host->Log("%s: needs RoPluginHost API 4 for Hook, found %u", plugin, host->version);
       return false;
     }
-    void* next = nullptr;
-    if (!host->Hook(const_cast<char*>(&VirtualTarget<Member>::target), Address(static_cast<Target>(detour)), &next,
-                    plugin)) {
-      return false;
-    }
-    std::memcpy(&original, &next, sizeof(next));
-    return true;
+    return host->Hook(const_cast<char*>(&VirtualTarget<Member>::target), Address(static_cast<Target>(detour)),
+                      reinterpret_cast<void**>(&original), plugin);
   }
 
   // Typed Hook of a function C++ cannot take the address of (a constructor), found by its decorated name
@@ -198,12 +214,7 @@ namespace ro {
       host->Log("%s: no exe function named %s", plugin, decorated);
       return false;
     }
-    void* next = nullptr;
-    if (!host->Hook(target, Address(static_cast<Target>(detour)), &next, plugin)) {
-      return false;
-    }
-    std::memcpy(&original, &next, sizeof(next));
-    return true;
+    return host->Hook(target, Address(static_cast<Target>(detour)), reinterpret_cast<void**>(&original), plugin);
   }
 
   // Typed HookSystem (API v5): `detour` must have the system function's exact type, which the declaration from
@@ -216,15 +227,31 @@ namespace ro {
       host->Log("%s: needs RoPluginHost API 5 for HookSystem, found %u", plugin, host->version);
       return false;
     }
-    void* next = nullptr;
-    if (!host->HookSystem(module, function, reinterpret_cast<const void*>(detour), &next, plugin)) {
-      return false;
-    }
-    original = reinterpret_cast<Function>(next);
-    return true;
+    return host->HookSystem(module, function, reinterpret_cast<const void*>(detour), reinterpret_cast<void**>(&original),
+                            plugin);
   }
 }
 
 #define RO_PLUGIN_EXPORT extern "C" __declspec(dllexport)
+
+namespace ro {
+  // For bases that remember which plugin registered something: the DLL holding `returnAddress` (pass
+  // _ReturnAddress()). A one-line RoPlugin_Shutdown such as `{ GraphicsCore_RemoveAll(); }` compiles to a tail jump,
+  // so the return address is then inside the host: the host reports the plugin it is shutting down instead.
+  inline HMODULE CallerModule(void* returnAddress) {
+    HMODULE module = nullptr;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       static_cast<const char*>(returnAddress), &module);
+    static const HMODULE host = GetModuleHandleA("RoPluginHost.dll");
+    if (module && module == host) {
+      using Unloading = HMODULE (*)();
+      static const auto unloading = reinterpret_cast<Unloading>(GetProcAddress(host, "RoHost_UnloadingModule"));
+      if (unloading) {
+        if (const HMODULE plugin = unloading()) return plugin;
+      }
+    }
+    return module;
+  }
+}
 
 #endif

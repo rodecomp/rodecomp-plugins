@@ -4,6 +4,98 @@
 # Every language file has the same keys (the tests check it); a missing key falls back to this file.
 
 # ---- shared ----
+preview.title=Preview
+preview.image=Image
+preview.comparison=Before / After
+preview.gallery=Gallery
+preview.variants=Variants
+preview.before=Before
+preview.after=After
+preview.previous=Previous
+preview.next=Next
+preview.close=Close
+preview.reset=Reset view
+preview.pixels=Actual pixels
+preview.zoom_in=Zoom in
+preview.zoom_out=Zoom out
+preview.loading=Loading image…
+preview.error=Could not load {file}: {error}
+preview.mismatch=Comparison images must have identical dimensions.
+preview.missing=No image for this setting value.
+preview.retry=Retry
+preview.compare_hint=Drag the divider, double-click to reset, or hold Shift to see the original.
+
+preview.video=Video
+preview.animated=Animated comparison
+preview.audio=Audio
+preview.benchmark=Performance
+preview.hardware=Hardware
+preview.conditions=Test conditions
+preview.metric=Metric
+preview.invalid_benchmark=Invalid benchmark data (maximum 64 KiB).
+preview.play_original=Play original
+preview.play_modified=Play modified
+preview.stop=Stop
+preview.play=Play
+preview.pause=Pause
+preview.loop=Loop
+preview.video_decoder=Install FFmpeg (ffmpeg and ffprobe) on PATH, then retry.
+preview.video_invalid=Cannot decode this MP4. Use a valid video up to 1920 × 1920, at most 2,073,600 pixels.
+
+preview.restart=Restart
+
+preview.rotation=Rotation
+preview.distance=Distance
+preview.tilt=Tilt
+
+preview.temporary=Preview only. Changes are not saved.
+preview.refresh=Restart to apply
+preview.discard=Discard changes
+preview.login=Login preview
+preview.stopping=Stopping
+preview.ready=Live
+preview.runtime=Last game session
+preview.settings_read=Settings read at startup
+preview.init=Initialization
+preview.hooks=Hooks
+preview.replacements=Replacements
+preview.runtime_hint=Recorded by the game at startup. Unsaved changes are not included.
+preview.starting=Starting
+
+preview.defaults=Compare defaults
+preview.restore=Restore edits
+
+preview.unknown_scene=Unknown scene: {scene}
+preview.start_error=Could not start the preview: {error}
+preview.missing_plugin=Missing or invalid preview plugin: {name}
+preview.control_timeout=Preview controls timed out.
+preview.protocol=Preview command rejected. Update the client and the manager together.
+preview.no_log=No diagnostic information available.
+preview.exit=Preview stopped ({status}). {reason}
+preview.window_timeout=No embedded game window. Check that PreviewScene is installed.
+preview.switch_failed=The preview could not switch plugins in place. Restarting it.
+preview.scene_timeout=The scene did not load in time.
+preview.unsupported=Live previews require Windows and the matched preview plugins.
+preview.input=Could not activate preview controls.
+preview.selection=Invalid preview plugin selection.
+preview.path=Select a game executable with an absolute path.
+
+preview.lab=Studio
+preview.meadow=Grass
+preview.pool=Pool
+preview.torch=Torch
+preview.combat=Combat
+
+preview.scene=Scene
+preview.adjust=Settings
+preview.camera=Camera controls
+preview.gestures=Drag to rotate · Right-drag to move · Scroll to zoom
+preview.game_controls=Click the scene to use the game's own mouse and keys
+preview.look_controls=Click to look around · Esc to release the mouse
+
+preview.prewarm=Automatic live previews
+preview.prewarm_hint=Show the selected plugin in the game client after a short delay. Turn off to use static media only.
+
 common.cancel=Cancel
 common.close_game_first=Close the game first
 common.close_game_first_long=Close the game first: plugins can't change while it runs.

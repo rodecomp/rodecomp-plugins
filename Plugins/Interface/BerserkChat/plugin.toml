@@ -1,4 +1,9 @@
 name = "BerserkChat"
 category = "Interface"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Lets you chat on every channel while Berserk is active; only the client-side block is removed, the server may still drop the message."
+
+[[preview]]
+type = "live"
+scene = "interface"

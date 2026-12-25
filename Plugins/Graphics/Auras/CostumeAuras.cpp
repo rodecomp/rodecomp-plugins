@@ -11,6 +11,7 @@
 // While an actor wears one of them (CGameActor::SetHatEffect on, its GetHatEffectID result in 1325-1346), its own
 // max-level aura is hidden as WARP's patch does: ResetJobEffects removes it and UpdateMaxLevelAura does nothing for
 // that actor. When the costume aura comes off, UpdateMaxLevelAura runs again to restore it.
+// Loaded into a running game, the allocators are added at once. Unloading deletes them and every effect they made.
 #include "CostumeAuras.h"
 
 #include "Client/Mode/CGameMode.h"
@@ -30,6 +31,7 @@
 #include <vector>
 #include <cstdint>
 #include <unordered_set>
+#include <utility>
 
 #include "Client/Session/Session.h"
 #include "Contents/Actors/GameActor.h"
@@ -453,29 +455,34 @@ namespace {
     int classIndex;
   };
 
+  std::vector<std::pair<int, CAllocator*>> g_allocators;  // those added to the game's list
+
   template <class Effect>
   bool Register(EffectLists& lists, int id, int classIndex) {
     CAllocator* allocator = new (std::nothrow) CostumeAuraAllocator<Effect>(classIndex);
     if (allocator == nullptr) {
       return false;
     }
-    if (!lists.RegisterAllocator(id, allocator)) {
+    if (lists.RegisterAllocator(id, allocator)) {
+      g_allocators.emplace_back(id, allocator);
+    } else {
       delete allocator;  // id already taken, e.g. by a newer rodecomp: keep the game's
+    }
+    return true;
+  }
+
+  bool RegisterAll(EffectLists& lists) {
+    for (int index = 0; index < kClassCount; ++index) {
+      if (!Register<CostumeAura99>(lists, kFirst99 + index, index) || !Register<CostumeAura160>(lists, kFirst160 + index, index)) {
+        return false;
+      }
     }
     return true;
   }
 
   struct EffectListsHook : EffectLists {
     bool RegisterAllocatorsDetour() {
-      if (!(this->*g_registerAllocators)()) {
-        return false;
-      }
-      for (int index = 0; index < kClassCount; ++index) {
-        if (!Register<CostumeAura99>(*this, kFirst99 + index, index) || !Register<CostumeAura160>(*this, kFirst160 + index, index)) {
-          return false;
-        }
-      }
-      return true;
+      return (this->*g_registerAllocators)() && RegisterAll(*this);
     }
   };
 
@@ -512,5 +519,30 @@ namespace {
 bool InstallCostumeAuras(const RoHostApi* host) {
   return ro::Hook(host, &EffectLists::RegisterAllocators, &EffectListsHook::RegisterAllocatorsDetour, g_registerAllocators, kName) &&
          ro::Hook(host, &CGameActor::SetHatEffect, &ActorHook::SetHatEffectDetour, g_setHatEffect, kName) &&
-         ro::Hook(host, &CGameActor::UpdateMaxLevelAura, &ActorHook::UpdateMaxLevelAuraDetour, g_updateMaxLevelAura, kName);
+         ro::Hook(host, &CGameActor::UpdateMaxLevelAura, &ActorHook::UpdateMaxLevelAuraDetour, g_updateMaxLevelAura, kName) &&
+         (g_effectMgr == nullptr || RegisterAll(*g_effectMgr));  // set once the game is running
+}
+
+void RemoveCostumeAuras() {
+  g_wearing.clear();
+  if (g_effectMgr == nullptr || g_allocators.empty()) {
+    return;
+  }
+  std::vector<CEffect*> effects;
+  for (const auto& [id, allocator] : g_allocators) {
+    for (const auto& entry : g_effectMgr->active) {
+      for (CEffect* effect : entry.second) {
+        if (effect->id == id) {
+          effects.push_back(effect);
+        }
+      }
+    }
+    g_effectMgr->allocators.erase(id);
+    delete allocator;
+  }
+  g_allocators.clear();
+  for (CEffect* effect : effects) {
+    g_effectMgr->Retire(effect, 1);
+  }
+  g_effectMgr->ClearRetired();
 }

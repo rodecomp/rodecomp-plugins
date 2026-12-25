@@ -10,8 +10,13 @@
 // GetLayerPriority) and DrawQueuedLayers draws them in key order, the last on top. After the original queues the
 // shield layer's quad, the detour moves that entry to a key range above every other, so the shield is drawn last
 // (NEMO MoveShieldToTop, which nudged its depth instead). The Lua table loading above runs whatever this setting is.
+extern "C" {
+#include "../ThirdParty/lua/src/lua.h"
+}
+
 #include "RoPlugin.h"
 #include "LuaFilesApi.h"
+#include <windows.h>
 
 #include "Client/Session/Session.h"
 #include "Script/LuaScript.h"
@@ -33,6 +38,19 @@ namespace {
   bool (CSession::*g_hasJobShieldSprite)(int, int) const;
   std::string (CSession::*g_getRobeName)(unsigned);
 
+  // Previews run without the server's ShieldTable: skip calls that would raise LuaScript's error box there.
+  // Normal play keeps the original unconditional calls.
+  const bool g_preview = GetEnvironmentVariableW(L"RO_PREVIEW_PRIVATE_REPLAY", nullptr, 0) != 0;
+  bool Defined(LuaScript* script, const char* function) {
+    if (!g_preview) return true;
+    lua_State* state = script->GetState();
+    if (!state) return false;
+    lua_getglobal(state, function);
+    const bool defined = lua_isfunction(state, -1);
+    lua_pop(state, 1);
+    return defined;
+  }
+
   bool IsCustom(const CSession* session, int type) {
     return type >= kFirstCustom && session->m_hotkeyScript && type < session->m_hotkeyScript->GlobalInteger("Max_Shield");
   }
@@ -40,7 +58,8 @@ namespace {
   struct SessionHook : CSession {
     int GetItemDescription40(int id) {
       int type = 0;
-      if (this->m_hotkeyScript && this->m_hotkeyScript->Call("GetShieldID", "d>d", id, &type) && type != 0) {
+      if (this->m_hotkeyScript && Defined(this->m_hotkeyScript, "GetShieldID") &&
+          this->m_hotkeyScript->Call("GetShieldID", "d>d", id, &type) && type != 0) {
         return type;
       }
       return (this->*g_getItemDescription40)(id);
@@ -103,6 +122,9 @@ namespace {
     }
   };
 }
+
+// Hooks are removed by the host; the Lua rules are removed from LuaFiles.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { LuaFiles_RemoveAll(); }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version >= 6 && host->SettingBool(kName, "ShieldOnTop") &&

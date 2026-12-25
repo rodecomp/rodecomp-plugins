@@ -1,4 +1,9 @@
 name = "FixWheelZoom"
 category = "Camera"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Makes every turn of the mouse wheel zoom the camera (or tilt it with Shift): the game ignores many wheel notches, especially at high frame rates or when spinning the wheel quickly."
+
+[[preview]]
+type = "live"
+scene = "plaza"

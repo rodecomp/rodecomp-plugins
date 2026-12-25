@@ -3,11 +3,11 @@
 ?GetRenderSystemHolder@@YAPAURenderSystemHolder@@XZ 3297fe2a6f2da39f
 ?IsWindowed@RenderSystemHolder@@QBE_NXZ a49f410daedcd6db
 ?WindowProc@@YGJPAUHWND__@@IIJ@Z 58724d8b6d179b24
-# source 520274538682e01a
+# source 0c43ff16d95adf7a
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6GJPAUHWND__@@IIJ@Z@ro@@YAPAXP6GJPAUHWND__@@IIJ@Z@Z 93e56a5b52f24625
-@ ??$Hook@P6GJPAUHWND__@@IIJ@ZP6GJ0IIJ@Z@ro@@YA_NPBURoHostApi@@P6GJPAUHWND__@@IIJ@Z2AAP6GJ1IIJ@ZPBD@Z bf1e15ab2fb76d08
-@ ??$HookSystem@P6GPAUHWND__@@KPBD0KHHHHPAU1@PAUHMENU__@@PAUHINSTANCE__@@PAX@Z@ro@@YA_NPBURoHostApi@@PBD1P6GPAUHWND__@@K11KHHHHPAU2@PAUHMENU__@@PAUHINSTANCE__@@PAX@ZAAP6GPAU2@K11KHHHH2345@Z1@Z ed9e1f6c71a7d4e0
+@ ??$Hook@P6GJPAUHWND__@@IIJ@ZP6GJ0IIJ@Z@ro@@YA_NPBURoHostApi@@P6GJPAUHWND__@@IIJ@Z2AAP6GJ1IIJ@ZPBD@Z 3b9af102a5b8e0b1
+@ ??$HookSystem@P6GPAUHWND__@@KPBD0KHHHHPAU1@PAUHMENU__@@PAUHINSTANCE__@@PAX@Z@ro@@YA_NPBURoHostApi@@PBD1P6GPAUHWND__@@K11KHHHHPAU2@PAUHMENU__@@PAUHINSTANCE__@@PAX@ZAAP6GPAU2@K11KHHHH2345@Z1@Z b5a9ade5dc7d39bd
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -63,6 +63,7 @@
 @ ??_Gexception@std@@UAEPAXI@Z 13d127dd5a8a8183
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
+@ ?CallerModule@ro@@YAPAUHINSTANCE__@@PAX@Z fb6d9b8b3f27d9a6
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEII@Z bc12d0ab4d696750
@@ -109,13 +110,15 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init ecea605463d2d93f
-@ _WindowFrame_OnMaximize f9c53f4d65386a5e
-@ _WindowFrame_OnResized 6600352e5fdc6c3b
-@ _WindowFrame_OnSizing 84c18cef85fc3112
+@ _RoPlugin_Init f152ea3848c868a9
+@ _WindowFrame_OnMaximize 9fbd1071451b4523
+@ _WindowFrame_OnResized 1b47697c68e3d9a0
+@ _WindowFrame_OnSizing 2add05c09f700cf8
+@ _WindowFrame_RemoveAll 1685568c6cbae34a
 @ _WindowFrame_Resizable 0ccf34123cdd6efc
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
+@ static:?Caller@?A@@YAPAUHINSTANCE__@@PAX@Z fb6d9b8b3f27d9a6
 @ static:?CreateWindowExHook@?A@@YGPAUHWND__@@KPBD0KHHHHPAU2@PAUHMENU__@@PAUHINSTANCE__@@PAX@Z 125de33b117a500c
 @ static:?FullScreen@?A@@YA_NXZ cbd2562d26cc2d20
 @ static:?InWindow@?A@@YA_NXZ 74d599a0d736169f
@@ -135,6 +138,8 @@
 @ static:__ehhandler$??_Gbad_alloc@std@@UAEPAXI@Z 1e676d94890876ae
 @ static:__ehhandler$??_Gbad_array_new_length@std@@UAEPAXI@Z 07e7236f23239636
 @ static:__ehhandler$??_Gexception@std@@UAEPAXI@Z 2a69b55f23d4da86
+@ static:__ehhandler$?Caller@?A@@YAPAUHINSTANCE__@@PAX@Z 1a82aa036b71112a
+@ static:__ehhandler$?CallerModule@ro@@YAPAUHINSTANCE__@@PAX@Z 1a82aa036b71112a
 @ static:__ehhandler$?_Tidy_deallocate@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 2a69b55f23d4da86
 @ static:__ehhandler$?_Tidy_init@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 181c3af07ec6dfac
 @ static:__ehhandler$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ 7c89924b3103d654
@@ -151,5 +156,9 @@
 @ static:__unwindfunclet$??_Gbad_alloc@std@@UAEPAXI@Z$0 1e676d94890876ae
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$0 07e7236f23239636
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$1 07e7236f23239636
+@ static:__unwindfunclet$?Caller@?A@@YAPAUHINSTANCE__@@PAX@Z$0 1a82aa036b71112a
+@ static:__unwindfunclet$?Caller@?A@@YAPAUHINSTANCE__@@PAX@Z$1 1a82aa036b71112a
+@ static:__unwindfunclet$?CallerModule@ro@@YAPAUHINSTANCE__@@PAX@Z$0 1a82aa036b71112a
+@ static:__unwindfunclet$?CallerModule@ro@@YAPAUHINSTANCE__@@PAX@Z$1 1a82aa036b71112a
 @ static:__unwindfunclet$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ$0 7c89924b3103d654
 @ static:__unwindfunclet$?message@conv_error_category_impl@detail@jsoncons@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z$0 32bae3fe61cd8606

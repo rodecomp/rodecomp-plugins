@@ -18,6 +18,7 @@
 // Settings: Torches (on/off), Flame, FlameBrightness, Glow, Light, Flicker. GameControl previews them live; each frame
 // hands the pass its own copy (TorchFrame::settings), so the render thread never reads settings being changed.
 #include "RoPlugin.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 #include "../../System/GameControl/GameControlApi.h"
 #include <cwchar>
 #include <iterator>
@@ -59,6 +60,7 @@ namespace torchfire {
       float viewportWidth = 0;
       unsigned frame = 0;  // g_renderer->frame when gathered
     } g_building;
+    Building retainedTorches;
     TorchFrame g_published[2];
     Keeper g_keeper;
     Settings startup;
@@ -256,17 +258,52 @@ namespace torchfire {
     }
 
     // A new map: no torch of the last one is bridged into it.
+    bool CaptureTorches(const void* (*)(const void*)) {
+      if (g_building.frame == g_renderer->frame) retainedTorches = g_building;
+      else {
+        retainedTorches.flames.clear();
+        retainedTorches.seeds.clear();
+      }
+      return true;
+    }
+
+    void ReplayTorches() {
+      if (retainedTorches.flames.empty()) return;
+      g_building = retainedTorches;
+      g_building.frame = g_renderer->frame;
+    }
+
     void Forget() {
       g_keeper = Keeper{};
       ForgetHolders();
+      ForgetBake();
     }
   }
+}
+
+// GraphicsCore and RenderLayer drop the registrations (Release frees the pass); the map's ground loses the baked light.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  using namespace torchfire;
+  enhanced::GraphicsCore_RemoveAll();
+  RenderLayer_RemoveAll();
+  UnbakeTorches();
+  Forget();
+  g_building = {};
+  retainedTorches = {};
+  for (TorchFrame& frame : g_published) frame = {};
+  g_renderSprites = nullptr;
+  g_failed = false;
 }
 
 RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Lighting"; }
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
   return torchfire::g_renderSprites ? &torchfire::panel : nullptr;
+}
+
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  static constexpr const char* keys[] = {"Flame", "FlameBrightness", "Glow", "Light", "Flicker"};
+  return torchfire::g_renderSprites && preview::Apply(keys, torchfire::controls, game, key, value, reset);
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
@@ -289,8 +326,10 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
             g_settings.brightness, g_settings.glow, g_settings.light, g_settings.flicker);
   startup = g_settings;
   PrepareTorches();
+  RenderLayer_SetStageDemand(&Stage, [](unsigned, unsigned stage) { return stage == RenderLayerStage_Alpha; });
   enhanced::GraphicsCore_RegisterLightPool();
   return ro::Hook(host, &CEffectPrim::RenderSegmentSprites2, &PrimHook::RenderSegmentSprites2Detour, g_renderSprites, kName) &&
+         RenderLayer_AddSnapshot({CaptureTorches, nullptr, ReplayTorches, nullptr, nullptr, nullptr}) &&
          RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddStageCallback(&Stage, nullptr) &&
          RenderLayer_AddWorldCallback(&World, nullptr) && InstallLightmap(host) &&
          RenderLayer_AddReleaseCallback(&Release, nullptr) && enhanced::GraphicsCore_RegisterCleanup(&Forget);

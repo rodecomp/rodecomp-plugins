@@ -15,6 +15,8 @@
 // - GameControl discovers the panel and recording operations through optional exports (no dependency).
 // - The floating controls and selection outline are owned Windows popups, outside the recorded back buffer.
 //   With cursor capture off, CMode::DrawCursor is replaced for the clip by a desktop pointer, also outside the video.
+// - In the manager's preview those popups would float over the manager: PreviewOverlayV1 hands PreviewScene the same
+//   pixels to draw inside the frame, and drives a countdown, a real recording to private storage and a pause.
 // - ShutdownManagers (hooked): a recording still running when the game closes is finished, so the file plays.
 #include "RoPlugin.h"
 
@@ -23,11 +25,13 @@
 #include "Selector.h"
 #include "Toolbar.h"
 #include "../../System/GameControl/ExtensionApi.h"
+#include "../../System/PreviewScene/OverlayApi.h"
 #include <jsoncons/json.hpp>
 
 #include "Client/Application/ApplicationWindow.h"
 #include "Client/Application/Launcher.h"
 #include "Client/Mode/CMode.h"
+#include "Render/DX7/RenderSystemDX7.h"
 #include "Render/Renderer.h"
 
 #include <cstdio>
@@ -48,6 +52,8 @@ namespace recorder {
     Hotkey g_hotkey = Hotkey::None;
     bool g_keyHeld;
     bool g_toolbarOpen, g_panelWasVisible;
+    bool g_preview;
+    bool g_previewUser;        // the preview's user took the recorder over from its scripted show
     bool g_captureCursor = true, g_wasRecording;
     int g_delay;
     ULONGLONG g_startAt;
@@ -125,7 +131,19 @@ namespace recorder {
       return g_startAt > now ? static_cast<int>((g_startAt - now + 999) / 1000) : 0;
     }
 
+    bool PreviewConfig(Config& config);
+    Area PreviewArea(int width, int height);
+    void TakeOverPreview();
+
     void StartInteractive() {
+      if (g_preview) {
+        // Into the preview's private folder, never the player's; no popups over the manager.
+        Config config;
+        if (!g_renderer || !PreviewConfig(config)) return;
+        config.area = PreviewArea(g_renderer->viewport.width, g_renderer->viewport.height);
+        StartRecording(config);
+        return;
+      }
       if (StartRecording(g_config)) g_toolbarOpen = true;
       else if (g_toolbarOpen && !Selecting()) ShowSettings();
     }
@@ -184,10 +202,9 @@ namespace recorder {
 
     // A plugin renderer's frame, read right after it was presented.
     void CapturePluginFrame() {
-      static const auto request = [] {
-        const HMODULE core = GetModuleHandleA("RendererCore.dll");
-        return core ? reinterpret_cast<bool (*)()>(GetProcAddress(core, "RendererCore_RequestReadback")) : nullptr;
-      }();
+      // Looked up each time: RendererCore is not a dependency, so it is not kept loaded while this plugin is.
+      const HMODULE core = GetModuleHandleA("RendererCore.dll");
+      const auto request = core ? reinterpret_cast<bool (*)()>(GetProcAddress(core, "RendererCore_RequestReadback")) : nullptr;
       if (!g_renderer || !request) return;
       const unsigned frame = g_renderer->frame;
       if (frame == g_lastFrame) return;  // nothing presented (a skipped render)
@@ -225,6 +242,7 @@ namespace recorder {
       if (g_hotkey == Hotkey::None) return;
       const bool down = HotkeyDown() && GetForegroundWindow() == hWnd;
       if (down && !g_keyHeld) {
+        if (g_preview) TakeOverPreview();
         ToggleRecording();
       }
       g_keyHeld = down;
@@ -401,6 +419,7 @@ namespace recorder {
         cursorOffsetX = -65536.0f;
         (this->*g_drawCursor)();
         cursorOffsetX = offset;
+        if (g_preview) return;
         if (!g_showedPointer) {
           g_previousCursor = GetCursor();
           ShowCursor(TRUE);
@@ -417,11 +436,15 @@ namespace recorder {
         (this->*g_takeScreenshot)();
         if (!g_nativePresented && (Recording() || g_readbackAsked)) CapturePluginFrame();
         g_nativePresented = false;
-        static const auto visible = [] {
-          const HMODULE module = GetModuleHandleW(L"GameControl.dll");
-          return module ? reinterpret_cast<decltype(&gamecontrol::GameControl_PanelVisible)>(
-              GetProcAddress(module, "GameControl_PanelVisible")) : nullptr;
-        }();
+        if (g_preview) {  // no popups in a manager-owned child: PreviewOverlay draws them
+          PollHotkey();
+          DispatchCommands();
+          return;
+        }
+        // Looked up each frame: GameControl is optional and may be loaded or unloaded while the game runs.
+        const HMODULE module = GetModuleHandleW(L"GameControl.dll");
+        const auto visible = module ? reinterpret_cast<decltype(&gamecontrol::GameControl_PanelVisible)>(
+            GetProcAddress(module, "GameControl_PanelVisible")) : nullptr;
         const bool panel = visible && visible(&kPanel);
         if (panel && !g_panelWasVisible) g_toolbarOpen = true;
         g_panelWasVisible = panel;
@@ -448,6 +471,188 @@ namespace recorder {
         } else CloseToolbar();
       }
     };
+
+    // ---- The manager's preview ---------------------------------------------------------------------------------
+
+    bool PreviewConfig(Config& config) {
+      wchar_t folder[MAX_PATH];
+      const DWORD size = GetEnvironmentVariableW(L"RO_PREVIEW_STATE", folder, MAX_PATH);
+      if (!size || size >= MAX_PATH || Busy()) return false;
+      config = g_config;
+      config.audio = false;
+      config.folder = folder;
+      return true;
+    }
+
+    struct Show {
+      ULONGLONG start;
+      int phase;
+      bool failed;
+      HDC dc;
+      HBITMAP image;
+      HGDIOBJ previous;
+      std::uint32_t* pixels;
+      int width, height;
+      Area area;
+      bool outlineRecording;
+      int toolbarState;
+      unsigned outlineRevision, toolbarRevision;
+      const std::uint32_t* toolbar;
+      SIZE toolbarSize;
+      int toolbarStride;
+      POINT toolbarAt, offset, grab;  // game pixels; the offset is where the user dragged it
+      bool gripped, writing;
+    } g_show;
+
+    constexpr int kShowDelay = 3;
+
+    // From the user's first click on the toolbar, or key. What the show was doing goes on as if they had started it.
+    void TakeOverPreview() {
+      if (g_previewUser) return;
+      g_previewUser = g_toolbarOpen = true;
+      g_delay = kShowDelay;
+      if (g_show.phase == 1) g_startAt = g_show.start + 5000;
+    }
+
+    // The clips of a preview are only there to be made.
+    void DeleteFinishedClip() {
+      const bool writing = Recording() || Busy();
+      if (g_show.writing && !writing) {
+        Status status;
+        Read(status);
+        if (!status.path.empty()) DeleteFileW(status.path.c_str());
+      }
+      g_show.writing = writing;
+    }
+
+    void FreeOutline() {
+      if (g_show.dc) {
+        SelectObject(g_show.dc, g_show.previous);
+        DeleteDC(g_show.dc);
+      }
+      if (g_show.image) DeleteObject(g_show.image);
+      g_show.dc = nullptr;
+      g_show.image = nullptr;
+      g_show.pixels = nullptr;
+    }
+
+    // The configured area belongs to the player's window: the same part of the preview's.
+    Area PreviewArea(int width, int height) {
+      const Area& a = g_config.area;
+      if (a.Full() || a.width <= 0 || a.height <= 0 || g_configuredScreenWidth <= 0 || g_configuredScreenHeight <= 0) return {};
+      const Area scaled{MulDiv(a.x, width, g_configuredScreenWidth), MulDiv(a.y, height, g_configuredScreenHeight),
+                        std::max(64, MulDiv(a.width, width, g_configuredScreenWidth) & ~1),
+                        std::max(64, MulDiv(a.height, height, g_configuredScreenHeight) & ~1)};
+      return scaled.Fits(width, height) ? scaled : Area{};
+    }
+
+    // Ready 2 s, a 3 s countdown, 4 s recording, 2 s paused, 4 s recording, then stop and save.
+    void AdvanceShow(const Area& area) {
+      constexpr unsigned kEnds[] = {2000, 5000, 9000, 11000, 15000, 17000};
+      const ULONGLONG now = GetTickCount64();
+      if (!g_show.start) g_show.start = now;
+      if (g_show.phase == 6) {
+        if (Busy()) return;  // still writing the file
+        Status status;
+        Read(status);
+        if (!status.path.empty()) DeleteFileW(status.path.c_str());
+        g_show.start = now;
+        g_show.phase = 0;
+      }
+      while (g_show.phase < 6 && now - g_show.start >= kEnds[g_show.phase]) {
+        switch (++g_show.phase) {
+        case 2: {
+          Config config;
+          if (!g_show.failed && PreviewConfig(config)) {
+            config.area = area;
+            g_show.failed = !StartRecording(config);
+          }
+          break;
+        }
+        case 3: case 4:
+          if (Recording()) {
+            if (g_show.phase == 3) FlushDX9();
+            SetPaused(g_show.phase == 3);
+          }
+          break;
+        case 5: StopRecording(); break;
+        }
+      }
+    }
+
+    bool PreviewOverlay(int index, int width, int height, preview::Overlay& out) {
+      if (width < 64 || height < 64 || index > 1) return false;
+      const Area area = PreviewArea(width, height);
+      if (!index) {
+        if (g_previewUser) DeleteFinishedClip();
+        else AdvanceShow(area);
+      }
+      const bool recording = Recording();
+      const RECT frame = area.Full() ? RECT{0, 0, width, height} : RECT{area.x, area.y, area.x + area.width, area.y + area.height};
+      const int w = frame.right - frame.left, h = frame.bottom - frame.top;
+      const int dpi = std::min<int>(GetDpiForWindow(hWnd), 96 * width / 430);
+      if (!index) {
+        const bool resized = !g_show.pixels || g_show.width != w || g_show.height != h;
+        if (resized) {
+          FreeOutline();
+          BITMAPINFO info{};
+          info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+          info.bmiHeader.biWidth = w;
+          info.bmiHeader.biHeight = -h;
+          info.bmiHeader.biPlanes = 1;
+          info.bmiHeader.biBitCount = 32;
+          g_show.dc = CreateCompatibleDC(nullptr);
+          g_show.image = CreateDIBSection(g_show.dc, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&g_show.pixels), nullptr, 0);
+          if (!g_show.image) return false;
+          g_show.previous = SelectObject(g_show.dc, g_show.image);
+          g_show.width = w;
+          g_show.height = h;
+        }
+        if (resized || g_show.outlineRecording != recording) {
+          RenderOutline(g_show.dc, g_show.pixels, width, height, dpi, area, recording);
+          g_show.outlineRecording = recording;
+          ++g_show.outlineRevision;
+        }
+        out = {frame.left, frame.top, w, h, g_show.pixels, w, g_show.outlineRevision};
+        return true;
+      }
+      if (g_previewUser && !g_toolbarOpen) {
+        g_show.toolbarState = 0;
+        return false;
+      }
+      const ULONGLONG now = GetTickCount64(), elapsed = now - g_show.start;
+      const int countdown = g_previewUser ? Countdown(now) :
+                            g_show.phase == 1 && elapsed < 5000 ? static_cast<int>((5000 - elapsed + 999) / 1000) : 0;
+      const int delay = g_previewUser ? g_delay : kShowDelay;
+      const int state = 1 + (Paused() | recording << 1 | g_config.audio << 2 | g_captureCursor << 3 | countdown << 4 | delay << 8 | dpi << 12);
+      if (state != g_show.toolbarState) {
+        g_show.toolbar = RenderToolbar(dpi, recording, Paused(), countdown, delay, g_config.audio, g_captureCursor, g_show.toolbarSize, g_show.toolbarStride);
+        g_show.toolbarState = state;
+        ++g_show.toolbarRevision;
+      }
+      if (!g_show.toolbar) return false;
+      // Above the area as in the game, kept inside the frame.
+      const int gap = MulDiv(6, dpi, 96);
+      const int x = std::clamp<int>(frame.left + g_show.offset.x, gap, std::max<int>(gap, width - g_show.toolbarSize.cx - gap));
+      const int y = std::clamp<int>(std::max<int>(gap, frame.top - g_show.toolbarSize.cy - gap) + g_show.offset.y, gap,
+                                    std::max<int>(gap, height - g_show.toolbarSize.cy - gap));
+      g_show.toolbarAt = {x, y};
+      out = {x, y, g_show.toolbarSize.cx, g_show.toolbarSize.cy, g_show.toolbar, g_show.toolbarStride, g_show.toolbarRevision};
+      return true;
+    }
+
+    bool PreviewInput(int index, UINT message, int x, int y) {
+      if (index != 1) return false;  // the outline is only a frame around the scene
+      if (message == WM_LBUTTONDOWN) TakeOverPreview();
+      if (g_show.gripped && message == WM_MOUSEMOVE) {
+        g_show.offset = {x - g_show.grab.x, y - g_show.grab.y};
+        return true;
+      }
+      g_show.gripped = ToolbarPointer(message, {x - g_show.toolbarAt.x, y - g_show.toolbarAt.y});
+      if (g_show.gripped) g_show.grab = {x - g_show.offset.x, y - g_show.offset.y};
+      g_show.toolbarState = 0;  // draw it again
+      return true;
+    }
 
     void ShutdownManagersDetour() {
       RestorePointer();
@@ -516,6 +721,12 @@ namespace recorder {
       const wchar_t* file = slash ? slash + 1 : status.path.c_str();
       const unsigned seconds = static_cast<unsigned>(status.seconds);
       const double megabytes = static_cast<double>(status.bytes) / (1024.0 * 1024.0);
+      if (g_preview && status.frames && status.state != State::Failed) {
+        const wchar_t* state = status.state == State::Recording ? L"Recording" : status.state == State::Saving ? L"Saving" : L"Temporary MP4";
+        swprintf_s(text, size, L"%s  |  %s (%s)  |  %u frames  |  %.2f MB", state, status.hevc ? L"HEVC" : L"H.264",
+                   status.hardware ? L"GPU" : L"CPU", status.frames, megabytes);
+        return;
+      }
       switch (status.state) {
       case State::Recording:
         swprintf_s(text, size, L"%s %u:%02u  |  %.1f MB  |  %u dropped  |  %s%s  |  %s", Paused() ? L"Paused" : L"Recording",
@@ -577,6 +788,60 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool saved) {
   return text;
 }
 
+// The manager and the preview authoring tool only record the game's back buffer, without audio, to private storage.
+RO_PLUGIN_EXPORT bool PreviewRecordV1(bool start) {
+  using namespace recorder;
+  if (!GetEnvironmentVariableW(L"RO_PREVIEW_PARENT", nullptr, 0)) return false;
+  if (start) {
+    Config config;
+    if (!PreviewConfig(config)) return false;
+    if (!GetEnvironmentVariableW(L"RO_PREVIEW_PROVIDER", nullptr, 0)) {
+      const std::wstring folder = config.folder;
+      config = {};
+      config.maxFps = 30;
+      config.folder = folder;
+    }
+    g_captureCursor = false;
+    return StartRecording(config);
+  }
+  StopRecording();
+  return true;
+}
+
+// PreviewScene draws these in the frame (OverlayApi.h).
+RO_PLUGIN_EXPORT bool PreviewOverlayV1(int index, int viewportWidth, int viewportHeight, preview::Overlay* out) {
+  return recorder::g_preview && recorder::PreviewOverlay(index, viewportWidth, viewportHeight, *out);
+}
+
+RO_PLUGIN_EXPORT bool PreviewOverlayInputV1(int index, unsigned message, std::uintptr_t, int x, int y) {
+  return recorder::g_preview && recorder::PreviewInput(index, message, x, y);
+}
+
+// A recording still running is finished (its file plays) and its thread joined; the popups and their window classes
+// go, and the Windows pointer shown for a clip without the game cursor is hidden again.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  using namespace recorder;
+  RestorePointer();
+  CloseToolbar();
+  CloseAreaOverlay();
+  StopRecording();
+  FlushDX9();
+  Finish();
+  FreeOutline();
+  g_show = {};
+  const HINSTANCE module = GetModuleHandleW(L"VideoRecorder.dll");
+  UnregisterClassW(L"RoVideoRecorderToolbar", module);
+  UnregisterClassW(L"RoVideoRecorderSelector", module);
+  g_commands.clear();
+  g_config = {};
+  g_clipArea = {};
+  g_startAt = 0;
+  g_toolbarOpen = g_panelWasVisible = g_keyHeld = g_wasRecording = g_readbackAsked = g_previewUser = false;
+  g_captureCursor = true;
+  g_delay = 0;
+  g_lastError.clear();
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using namespace recorder;
   if (host->version < 7) {
@@ -584,6 +849,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     return false;
   }
   g_host = host;
+  g_preview = GetEnvironmentVariableA("RO_PREVIEW_PARENT", nullptr, 0) != 0;
   g_config.codec = static_cast<Codec>(Index(kCodecs, host->SettingString(kName, "Codec")));
   g_config.quality = static_cast<Quality>(Index(kQualities, host->SettingString(kName, "Quality")));
   g_config.encoder = static_cast<EncoderChoice>(Index(kEncoders, host->SettingString(kName, "Encoder")));

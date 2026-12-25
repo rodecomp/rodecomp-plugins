@@ -1,4 +1,9 @@
 name = "KoreanText"
 category = "Interface"
-version = "1.0.2"
+version = "1.1.0"
+unload = "live"
 description = "Draws the map-name banner shown on map entry (map name and region line from mapInfo_true.lub) with a Korean font and codepage when its text is Korean, so non-Korean service types show Hangul instead of garbled Latin characters."
+
+[[preview]]
+type = "live"
+scene = "interface"

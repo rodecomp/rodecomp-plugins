@@ -1,4 +1,8 @@
 name = "AllowMultipleInstances"
 category = "System"
-version = "1.0.0"
+version = "1.0.3"
+unload = "restart"
 description = "Allows several game clients to run at the same time by ignoring the single-instance \"MutexInit\" check at startup."
+
+[[preview]]
+type = "runtime"

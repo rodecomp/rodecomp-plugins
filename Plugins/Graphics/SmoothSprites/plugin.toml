@@ -1,11 +1,16 @@
 name = "SmoothSprites"
 category = "Graphics"
-version = "3.0.0"
+version = "3.1.2"
+unload = "live"
 description = "Smooths character and monster animations with extra frames. On by default."
 libs = ["winmm.lib"]
 
+[[preview]]
+type = "live"
+scene = "combat"
+
 [dependencies]
-GraphicsCore = "^1.0.0"
+GraphicsCore = "^1.10.0"
 OptimizeSwitch = "^2.0.0"
 
 [settings.SmoothSprites]

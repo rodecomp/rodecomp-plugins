@@ -53,6 +53,10 @@ namespace perf {
   void StartMonitor(int samplesPerSecond);
   // The rate the main thread is sampled at now: the setting, or what SetSampleRate asked for.
   int SampleRate();
+  int RenderSampleRate();
+  int WorkerSampleRate();
+  void SetWorkerSampleRate(int hz);
+  void SetRenderSampleRate(int hz);
   // The SampleRate setting, or what the GameControl panel chose since.
   int ConfiguredSampleRate();
   // Makes `hz` the rate the sampler runs at, and returns to after a SetSampleRate with seconds. A rate asked for a

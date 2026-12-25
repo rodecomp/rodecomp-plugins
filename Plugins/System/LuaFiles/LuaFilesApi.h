@@ -25,4 +25,8 @@ LUAFILES_API void LuaFiles_LoadBefore(const char* original, const char* extra);
 // failure is still logged to the debug output. For files the client shows a message box for when they are missing.
 LUAFILES_API void LuaFiles_IgnoreFailure(const char* name);
 
+// Removes every rule the calling plugin registered (rules are tagged with the registering DLL). A dependent with
+// unload = "live" calls it from RoPlugin_Shutdown. (API 1.3.0)
+LUAFILES_API void LuaFiles_RemoveAll();
+
 #endif

@@ -1,10 +1,15 @@
 name = "CustomShields"
 category = "Character"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Shield sprite types come from Lua (Lua Files\\DataInfo\\ShieldTable and ShieldTable_F, which define ShieldNameTable, ShieldMapTable, Max_Shield, ReqShieldName / GetShieldID / ValidateShieldID) instead of the four built-in types."
 
+[[preview]]
+type = "live"
+scene = "character"
+
 [dependencies]
-LuaFiles = "^1.0.0"
+LuaFiles = "^1.3.0"
 
 [settings.ShieldOnTop]
 type = "bool"

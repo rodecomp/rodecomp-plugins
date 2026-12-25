@@ -89,6 +89,7 @@
 // game_screenshot hide_fps and game_wait stable leave DebugTools' FPS counter out (DebugTools_HideFps) of the frames
 // they capture; stable compares the hashes of two captures `frames` apart, since the renderer's temporal passes take
 // about 60 frames to settle on a frozen picture.
+// Restart-only: it is a base the preview worker relies on while switching plugins, and it owns the control server thread and a process-wide DLL load notification.
 #include "Control.h"
 #include "RoPlugin.h"
 
@@ -178,31 +179,43 @@ namespace {
     return t_renderThread == 1;
   }
 
-  // A graphics driver can run synchronously on the game thread. Its timers must
-  // advance even in a paused scene (nvoglv32 divides by the measured interval).
-  // Resolve once at first freeze, before publishing g_engaged to the render thread.
-  struct ImageRange { std::uintptr_t start, end; };
-  // System timer hooks still run during CRT destruction. Keep the range table
-  // trivially destructible and immutable once published.
-  ImageRange g_clockImages[32]{};
-  unsigned g_clockCount = 0;
+  // The images whose timer calls see the frozen clock: the exe, then these plugin DLLs. Every other caller sees the
+  // real clock: a graphics driver can run synchronously on the game thread and its timers must advance even in a
+  // paused scene (nvoglv32 divides by the measured interval).
+  constexpr const wchar_t* kClockPlugins[] = {
+    L"GraphicsCore.dll", L"DayNightCycle.dll", L"EnhancedWater.dll", L"Grass.dll", L"Trees.dll",
+    L"WeatherEffects.dll", L"Foliage.dll", L"LitWindows.dll", L"TorchFire.dll", L"Critters.dll",
+    L"SmoothSprites.dll", L"SmoothMapAnimations.dll", L"SimulationClock.dll", L"BenchmarkScene.dll"};
+  // One slot per image, (size << 32) | base, 0 when it is not loaded. Plugins load and unload while the game runs,
+  // so the loader notification (ClockImageChanged) keeps each slot current; one 64-bit value per slot lets any thread
+  // read a range without tearing. Trivially destructible: timer hooks still run during CRT destruction.
+  std::atomic<std::uint64_t> g_clockImages[1 + std::size(kClockPlugins)];
 
-  void AddClockImage(HMODULE module) {
-    if (!module) return;
+  std::uint64_t ImageRange(const void* base, std::uint32_t size) {
+    return base ? (std::uint64_t{size} << 32) | reinterpret_cast<std::uintptr_t>(base) : 0;
+  }
+
+  std::uint64_t ImageRange(HMODULE module) {
+    if (!module) return 0;
     const auto* base = reinterpret_cast<const std::uint8_t*>(module);
-    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    const auto start = reinterpret_cast<std::uintptr_t>(base);
-    g_clockImages[g_clockCount++] = {start, start + nt->OptionalHeader.SizeOfImage};
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    return ImageRange(base, nt->OptionalHeader.SizeOfImage);
+  }
+
+  void InitClockImages() {
+    g_clockImages[0].store(ImageRange(GetModuleHandleW(nullptr)), std::memory_order_release);
+    for (std::size_t i = 0; i < std::size(kClockPlugins); ++i)
+      g_clockImages[1 + i].store(ImageRange(GetModuleHandleW(kClockPlugins[i])), std::memory_order_release);
   }
 
   View CurrentView(const void* caller) {
     if (!g_engaged.load(std::memory_order_acquire)) return View::Real;
     const auto pc = reinterpret_cast<std::uintptr_t>(caller);
     bool allowed = false;
-    for (unsigned i = 0; i < g_clockCount; ++i) {
-      const auto& range = g_clockImages[i];
-      if (pc >= range.start && pc < range.end) { allowed = true; break; }
+    for (const auto& slot : g_clockImages) {
+      const std::uint64_t range = slot.load(std::memory_order_acquire);
+      const auto start = static_cast<std::uintptr_t>(static_cast<std::uint32_t>(range));
+      if (range && pc - start < static_cast<std::uintptr_t>(range >> 32)) { allowed = true; break; }
     }
     if (!allowed) return View::Real;
     if (GetCurrentThreadId() == g_mainThread) return t_network ? View::Running : View::Shown;
@@ -275,13 +288,6 @@ namespace {
     const DWORD now = g_timeGetTime(), tick = g_getTickCount();
     const ULONGLONG tick64 = g_getTickCount64(), fileTime = FileTimeValue(time);
     if (frozen) {
-      if (!g_clockCount) {
-        AddClockImage(GetModuleHandleA(nullptr));
-        for (const auto* name : {"GraphicsCore.dll", "DayNightCycle.dll", "EnhancedWater.dll", "Grass.dll", "Trees.dll",
-                                 "WeatherEffects.dll", "Foliage.dll", "LitWindows.dll", "TorchFire.dll", "Critters.dll",
-                                 "SmoothSprites.dll", "SmoothMapAnimations.dll", "SimulationClock.dll", "BenchmarkScene.dll"})
-          AddClockImage(GetModuleHandleA(name));
-      }
       if (!g_renderEnd) {
         if (const auto* module = reinterpret_cast<const std::uint8_t*>(GetModuleHandleA("RendererDX12.dll"))) {
           const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(module);
@@ -918,11 +924,10 @@ namespace {
 
   // DebugTools' FPS counter (setting Fps) is drawn over the world: hide_fps leaves it out of the next frames, so two
   // screenshots of the same picture hash the same. Without DebugTools there is no counter and nothing to do.
+  // Looked up on every call: DebugTools is not a dependency and can be unloaded while GameControl stays.
   void HideFps(unsigned frames) {
-    static const auto hide = [] {
-      const HMODULE tools = GetModuleHandleA("DebugTools.dll");
-      return tools ? reinterpret_cast<void (*)(unsigned)>(GetProcAddress(tools, "DebugTools_HideFps")) : nullptr;
-    }();
+    const HMODULE tools = GetModuleHandleA("DebugTools.dll");
+    const auto hide = tools ? reinterpret_cast<void (*)(unsigned)>(GetProcAddress(tools, "DebugTools_HideFps")) : nullptr;
     if (hide) hide(frames);
   }
 
@@ -1331,13 +1336,28 @@ namespace gamecontrol {
 Json MonsterImmunity() {
   return g_monsterImmunity && !g_replayAnimationScaling ? Json(*g_monsterImmunity) : Json::null();
 }
+
+void ClockImageChanged(bool loaded, const wchar_t* name, std::size_t length, const void* base, std::uint32_t size) {
+  for (std::size_t i = 0; i < std::size(kClockPlugins); ++i) {
+    if (CompareStringOrdinal(name, int(length), kClockPlugins[i], -1, TRUE) == CSTR_EQUAL) {
+      g_clockImages[1 + i].store(loaded ? ImageRange(base, size) : 0, std::memory_order_release);
+      return;
+    }
+  }
+}
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   using namespace gamecontrol;
   if (host->version < 6) return false;
+  // The manager's preview shows the panel (PreviewOverlayV1): no hooks, no input and never the server.
+  if (GetEnvironmentVariableA("RO_PREVIEW_PARENT", nullptr, 0)) {
+    InitHost();
+    return InstallPanel(host, true);
+  }
   if (!host->SettingBool(kName, "Enabled")) return true;
   InitHost();
+  InitClockImages();
   g_queryThread = reinterpret_cast<QueryThread>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQueryInformationThread"));
   return g_queryThread &&
          ro::HookSystem(host, "winmm.dll", "timeGetTime", &TimeGetTimeDetour, g_timeGetTime, kName) &&
@@ -1353,5 +1373,5 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          ro::HookVirtual<&CGameMode::Update>(host, &GameHook::UpdateDetour, g_gameUpdate, kName) &&
          ro::Hook(host, &CWorld::OnProcess, &WorldHook::OnProcessDetour, g_worldOnProcess, kName) &&
          ro::HookVirtual<&CLoginMode::Update>(host, &LoginHook::UpdateDetour, g_loginUpdate, kName) &&
-         InstallPanel(host) && InstallInput(host) && StartServer(static_cast<int>(host->SettingInt(kName, "Port")), host);
+         InstallPanel(host, false) && InstallInput(host) && StartServer(static_cast<int>(host->SettingInt(kName, "Port")), host);
 }

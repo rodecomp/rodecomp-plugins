@@ -1,4 +1,8 @@
 name = "ReadDataFolderFirst"
 category = "Data"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Reads loose files from the data folder before the GRF archives, for testing and customising without repacking. Loose files are accepted by the client's file check, which would otherwise close the game with \"The client file has been tampered with\"."
+
+[[preview]]
+type = "runtime"

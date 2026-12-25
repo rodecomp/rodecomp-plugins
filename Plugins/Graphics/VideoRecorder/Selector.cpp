@@ -179,11 +179,7 @@ namespace recorder {
 
     // A separate owned popup, never the renderer's back buffer. Color-keyed gaps pass input straight through;
     // WM_NCHITTEST also passes through the visible dots. Unlike the editor this needs no retained CPU bitmap.
-    void PaintOutline(HWND hwnd) {
-      PAINTSTRUCT ps;
-      HDC dc = BeginPaint(hwnd, &ps);
-      RECT client;
-      GetClientRect(hwnd, &client);
+    void DrawOutline(HDC dc, const RECT& client) {
       Fill(dc, client, RGB(0, 0, 0));
       const int dot = std::max(1, Px(2)), step = dot * 2;
       const COLORREF color = s.recording ? RGB(255, 48, 48) : RGB(255, 230, 0);
@@ -211,6 +207,14 @@ namespace recorder {
         SelectObject(dc, old);
         DeleteObject(pen);
       }
+    }
+
+    void PaintOutline(HWND hwnd) {
+      PAINTSTRUCT ps;
+      HDC dc = BeginPaint(hwnd, &ps);
+      RECT client;
+      GetClientRect(hwnd, &client);
+      DrawOutline(dc, client);
       EndPaint(hwnd, &ps);
     }
 
@@ -423,6 +427,22 @@ namespace recorder {
 
   bool OutlineBounds(RECT& screenArea) {
     return s.overlay && !s.editing && IsWindowVisible(s.overlay) && GetWindowRect(s.overlay, &screenArea);
+  }
+
+  void RenderOutline(HDC dc, std::uint32_t* pixels, int width, int height, int dpi, const Area& area, bool recording) {
+    if (s.overlay) return;
+    s.width = s.cx = width;
+    s.height = s.cy = height;
+    s.dpi = dpi;
+    s.box = area;
+    s.recording = recording;
+    const RECT frame = Frame();
+    const RECT client{0, 0, frame.right - frame.left, frame.bottom - frame.top};
+    DrawOutline(dc, client);
+    GdiFlush();
+    // Black is the popup's colour key.
+    for (int i = 0; i < client.right * client.bottom; ++i) pixels[i] = pixels[i] & 0xffffff ? pixels[i] | 0xff000000 : 0;
+    s = {};
   }
 
   void CloseAreaOverlay() {

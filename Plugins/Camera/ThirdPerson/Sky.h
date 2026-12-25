@@ -168,4 +168,24 @@ technique Sky { pass { VertexShader = SkyVS; PixelShader = SkyPS; RenderTargetWr
     demand(Stage, Needed);
     log("ThirdPerson: sky from GraphicsCore");
   }
+
+  // RoPlugin_Shutdown: RenderLayer drops what Install registered and runs Release (the program). Both bases are
+  // restart-only, so the pointers above stayed valid; they are dropped for a later Install.
+  void Uninstall() {
+    if (const HMODULE layer = GetModuleHandleA("RenderLayer.dll"))
+      if (const auto removeAll = reinterpret_cast<void (*)()>(GetProcAddress(layer, "RenderLayer_RemoveAll"))) removeAll();
+    pending = {};
+    published[0] = published[1] = {};
+    look = nullptr;
+    night = nullptr;
+    towards = nullptr;
+    requestDepth = nullptr;
+    publishIndex = nullptr;
+    createProgram = nullptr;
+    destroyProgram = nullptr;
+    bind = nullptr;
+    draw = nullptr;
+    program = nullptr;
+    owner = nullptr;
+  }
 }

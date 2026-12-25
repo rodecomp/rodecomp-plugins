@@ -6,4 +6,6 @@ struct RoHostApi;
 namespace enhanced {
   // CSession::GetTalkType (hooked): recognises /graphics and dispatches /windows.
   bool InstallPanel(const RoHostApi* host);
+  // Closes the panel if it is open: its rows index settings that just moved.
+  void ClosePanel();
 }

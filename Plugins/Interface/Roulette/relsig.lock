@@ -5,7 +5,7 @@
 ?ProcessHotkeyAction@UIWindowMgr@@QAE_NHH@Z a4c119121ceb36ea
 ?StartSpin@RouletteMgr@@QAEXHHHH@Z e804c08d2bf289ef
 ?UpdateButtons@UIRoulletteWnd@@QAEXXZ 423b4dccf89cb9aa
-# source 29e470d1415d49eb
+# source bff80161ff5c7742
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8RouletteMgr@@AEXHHHH@Z@ro@@YAPAXP8RouletteMgr@@AEXHHHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIRoulletteWnd@@AEXXZ@ro@@YAPAXP8UIRoulletteWnd@@AEXXZ@Z 93e56a5b52f24625
@@ -112,12 +112,13 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init e1923207257cf2c7
+@ _RoPlugin_Init 4dbab6bfc69a2f43
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8RouletteMgr@@AEXHHHH@ZP8RouletteHook@?A@@AEXHHHH@Z@ro@@YA_NPBURoHostApi@@P8RouletteMgr@@AEXHHHH@ZP8RouletteHook@?A@@AEXHHHH@ZAAP82@AEXHHHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIRoulletteWnd@@AEXXZP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIRoulletteWnd@@AEXXZP8WindowHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIRoulletteWnd@@BEHXZP8WindowHook@?A@@BEHXZ@ro@@YA_NPBURoHostApi@@P8UIRoulletteWnd@@BEHXZP8WindowHook@?A@@BEHXZAAP82@BEHXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@ZAAP82@AE_NHH@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8RouletteMgr@@AEXHHHH@ZP8RouletteHook@?A@@AEXHHHH@Z@ro@@YA_NPBURoHostApi@@P8RouletteMgr@@AEXHHHH@ZP8RouletteHook@?A@@AEXHHHH@ZAAP82@AEXHHHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIRoulletteWnd@@AEXXZP8WindowHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIRoulletteWnd@@AEXXZP8WindowHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIRoulletteWnd@@BEHXZP8WindowHook@?A@@BEHXZ@ro@@YA_NPBURoHostApi@@P8UIRoulletteWnd@@BEHXZP8WindowHook@?A@@BEHXZAAP82@BEHXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@ZAAP82@AE_NHH@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??0ScaledCoins@?A@@QAE@XZ 4ebe2b7e3385d967
 @ static:??1ScaledCoins@?A@@QAE@XZ 8a9c9132d7b82ba7
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221

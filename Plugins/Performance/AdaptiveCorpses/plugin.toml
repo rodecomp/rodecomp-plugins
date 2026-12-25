@@ -1,8 +1,13 @@
 name = "AdaptiveCorpses"
 category = "Performance"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "When 32 or more bodies appear within one second, they fade away in half a second instead of about six seconds. Death animations and loot are unchanged. Use /optimize off to restore normal fades."
 libs = ["winmm.lib"]
+
+[[preview]]
+type = "live"
+scene = "lab"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

@@ -15,6 +15,8 @@
 // PowerThrottling Never: SetProcessInformation(ProcessPowerThrottling) turns off EcoQoS execution-speed throttling
 //   and the ignoring of timer resolution requests for the process.
 // TimerResolution 1ms: timeBeginPeriod(1) for the life of the process (Windows restores it when the process exits).
+// Restart-only: its CModeMgr::Run detour stays on the main thread's stack for the whole game, and the startup priority,
+// CPU sets, power throttling and timer resolution are applied once for the process.
 #include "RoPlugin.h"
 
 #include "Client/Application/ApplicationActivation.h"

@@ -76,7 +76,11 @@ namespace {
   };
 }
 
+// Only the hooks remain; the remembered pick (its world pointer is only compared) is forgotten.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_last = Pick{}; }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_last = Pick{};
   return ro::Hook(host, &CGameMode::PickScreenTerrain, &GameModeHook::PickScreenTerrainDetour, g_pick, kName) &&
          ro::Hook(host, &CWorld::InitWorld, &WorldHook::InitWorldDetour, g_initWorld, kName);
 }

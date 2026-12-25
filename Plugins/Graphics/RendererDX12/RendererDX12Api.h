@@ -11,6 +11,10 @@
 #define RENDERERDX12_API __declspec(dllimport)
 #endif
 
+// Applied together at the next scene boundary, not between sprite depth and colour passes.
+extern "C" RENDERERDX12_API void RendererDX12_SetMagnification(bool sprites, bool world);
+enum class SpriteScaler : unsigned { Sharp, Xbrz, ScaleFX };
+extern "C" RENDERERDX12_API void RendererDX12_SetSpriteScaler(SpriteScaler scaler);
 class DeviceDX12;
 struct DeviceStateDX12;
 
@@ -156,12 +160,23 @@ struct RendererDX12DiagnosticSink {
   bool markers;
 };
 extern "C" RENDERERDX12_API bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void* user);
+// (5.7.0) Removes everything the calling plugin registered; a dependent with unload = "live" calls it from RoPlugin_Shutdown.
+// Its callbacks, filters, demands, restore, diagnostic sink, magnification and sprite scaler (back to the defaults);
+// the render thread has run every callback handed over and the GPU has finished their work when it returns.
+extern "C" RENDERERDX12_API void RendererDX12_RemoveAll();
+// (5.7.0) On the game's thread, between frames: waits until the render thread has drawn everything handed over and
+// the GPU has finished it. Nothing while no Direct3D 12 device runs.
+extern "C" RENDERERDX12_API void RendererDX12_Finish();
 
 #ifdef RENDERERDX12_EXPORTS
 // RendererDX12 internals: RenderSystemDX12 publishes its device, DeviceDX12::Present runs the frame callbacks,
 // PluginRenderer::DrawQueues the world and stage callbacks (DeviceDX12::RunWorldCallbacks, RunStageCallbacks),
 // PluginRenderer::DrawPrimitive the draw callbacks (DeviceDX12::RunDrawCallbacks).
 void SetActiveDeviceDX12(DeviceDX12* device);
+// The module `address` is in: the owner of a registration made from there (RendererDX12_RemoveAll).
+HMODULE CallerDX12(void* address);
+// RendererDX12_RemoveAll: the magnification and sprite scaler `owner` set go back to the defaults.
+void ForgetMagnificationDX12(HMODULE owner);
 // Logs through the plugin host (RoPluginHost.log), once SetLogDX12 has its Log (RoPlugin_Init).
 void SetLogDX12(void (*log)(const char*, ...));
 void LogDX12(const char* format, ...);
@@ -177,6 +192,7 @@ void DiagDeviceClosingDX12(ID3D12Device* device);
 void RunFrameCallbacksDX12(DeviceDX12& device);
 void PublishFrameDX12(unsigned sequence);
 // The RenderThread setting, read in RoPlugin_Init; applies to devices created after.
+bool WorldDrawSafeDX12(bool layerRegistered);
 void SetRenderThreadDX12(bool enabled);
 bool RenderThreadDX12();
 bool HasFrameCallbacksDX12();

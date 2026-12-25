@@ -67,6 +67,7 @@ namespace {
   struct Prepared {
     std::string source, technique;
     bool named;
+    HMODULE owner;  // the plugin that prepared it (RenderLayer_RemoveAll)
   };
   std::vector<Prepared> g_prepared;  // under g_lock
   device_api g_warmApi;
@@ -376,9 +377,15 @@ bool renderlayer::InstallShaderCache(const RoHostApi* host) {
 void RenderLayer_PrepareProgram(const char* source, const char* technique) {
   if (!source || !g_wake) return;
   AcquireSRWLockExclusive(&g_lock);
-  g_prepared.push_back({source, technique ? technique : "", technique != nullptr});
+  g_prepared.push_back({source, technique ? technique : "", technique != nullptr, renderlayer::Caller(_ReturnAddress())});
   const bool start = g_warmApi != device_api{} && !g_warming;
   if (start) g_warming = true;
   ReleaseSRWLockExclusive(&g_lock);
   if (start) SetEvent(g_wake);
+}
+
+void renderlayer::ForgetPrepared(HMODULE owner) {
+  AcquireSRWLockExclusive(&g_lock);
+  std::erase_if(g_prepared, [owner](const Prepared& item) { return item.owner == owner; });
+  ReleaseSRWLockExclusive(&g_lock);
 }

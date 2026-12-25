@@ -4,6 +4,98 @@
 # Todos os ficheiros de idioma têm as mesmas chaves (os testes verificam); uma chave em falta usa o en.lang.
 
 # ---- partilhados ----
+preview.title=Pré-visualização
+preview.image=Imagem
+preview.comparison=Antes / Depois
+preview.gallery=Galeria
+preview.variants=Variantes
+preview.before=Antes
+preview.after=Depois
+preview.previous=Anterior
+preview.next=Seguinte
+preview.close=Fechar
+preview.reset=Repor vista
+preview.pixels=Píxeis reais
+preview.zoom_in=Ampliar
+preview.zoom_out=Reduzir
+preview.loading=A carregar a imagem…
+preview.error=Não foi possível carregar {file}: {error}
+preview.mismatch=As imagens têm de ter as mesmas dimensões.
+preview.missing=Não há imagem para este valor.
+preview.retry=Tentar novamente
+preview.compare_hint=Arrasta o separador, clica duas vezes para repor ou mantém Shift premido para ver o original.
+
+preview.video=Vídeo
+preview.animated=Comparação animada
+preview.audio=Áudio
+preview.benchmark=Desempenho
+preview.hardware=Hardware
+preview.conditions=Condições do teste
+preview.metric=Métrica
+preview.invalid_benchmark=Dados de desempenho inválidos (máximo 64 KiB).
+preview.play_original=Reproduzir original
+preview.play_modified=Reproduzir modificado
+preview.stop=Parar
+preview.play=Reproduzir
+preview.pause=Pausa
+preview.loop=Repetir
+preview.video_decoder=Instala o FFmpeg (ffmpeg e ffprobe) no PATH e tenta novamente.
+preview.video_invalid=Não foi possível descodificar este MP4. Usa um vídeo válido até 1920 × 1920 com um máximo de 2 073 600 píxeis.
+
+preview.restart=Reiniciar
+
+preview.rotation=Rotação
+preview.distance=Distância
+preview.tilt=Inclinação
+
+preview.temporary=Apenas pré-visualização. As alterações não são guardadas.
+preview.refresh=Reiniciar para aplicar
+preview.discard=Descartar alterações
+preview.login=Pré-visualização do início de sessão
+preview.stopping=A parar
+preview.ready=Em direto
+preview.runtime=Última sessão de jogo
+preview.settings_read=Definições lidas ao iniciar
+preview.init=Inicialização
+preview.hooks=Interceções
+preview.replacements=Substituições
+preview.runtime_hint=Dados registados ao iniciar o jogo. Não incluem alterações por guardar.
+preview.starting=A iniciar
+
+preview.defaults=Comparar predefinições
+preview.restore=Repor alterações
+
+preview.unknown_scene=Cena desconhecida: {scene}
+preview.start_error=Não foi possível iniciar a pré-visualização: {error}
+preview.missing_plugin=Plugin de pré-visualização inválido ou em falta: {name}
+preview.control_timeout=Os controlos não respondem.
+preview.protocol=Comando recusado. Atualiza o cliente e o gestor em conjunto.
+preview.no_log=Sem informação de diagnóstico.
+preview.exit=Pré-visualização encerrada ({status}). {reason}
+preview.window_timeout=Sem janela de jogo. Verifica a instalação de PreviewScene.
+preview.switch_failed=A pré-visualização não conseguiu trocar de plugins sem reiniciar. A reiniciar.
+preview.scene_timeout=A cena demorou demasiado a carregar.
+preview.unsupported=As pré-visualizações em direto requerem Windows e plugins compatíveis.
+preview.input=Não foi possível ativar os controlos.
+preview.selection=Seleção de plugins inválida.
+preview.path=Seleciona um executável do jogo com caminho absoluto.
+
+preview.lab=Estúdio
+preview.meadow=Relva
+preview.pool=Lago
+preview.torch=Tocha
+preview.combat=Combate
+
+preview.scene=Cena
+preview.adjust=Definições
+preview.camera=Controlos da câmara
+preview.gestures=Arrasta para rodar · Botão direito para mover · Roda para ampliar
+preview.game_controls=Clica na cena para usar o rato e as teclas do jogo
+preview.look_controls=Clica para olhar em volta · Esc para soltar o rato
+
+preview.prewarm=Pré-visualizações automáticas em direto
+preview.prewarm_hint=Mostra o plugin selecionado no cliente após uma breve pausa. Desativa para ver apenas conteúdos estáticos.
+
 common.cancel=Cancelar
 common.close_game_first=Feche primeiro o jogo
 common.close_game_first_long=Feche primeiro o jogo: os plugins não podem ser alterados enquanto está aberto.

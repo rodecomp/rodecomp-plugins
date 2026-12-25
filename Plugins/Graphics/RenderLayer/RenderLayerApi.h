@@ -95,11 +95,44 @@ RENDERLAYER_API void RenderLayer_SetDrawDemand(RenderLayerDrawCallback callback,
 RENDERLAYER_API bool RenderLayer_AddReleaseCallback(RenderLayerReleaseCallback callback, void* user);
 RENDERLAYER_API void RenderLayer_RemoveReleaseCallback(RenderLayerReleaseCallback callback, void* user);
 RENDERLAYER_API bool RenderLayer_AddStageCallback(RenderLayerStageCallback callback, void* user);
+// Optional first opaque callback: return true only after restoring every colour and depth pixel.
+struct RenderLayerProgram;
+struct RenderLayerTarget;
+using RenderLayerRestore = bool (*)(const RenderLayerFrame&, reshade::api::resource_view, reshade::api::resource_view);
+RENDERLAYER_API void RenderLayer_SetRestore(RenderLayerStageCallback owner, RenderLayerRestore restore);
+RENDERLAYER_API bool RenderLayer_BindRestore(const RenderLayerProgram*, const RenderLayerFrame&, unsigned,
+                                            RenderLayerTarget*, const void*, const reshade::api::resource_view*);
 RENDERLAYER_API void RenderLayer_RemoveStageCallback(RenderLayerStageCallback callback, void* user);
 // (0.7.5) A stage callback that runs after every one added with RenderLayer_AddStageCallback, whatever the plugins'
 // load order: for a pass over the whole picture of the stage (antialiasing). RenderLayer_SetStageDemand applies to it
 // too, and it is removed with RenderLayer_RemoveStageCallback.
 RENDERLAYER_API bool RenderLayer_AddLateStageCallback(RenderLayerStageCallback callback, void* user);
+// (0.8.12) Removes everything the calling plugin registered; a dependent with unload = "live" calls it from RoPlugin_Shutdown.
+// The renderer and the GPU are done with its callbacks' work first, and its release callbacks run for RenderLayer's
+// device, so it destroys there what it created on it.
+extern "C" RENDERLAYER_API void RenderLayer_RemoveAll();
+// In a stage callback only. On success the frame points at a new, uninitialised target;
+// draw every pixel. The former target is readable until the next exchange. Zero: use a copy.
+RENDERLAYER_API reshade::api::resource_view RenderLayer_ExchangeScene(const RenderLayerFrame& frame);
+
+// (0.8.6) Screen-aligned shadow mask from the opaque stage. Later receivers multiply RGB by
+// 1 - attenuation * mask.r. Borrowed until the end of this frame; absent when no pass supplied it.
+struct RenderLayerShadowMask {
+  reshade::api::resource_view texture;
+  float attenuation[3];
+};
+RENDERLAYER_API void RenderLayer_SetShadowMask(const RenderLayerFrame& frame, const RenderLayerShadowMask& mask);
+RENDERLAYER_API RenderLayerShadowMask RenderLayer_GetShadowMask(const RenderLayerFrame& frame);
+// (0.8.11) The sun's depth map behind that mask, for effects that test points in the air (light shafts).
+// A view-space point p (z forward) maps to uv = (dot(mapU, p1), dot(mapV, p1)) and depth dot(mapZ, p1),
+// p1 = (p, 1). It is lit where depth - bias <= the R32F texel. Borrowed until the end of this frame.
+struct RenderLayerShadowMap {
+  reshade::api::resource_view texture;
+  float mapU[4], mapV[4], mapZ[4];
+  float bias;
+};
+RENDERLAYER_API void RenderLayer_SetShadowMap(const RenderLayerFrame& frame, const RenderLayerShadowMap& map);
+RENDERLAYER_API RenderLayerShadowMap RenderLayer_GetShadowMap(const RenderLayerFrame& frame);
 
 // (0.5.0) Frame publishing. The callbacks above may run on another thread than the game's, while the game already
 // builds the next frame (RendererDX12's RenderThread setting): they must only read state handed over by a publish
@@ -114,6 +147,24 @@ RENDERLAYER_API bool RenderLayer_AddPublishCallback(RenderLayerPublishCallback c
 RENDERLAYER_API void RenderLayer_RemovePublishCallback(RenderLayerPublishCallback callback, void* user);
 // Inside a publish callback: the index being published. Elsewhere: the index the next publish will get.
 RENDERLAYER_API unsigned RenderLayer_PublishIndex();
+// 0.8.5. Game-thread snapshot participants. Capture may retain immutable inputs (never
+// live command pointers); publish copies or pins them until the drawing slot retires.
+// A false capture/valid vetoes the entire replay. Drop must also tolerate partial capture.
+struct RenderLayerSnapshot {
+  bool (*capture)(const void* (*retainedCommand)(const void*));
+  bool (*valid)();
+  void (*replay)();
+  void (*drop)();
+  void (*finish)();
+  RenderLayerDrawCallback draw;  // command-identity consumer covered by this participant
+};
+RENDERLAYER_API bool RenderLayer_AddSnapshot(const RenderLayerSnapshot& participant);
+RENDERLAYER_API bool RenderLayer_CapturingWorld();
+RENDERLAYER_API bool RenderLayer_ReplayingWorld();
+// Immutable world geometry revision for render callbacks. Zero means no reuse guarantee.
+RENDERLAYER_API unsigned long long RenderLayer_WorldRevision(const RenderLayerFrame& frame);
+// Render callbacks only. Stage names must have process lifetime.
+RENDERLAYER_API void RenderLayer_ReportWorldPass(const RenderLayerFrame& frame, const char* stage);
 // Inside a world, stage or draw callback or a draw filter: the published index of the frame being drawn (the same as
 // RenderLayerFrame::publishedIndex). Draw filters and draw callbacks run only for the commands of a published frame's
 // queues, never for the renderer's immediate draws (render-to-texture, screenshots).
@@ -122,7 +173,7 @@ RENDERLAYER_API unsigned RenderLayer_DrawingIndex();
 // the renderer draws copies made when the frame was published. Otherwise (and for anything not a copy) `command`.
 RENDERLAYER_API const void* RenderLayer_OriginalCommand(const void* command);
 
-// RenderLayer draws on the renderer in use (DirectX 9, or DirectX 12 with RendererDX12); false on DirectX 7 or before
+// RenderLayer draws on the renderer in use (DirectX 9, DirectX 12, OpenGL or Vulkan); false on DirectX 7 or before
 // a renderer is chosen.
 RENDERLAYER_API bool RenderLayer_Active();
 // This frame's world needs a readable depth buffer (RenderLayer_ReadDepth, RenderLayer_BindPassDepth,
@@ -147,7 +198,6 @@ RENDERLAYER_API reshade::api::resource_view RenderLayer_WorldDepth();
 // the same pixels on every device.
 // `technique` names the technique to build when the source has several (one per vertex layout); null: the only one.
 // Null with the compiler's or the device's messages in `errors`.
-struct RenderLayerProgram;
 RENDERLAYER_API RenderLayerProgram* RenderLayer_CreateProgram(reshade::api::device* device, reshade::api::format targetFormat,
                                                               const char* source, const reshade::api::input_element* inputs,
                                                               unsigned inputCount, std::string& errors, const char* technique = nullptr);
@@ -185,7 +235,6 @@ RENDERLAYER_API bool RenderLayer_BindPassDepthWrite(const RenderLayerProgram* pr
 RENDERLAYER_API bool RenderLayer_UpdateTexture(const RenderLayerFrame& frame, reshade::api::resource texture, const void* data,
                                                unsigned rowPitch, unsigned slicePitch);
 // An effect's own render target: a texture to draw into and read, with its own depth buffer when asked.
-struct RenderLayerTarget;
 // Null when the device cannot create it. Destroy it in the release callback.
 RENDERLAYER_API RenderLayerTarget* RenderLayer_CreateTarget(reshade::api::device* device, unsigned width, unsigned height,
                                                             reshade::api::format format, bool depth);
@@ -207,6 +256,9 @@ RENDERLAYER_API void RenderLayer_CopyTargetTo(const RenderLayerFrame& frame, Ren
 // marks where it starts ("before <effect>") and where it ends ("<effect>"); the first is dropped when it directly
 // follows another effect's end.
 RENDERLAYER_API void RenderLayer_MarkGpu(const RenderLayerFrame& frame, const char* point);
+// DX12: scene colour in SV_Target0 and an unblended, equally sized history in SV_Target1.
+RENDERLAYER_API bool RenderLayer_BindWithHistory(const RenderLayerProgram* program, const RenderLayerFrame& frame, unsigned pass,
+                                                 RenderLayerTarget* history, const void* uniforms, const reshade::api::resource_view* textures);
 // (0.7.2) Vertex shaders may read textures on every device (Direct3D 9: the first four sampler slots).
 // Changes the bound pass's textures only.
 RENDERLAYER_API void RenderLayer_BindTextures(const RenderLayerProgram* program, const RenderLayerFrame& frame, unsigned pass,
@@ -239,6 +291,10 @@ RENDERLAYER_API void RenderLayer_DrawInstances(const RenderLayerFrame& frame, co
 // Copies the picture so far into `destination`: a texture the size and format of the target, created with
 // copy_dest | shader_resource usage and kept in the shader_resource state.
 RENDERLAYER_API bool RenderLayer_CopyTarget(const RenderLayerFrame& frame, reshade::api::resource destination);
+// (0.8.10) Copies only the picture's pixels in [left, right) x [top, bottom), clamped to the target, to the same
+// place in `destination`. The rest of `destination` keeps what it held. Nothing is copied when the rectangle is empty.
+RENDERLAYER_API bool RenderLayer_CopyTargetRect(const RenderLayerFrame& frame, reshade::api::resource destination, int left, int top,
+                                                int right, int bottom);
 // The world's depth buffer as a shader resource for this callback (its red channel: 0 near, 1 far, as the game's
 // renderer writes it), or 0 when the renderer has none that can be read. While it is read it is not bound as a depth
 // buffer: RenderLayer_BindPass draws without one.

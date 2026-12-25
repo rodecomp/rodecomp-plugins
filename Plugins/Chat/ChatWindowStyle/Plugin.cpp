@@ -133,11 +133,15 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Chat";
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_styled ? &panel : nullptr; }
 
+// Only the hooks, which the host removes; the scope flag is cleared before ProcessInput returns.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_inProcessInput = false;
   g_main = Color(host, "MainColor", "MainAlpha");
   g_detached = Color(host, "DetachedColor", "DetachedAlpha");
   g_whisper = Color(host, "WhisperColor", "WhisperAlpha");

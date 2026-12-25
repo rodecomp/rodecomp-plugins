@@ -1,7 +1,11 @@
 name = "VSync"
 category = "Performance"
-version = "1.0.3"
+version = "1.0.6"
+unload = "restart"
 description = "Turns vertical sync on or off, when the renderer and the driver support it."
+
+[[preview]]
+type = "runtime"
 
 [settings.Enabled]
 type = "bool"

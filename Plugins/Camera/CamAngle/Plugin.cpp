@@ -8,7 +8,9 @@
 //   Hooked only when Range is not the game's 20.
 #include "RoPlugin.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 #include <cmath>
+#include <cstring>
 #include <cwchar>
 #include <iterator>
 
@@ -27,8 +29,21 @@ namespace {
   float g_range;
   float initialPitch, initialRange;
 
+  // The saved outdoor / indoor pitches from before this plugin's first pitch write: each map's ExitFrame stores
+  // g_cameraPitch into them, so Shutdown puts these back.
+  bool g_saved;
+  float g_savedOutdoorPitch, g_savedIndoorPitch;
+
+  void SavePitches() {
+    if (g_saved) return;
+    g_saved = true;
+    g_savedOutdoorPitch = g_outdoorCameraPitch;
+    g_savedIndoorPitch = g_indoorCameraPitch;
+  }
+
   void SetPitch(CGameMode& game, float pitch) {
     if (game.hasViewParameters) return;
+    SavePitches();
     g_cameraPitch = pitch;
     game.camera->camera.pitch = game.camera->camera.desiredPitch = pitch;
   }
@@ -48,7 +63,8 @@ namespace {
        if (game.canRotateView) SetPitch(game, -45.0f - g_range);
      }},
   };
-  gamecontrol::ExtensionPanel panel = {L"CamAngle", L"Maps with custom views keep their own pitch.", controls,
+  constexpr const wchar_t* kDescription = L"Maps with custom views keep their own pitch.";
+  gamecontrol::ExtensionPanel panel = {L"CamAngle", kDescription, controls,
     unsigned(std::size(controls)), [](CGameMode& game, wchar_t* text, unsigned size) {
       swprintf_s(text, size, L"Pitch %.1f  |  Tilt range %.1f degrees  |  %ls", game.camera->camera.desiredPitch,
                  g_range, game.hasViewParameters ? L"Map view" : game.canRotateView ? L"Outdoor" : L"Indoor");
@@ -81,6 +97,7 @@ namespace {
       if (pitch > limit) {
         pitch = limit;
       }
+      SavePitches();
       g_cameraPitch = pitch;
       this->camera->camera.desiredPitch = pitch;
     }
@@ -91,15 +108,41 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Camera"; }
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
 
+// Pitch in whole degrees, Range in half degrees (the panel's units).
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  if (!game || !game->camera) return false;
+  if (reset) {
+    controls[1].apply(*game, 0);
+    return true;
+  }
+  if (!key) return false;
+  const int index = std::strcmp(key, "Pitch") == 0 ? 0 : std::strcmp(key, "Range") == 0 ? 2 : -1;
+  if (index < 0 || value < controls[index].minimum || value > controls[index].maximum) return false;
+  controls[index].apply(*game, value);
+  return true;
+}
+
+// Puts back the outdoor / indoor starting pitches from before this plugin's first pitch write; with no map running,
+// the next InitializeCamera rebuilds g_cameraPitch and the camera from them.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_saved) {
+    g_outdoorCameraPitch = g_savedOutdoorPitch;
+    g_indoorCameraPitch = g_savedIndoorPitch;
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_saved = false;
   g_pitch = static_cast<float>(host->SettingFloat(kName, "Pitch"));
   g_range = static_cast<float>(host->SettingFloat(kName, "Range"));
   initialPitch = g_pitch;
   initialRange = g_range;
+  panel.count = unsigned(std::size(controls));
+  panel.description = kDescription;
   if (g_range == kGameRange) --panel.count; // No drag hook.
   else panel.description = L"Tilt range previews the lower outdoor limit. Map views keep their own pitch.";
   host->Log("%s: pitch %.0f, tilt range %.1f", kName, g_pitch, g_range);

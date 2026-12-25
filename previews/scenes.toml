@@ -1,0 +1,351 @@
+# The matched client records these neutral scenes locally; no account or distributed player recordings.
+[login]
+
+[interface]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 22
+hud = true
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[chat]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 0
+distance = 285
+tilt = 22
+hud = true
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[plaza]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[indoor]
+map = "ro_lab_indoor"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[character]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 0
+distance = 250
+tilt = 24
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[character_hud]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 0
+distance = 250
+tilt = 24
+hud = true
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[lab]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 360
+
+[meadow]
+map = "ro_lab_grass"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 360
+
+[pool]
+map = "ro_lab_water"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 360
+
+[torch]
+map = "ro_lab_torch"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 360
+
+[sparring]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 38
+min_distance = 150
+max_distance = 480
+hud = false
+playback = "loop"
+
+[[sparring.steps]]
+at_ms = 0
+action = "spawn"
+monster = 1002
+x = 22
+y = 20
+
+[combat]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 38
+min_distance = 150
+max_distance = 480
+hud = false
+playback = "loop"
+
+[[combat.steps]]
+at_ms = 0
+action = "spawn"
+monster = 1002
+x = 22
+y = 20
+
+[[combat.steps]]
+at_ms = 900
+action = "attack"
+damage = 12486
+
+[[combat.steps]]
+at_ms = 2450
+action = "attack"
+damage = 1357902
+critical = true
+
+[town]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "paused"
+min_distance = 150
+max_distance = 480
+
+[cave]
+map = "ro_lab_torch"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[underwater]
+map = "ro_lab_water"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[wall]
+map = "ro_lab_wall"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[windows]
+map = "ro_lab_houses"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[grove]
+map = "ro_lab_grass"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[sound]
+map = "ro_lab"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 38
+min_distance = 150
+max_distance = 480
+hud = true
+playback = "loop"
+
+[[sound.steps]]
+at_ms = 0
+action = "spawn"
+monster = 1002
+x = 22
+y = 20
+
+[[sound.steps]]
+at_ms = 1200
+action = "attack"
+damage = 320
+
+[forest]
+map = "ro_lab_grass"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "paused"
+min_distance = 150
+max_distance = 480
+
+[shore]
+map = "ro_lab_water"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 18
+hud = false
+playback = "paused"
+min_distance = 150
+max_distance = 480
+
+[village]
+map = "ro_lab_town"
+x = 20
+y = 20
+rotation = 45
+distance = 330
+tilt = 22
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[breeze]
+map = "ro_lab_wind"
+x = 20
+y = 20
+rotation = 315
+distance = 170
+tilt = 26
+hud = false
+playback = "play"
+min_distance = 100
+max_distance = 360
+
+[coast]
+map = "ro_lab_cove"
+x = 20
+y = 20
+rotation = 45
+distance = 260
+tilt = 35
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[gallery]
+map = "ro_lab_lamp"
+x = 20
+y = 20
+rotation = 45
+distance = 200
+tilt = 40
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[harbor]
+map = "ro_lab_dock"
+x = 20
+y = 20
+rotation = 45
+distance = 330
+tilt = 16
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480

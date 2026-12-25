@@ -7,7 +7,7 @@
 ?Submit@CRenderer@@QAEXPAURenderCommand@@H@Z 889fc3562a5d559c
 ?Upload@TextureCache@@QAEPAVCTexture@@HHPBIHH_N11@Z 67b20febe4a359ea
 ?WaterLevel@GroundGeometry@@QBEMHH@Z 857ad9398501a031
-# source 96109fffb762b656
+# source 2f5025680108ab21
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@M@std@@V?$_Vector_val@U?$_Simple_types@M@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@URenderVertex@@@std@@V?$_Vector_val@U?$_Simple_types@URenderVertex@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -426,6 +426,7 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_PageV1 7e943c5d462e542e
 @ _RoPlugin_Init b9b152030d483813
+@ _RoPlugin_Shutdown 4b9d08f34192cf37
 @ _fabsf 840e1bbeeb6ca6a6
 @ _fmodf 436f43de9520038b
 @ _sinf a344ea4819f607e1

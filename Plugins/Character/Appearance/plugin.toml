@@ -1,7 +1,12 @@
 name = "Appearance"
 category = "Character"
-version = "1.0.2"
+version = "1.1.0"
+unload = "live"
 description = "Body and hair resource names: shared body / head palettes, hair styles past the client's tables, and alternate outfits with their own costume number."
+
+[[preview]]
+type = "live"
+scene = "character"
 
 [settings.BodyPalettes]
 type = "enum"

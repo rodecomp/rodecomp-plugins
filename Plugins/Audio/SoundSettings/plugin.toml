@@ -1,7 +1,14 @@
 name = "SoundSettings"
 category = "Audio"
-version = "2.4.0"
+version = "2.5.0"
+unload = "live"
+libs = ["user32.lib"]
 description = "Audio tweaks: no map/login background music, 44.1 kHz output, running without an audio device, muting while the window is inactive, first-frame animation sounds."
+
+
+[[preview]]
+type = "live"
+scene = "sound"
 
 [settings.NoBgm]
 type = "bool"

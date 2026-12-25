@@ -1,6 +1,7 @@
 #include "RendererDX12Api.h"
 
 #include "../RendererCore/RendererCoreApi.h"
+#include "RoPlugin.h"
 
 #include "Render/Primitives/RenderPrimitive.h"
 #include "Render/RenderSystemBase.h"
@@ -9,6 +10,8 @@
 #include <cstddef>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
+#include <intrin.h>
 #include <utility>
 #include <vector>
 
@@ -26,22 +29,52 @@ namespace {
   std::vector<RendererDX12DrawFilter> g_drawFilters;
   std::vector<std::pair<RendererDX12StageCallback, void*>> g_stageCallbacks;
   std::vector<std::pair<RendererDX12PublishCallback, void*>> g_publishCallbacks;
+  // The module that added each callback above (RendererDX12_RemoveAll), one per entry in the same order.
+  std::vector<HMODULE> g_frameOwners, g_worldOwners, g_drawOwners, g_stageOwners, g_publishOwners;
   bool g_renderThread;
   RendererDX12WorldCallback g_filteredWorld;
   RendererDX12StageCallback g_filteredStage;
   bool (*g_passWanted)(unsigned sequence, unsigned stage);
+  HMODULE g_layerDemandOwner;
   RendererDX12DrawCallback g_demandDraw;
   bool (*g_drawWanted)(unsigned sequence);
+  HMODULE g_drawDemandOwner;
+  HMODULE g_restoreOwner;
   RendererDX12DiagnosticSink g_diagSink = {};
   void* g_diagUser = nullptr;
+  HMODULE g_diagOwner;  // under g_diagLock
   SRWLOCK g_diagLock = SRWLOCK_INIT;
+
+  template <class Entry> bool AddOwned(std::vector<Entry>& list, std::vector<HMODULE>& owners, Entry entry, HMODULE owner) {
+    if (!entry.first || std::find(list.begin(), list.end(), entry) != list.end()) return false;
+    list.push_back(entry);
+    owners.push_back(owner);
+    return true;
+  }
+  template <class Entry> void RemoveOwned(std::vector<Entry>& list, std::vector<HMODULE>& owners, const Entry& entry) {
+    const auto found = std::find(list.begin(), list.end(), entry);
+    if (found == list.end()) return;
+    owners.erase(owners.begin() + (found - list.begin()));
+    list.erase(found);
+  }
+  // Removes the entries of `owner`, keeping the others' order.
+  template <class Entry> void RemoveOwner(std::vector<Entry>& list, std::vector<HMODULE>& owners, HMODULE owner) {
+    for (std::size_t i = list.size(); i-- > 0;) {
+      if (owners[i] != owner) continue;
+      list.erase(list.begin() + i);
+      owners.erase(owners.begin() + i);
+    }
+  }
 }
+
+HMODULE CallerDX12(void* address) { return ro::CallerModule(address); }
 
 bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void* user) {
   AcquireSRWLockExclusive(&g_diagLock);
   if (!sink) {
     g_diagSink = {};
     g_diagUser = nullptr;
+    g_diagOwner = nullptr;
   } else if (!((sink->version == 1 && sink->size >= offsetof(RendererDX12DiagnosticSink, initializing)) ||
                (sink->version == 2 && sink->size >= sizeof(*sink)))) {
     ReleaseSRWLockExclusive(&g_diagLock);
@@ -50,6 +83,7 @@ bool RendererDX12_SetDiagnosticSink(const RendererDX12DiagnosticSink* sink, void
     g_diagSink = {};
     std::memcpy(&g_diagSink, sink, sink->version == 1 ? offsetof(RendererDX12DiagnosticSink, initializing) : sizeof(*sink));
     g_diagUser = user;
+    g_diagOwner = CallerDX12(_ReturnAddress());
   }
   diagFlagsDX12.store(!sink ? 0u : DiagActive | (g_diagSink.trackResources ? DiagResources : 0u) |
                       (g_diagSink.markers ? DiagMarkers : 0u));
@@ -107,20 +141,28 @@ void DiagDeviceClosingDX12(ID3D12Device* device) {
   if (fn) fn(device, user);
 }
 
-bool RendererDX12_AddPublishCallback(RendererDX12PublishCallback callback, void* user) {
-  const std::pair<RendererDX12PublishCallback, void*> entry(callback, user);
-  if (!callback || std::find(g_publishCallbacks.begin(), g_publishCallbacks.end(), entry) != g_publishCallbacks.end()) {
-    return false;
+extern "C" __declspec(dllexport) void RendererDX12_ReportWorldPass(const char* stage, unsigned sequence, unsigned long long revision) {
+  if (g_device && stage) {
+    if (!std::strcmp(stage, "Runtime:ShadowReuse")) g_device->NoteShadow(true);
+    else if (!std::strcmp(stage, "Runtime:ShadowReceive")) g_device->NoteShadow(false);
   }
-  g_publishCallbacks.push_back(entry);
-  return true;
+  DiagStageDX12(stage, sequence, revision);
+}
+
+extern "C" __declspec(dllexport) bool RendererDX12_OpaqueCache(unsigned long long revision, unsigned mode, bool store) {
+  return g_device && g_device->OpaqueCache(revision, mode, store);
+}
+
+bool WorldDrawSafeDX12(bool layerRegistered) {
+  return g_drawCallbacks.empty() || (layerRegistered && g_drawCallbacks.size() == 1 && g_drawCallbacks.front().first == g_demandDraw);
+}
+
+bool RendererDX12_AddPublishCallback(RendererDX12PublishCallback callback, void* user) {
+  return AddOwned(g_publishCallbacks, g_publishOwners, std::make_pair(callback, user), CallerDX12(_ReturnAddress()));
 }
 
 void RendererDX12_RemovePublishCallback(RendererDX12PublishCallback callback, void* user) {
-  const auto found = std::find(g_publishCallbacks.begin(), g_publishCallbacks.end(), std::make_pair(callback, user));
-  if (found != g_publishCallbacks.end()) {
-    g_publishCallbacks.erase(found);
-  }
+  RemoveOwned(g_publishCallbacks, g_publishOwners, std::make_pair(callback, user));
 }
 
 bool RendererDX12_HasPublishCallbacks() { return !g_publishCallbacks.empty(); }
@@ -135,6 +177,71 @@ const void* RendererDX12_OriginalCommand(const void* command) {
   const auto* copy = static_cast<const RenderCommand*>(command);
   if (!drawing.begin || copy < drawing.begin || copy >= drawing.end) return command;
   return drawing.originals[copy - drawing.begin];
+}
+
+extern "C" __declspec(dllexport) unsigned RendererDX12_ReadProfiles(DxFrameProfile* out, unsigned count, unsigned size) {
+  if (!out || size != sizeof(DxFrameProfile)) return 0;
+  AcquireSRWLockShared(&g_deviceLock);
+  const unsigned n = g_device ? g_device->ReadProfiles(out, count) : 0;
+  ReleaseSRWLockShared(&g_deviceLock);
+  return n;
+}
+
+extern "C" __declspec(dllexport) SIZE_T RendererDX12_ExchangeScene(RendererDX12WorldContext& context) {
+  return g_device ? g_device->ExchangeScene(context) : 0;
+}
+
+extern "C" __declspec(dllexport) bool RendererDX12_SetRestore(DeviceDX12::Restore fn) {
+  if (!g_device || g_stageCallbacks.size() != 1 || g_stageCallbacks.front().first != g_filteredStage) return false;
+  g_device->restoreOpaque = fn;
+  g_restoreOwner = CallerDX12(_ReturnAddress());
+  return true;
+}
+
+void RendererDX12_Finish() {
+  if (!g_device) return;
+  // On the render thread after every packet handed over: Flush submits what is recorded and waits for the GPU.
+  if (g_device->Deferring()) g_device->SyncCall([] { g_device->Flush(); });
+  else g_device->Flush();
+}
+
+void RendererDX12_RemoveAll() {
+  const HMODULE owner = CallerDX12(_ReturnAddress());
+  RendererDX12_Finish();
+  RemoveOwner(g_frameCallbacks, g_frameOwners, owner);
+  RemoveOwner(g_worldCallbacks, g_worldOwners, owner);
+  RemoveOwner(g_stageCallbacks, g_stageOwners, owner);
+  RemoveOwner(g_publishCallbacks, g_publishOwners, owner);
+  for (std::size_t i = g_drawCallbacks.size(); i-- > 0;) {
+    if (g_drawOwners[i] != owner) continue;
+    g_drawCallbacks.erase(g_drawCallbacks.begin() + i);
+    g_drawFilters.erase(g_drawFilters.begin() + i);
+    g_drawOwners.erase(g_drawOwners.begin() + i);
+  }
+  if (g_layerDemandOwner == owner) {
+    g_filteredWorld = nullptr;
+    g_filteredStage = nullptr;
+    g_passWanted = nullptr;
+    g_layerDemandOwner = nullptr;
+  }
+  if (g_drawDemandOwner == owner) {
+    g_demandDraw = nullptr;
+    g_drawWanted = nullptr;
+    g_drawDemandOwner = nullptr;
+  }
+  if (g_restoreOwner == owner) {
+    if (g_device) g_device->restoreOpaque = nullptr;
+    g_restoreOwner = nullptr;
+  }
+  AcquireSRWLockExclusive(&g_diagLock);
+  if (g_diagOwner == owner) {
+    g_diagSink = {};
+    g_diagUser = nullptr;
+    g_diagOwner = nullptr;
+    diagFlagsDX12.store(0);
+  }
+  ReleaseSRWLockExclusive(&g_diagLock);
+  ForgetMagnificationDX12(owner);
 }
 
 bool RendererDX12_GetStats(RendererDX12Stats* out) {
@@ -158,6 +265,11 @@ bool RendererDX12_RenderThread() {
 }
 
 void PublishFrameDX12(unsigned sequence) {
+  if (diagFlagsDX12.load(std::memory_order_relaxed)) {
+    bool replay;
+    const auto revision = RendererCore_WorldRevision(&replay);
+    if (revision) DiagStageDX12(replay ? "Runtime:ReplayWorld" : "Runtime:FreshWorld", sequence, revision);
+  }
   for (std::size_t i = 0; i < g_publishCallbacks.size(); ++i) {
     g_publishCallbacks[i].first(sequence, g_publishCallbacks[i].second);
   }
@@ -182,57 +294,43 @@ extern "C" __declspec(dllexport) bool RendererDX12_RequestReadback() {
 }
 
 bool RendererDX12_AddFrameCallback(RendererDX12FrameCallback callback, void* user) {
-  const std::pair<RendererDX12FrameCallback, void*> entry(callback, user);
-  if (!callback || std::find(g_frameCallbacks.begin(), g_frameCallbacks.end(), entry) != g_frameCallbacks.end()) {
-    return false;
-  }
-  g_frameCallbacks.push_back(entry);
-  return true;
+  return AddOwned(g_frameCallbacks, g_frameOwners, std::make_pair(callback, user), CallerDX12(_ReturnAddress()));
 }
 
 void RendererDX12_RemoveFrameCallback(RendererDX12FrameCallback callback, void* user) {
-  const auto found = std::find(g_frameCallbacks.begin(), g_frameCallbacks.end(), std::make_pair(callback, user));
-  if (found != g_frameCallbacks.end()) {
-    g_frameCallbacks.erase(found);
-  }
+  RemoveOwned(g_frameCallbacks, g_frameOwners, std::make_pair(callback, user));
 }
 
 bool RendererDX12_AddWorldCallback(RendererDX12WorldCallback callback, void* user) {
-  const std::pair<RendererDX12WorldCallback, void*> entry(callback, user);
-  if (!callback || std::find(g_worldCallbacks.begin(), g_worldCallbacks.end(), entry) != g_worldCallbacks.end()) {
-    return false;
-  }
-  g_worldCallbacks.push_back(entry);
-  return true;
+  return AddOwned(g_worldCallbacks, g_worldOwners, std::make_pair(callback, user), CallerDX12(_ReturnAddress()));
 }
 
 void RendererDX12_RemoveWorldCallback(RendererDX12WorldCallback callback, void* user) {
-  const auto found = std::find(g_worldCallbacks.begin(), g_worldCallbacks.end(), std::make_pair(callback, user));
-  if (found != g_worldCallbacks.end()) {
-    g_worldCallbacks.erase(found);
+  RemoveOwned(g_worldCallbacks, g_worldOwners, std::make_pair(callback, user));
+}
+
+namespace {
+  bool AddDraw(RendererDX12DrawCallback callback, RendererDX12DrawFilter filter, void* user, HMODULE owner) {
+    if (!AddOwned(g_drawCallbacks, g_drawOwners, std::make_pair(callback, user), owner)) return false;
+    g_drawFilters.push_back(filter);
+    return true;
   }
 }
 
 bool RendererDX12_AddDrawCallback(RendererDX12DrawCallback callback, void* user) {
-  const std::pair<RendererDX12DrawCallback, void*> entry(callback, user);
-  if (!callback || std::find(g_drawCallbacks.begin(), g_drawCallbacks.end(), entry) != g_drawCallbacks.end()) {
-    return false;
-  }
-  g_drawCallbacks.push_back(entry);
-  g_drawFilters.push_back(nullptr);
-  return true;
+  return AddDraw(callback, nullptr, user, CallerDX12(_ReturnAddress()));
 }
 
 bool RendererDX12_AddFilteredDrawCallback(RendererDX12DrawCallback callback, RendererDX12DrawFilter filter, void* user) {
-  if (!RendererDX12_AddDrawCallback(callback, user)) return false;
-  g_drawFilters.back() = filter;
-  return true;
+  return AddDraw(callback, filter, user, CallerDX12(_ReturnAddress()));
 }
 
 void RendererDX12_RemoveDrawCallback(RendererDX12DrawCallback callback, void* user) {
   const auto found = std::find(g_drawCallbacks.begin(), g_drawCallbacks.end(), std::make_pair(callback, user));
   if (found != g_drawCallbacks.end()) {
-    g_drawFilters.erase(g_drawFilters.begin() + (found - g_drawCallbacks.begin()));
+    const auto index = found - g_drawCallbacks.begin();
+    g_drawFilters.erase(g_drawFilters.begin() + index);
+    g_drawOwners.erase(g_drawOwners.begin() + index);
     g_drawCallbacks.erase(found);
   }
 }
@@ -245,19 +343,11 @@ bool DrawWantedDX12(const void* command) {
 }
 
 bool RendererDX12_AddStageCallback(RendererDX12StageCallback callback, void* user) {
-  const std::pair<RendererDX12StageCallback, void*> entry(callback, user);
-  if (!callback || std::find(g_stageCallbacks.begin(), g_stageCallbacks.end(), entry) != g_stageCallbacks.end()) {
-    return false;
-  }
-  g_stageCallbacks.push_back(entry);
-  return true;
+  return AddOwned(g_stageCallbacks, g_stageOwners, std::make_pair(callback, user), CallerDX12(_ReturnAddress()));
 }
 
 void RendererDX12_RemoveStageCallback(RendererDX12StageCallback callback, void* user) {
-  const auto found = std::find(g_stageCallbacks.begin(), g_stageCallbacks.end(), std::make_pair(callback, user));
-  if (found != g_stageCallbacks.end()) {
-    g_stageCallbacks.erase(found);
-  }
+  RemoveOwned(g_stageCallbacks, g_stageOwners, std::make_pair(callback, user));
 }
 
 bool RendererDX12_TextureSrv(const void* texture, D3D12_CPU_DESCRIPTOR_HANDLE* srv) {
@@ -328,6 +418,7 @@ extern "C" __declspec(dllexport) void RendererDX12_SetLayerDemand(RendererDX12Wo
   g_filteredWorld = world;
   g_filteredStage = stage;
   g_passWanted = wanted;
+  g_layerDemandOwner = CallerDX12(_ReturnAddress());
 }
 
 // A layer's draw callback may say per frame whether it has anything to draw: a frame where it has nothing keeps the
@@ -335,6 +426,7 @@ extern "C" __declspec(dllexport) void RendererDX12_SetLayerDemand(RendererDX12Wo
 extern "C" __declspec(dllexport) void RendererDX12_SetDrawDemand(RendererDX12DrawCallback callback, bool (*wanted)(unsigned)) {
   g_demandDraw = callback;
   g_drawWanted = wanted;
+  g_drawDemandOwner = CallerDX12(_ReturnAddress());
 }
 
 bool DrawsInDX12(unsigned sequence) {

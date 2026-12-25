@@ -42,7 +42,7 @@
 ?StringFormat@@YAHPADIIPBDZZ 6625f176c01e5647
 ?Text@UIEditCtrl@@QAEPBDXZ 732e8d2572078e9d
 ?TextColor@UIEditCtrl@@QAEXHHHI@Z 57eb64d8a1d14ecb
-# source c30868e7c0824b71
+# source b977c889d79473f9
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABH$$Z$$V@?$pair@$$CBHUGuildPositionEntry@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@ABH@1@V?$tuple@$$V@1@@Z d725b9fc1095ce7e
 @ ??$?0ABH$0A@@?$tuple@ABH@std@@QAE@ABH@Z e8f6a3b3591e8dbb
@@ -76,8 +76,8 @@
 @ ??$Address@P8UIWindowMgr@@AE_NH@Z@ro@@YAPAXP8UIWindowMgr@@AE_NH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIWindowMgr@@AE_NHH@Z@ro@@YAPAXP8UIWindowMgr@@AE_NHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIWindowMgr@@AE_NHHH@Z@ro@@YAPAXP8UIWindowMgr@@AE_NHHH@Z@Z 93e56a5b52f24625
-@ ??$Hook@P6APBDH@ZP6APBDH@Z@ro@@YA_NPBURoHostApi@@P6APBDH@Z1AAP6APBDH@ZPBD@Z bf1e15ab2fb76d08
-@ ??$Hook@P6A_NXZP6A_NXZ@ro@@YA_NPBURoHostApi@@P6A_NXZ1AAP6A_NXZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6APBDH@ZP6APBDH@Z@ro@@YA_NPBURoHostApi@@P6APBDH@Z1AAP6APBDH@ZPBD@Z 3b9af102a5b8e0b1
+@ ??$Hook@P6A_NXZP6A_NXZ@ro@@YA_NPBURoHostApi@@P6A_NXZ1AAP6A_NXZPBD@Z 3b9af102a5b8e0b1
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADAAPAD@std@@YAXAAPAD0@Z 074ae1766f7197f8
@@ -327,26 +327,27 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 091a6c2cbcb3da25
+@ _RoPlugin_Init c3ba40bbc7b6265a
+@ _RoPlugin_Shutdown f0b8cbd3c8c44caf
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8ITEM_INFO@@BE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@ZP8ItemInfoHook@?A@@BE?AV23@E@Z@ro@@YA_NPBURoHostApi@@P8ITEM_INFO@@BE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@ZP8ItemInfoHook@?A@@BE?AV34@E@ZAAP82@BE?AV34@E@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIGuildMemberManageWnd@@AE_NAAUMember@GuildInfo@@AAHH@ZP8GuildMemberHook@?A@@AE_N01H@Z@ro@@YA_NPBURoHostApi@@P8UIGuildMemberManageWnd@@AE_NAAUMember@GuildInfo@@AAHH@ZP8GuildMemberHook@?A@@AE_N12H@ZAAP82@AE_N12H@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIMerchantShopMakeWnd@@AEHH@ZP8ShopHook@?A@@AEHH@Z@ro@@YA_NPBURoHostApi@@P8UIMerchantShopMakeWnd@@AEHH@ZP8ShopHook@?A@@AEHH@ZAAP82@AEHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIMerchantShopMakeWnd@@AEXXZP8ShopHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIMerchantShopMakeWnd@@AEXXZP8ShopHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIRegisterPartyWnd@@AEXXZP8RegisterPartyHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIRegisterPartyWnd@@AEXXZP8RegisterPartyHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@ZAAP82@AE_NH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@ZAAP82@AE_NHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8UIWindowMgr@@AE_NHHH@ZP8WindowMgrHook@?A@@AE_NHHH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NHHH@ZP8WindowMgrHook@?A@@AE_NHHH@ZAAP82@AE_NHHH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8CGameActor@@AEXPAVCGameObject@@_J111111@Z1??_91@$B7AEP8SkillShoutActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@P8SkillShoutActorHook@?A@@AEXPAVCGameObject@@_J222222@ZAAP8CGameActor@@AEX12222222@ZPBD@Z d69109fed360561e
-@ static:??$HookVirtual@$MP8CGameMode@@AEHHHHHH@Z1??_91@$BBI@AEP8SkillShoutModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@P8SkillShoutModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@ZPBD@Z dc55e8a572490cec
-@ static:??$HookVirtual@$MP8UIAdvenPartyBoardWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8PartyBoardHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8PartyBoardHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIAdvenPartyBoardWnd@@AEH1HHHHH@ZPBD@Z 9cc4072e91138b64
-@ static:??$HookVirtual@$MP8UIAdvenPartyBoardWnd@@AEXHH@Z1??_91@$BDM@AEP8PartyBoardHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8PartyBoardHook@?A@@AEXHH@ZAAP8UIAdvenPartyBoardWnd@@AEXHH@ZPBD@Z 479c3d0a184ed7e1
-@ static:??$HookVirtual@$MP8UIGuildPositionManageWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8GuildPositionHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8GuildPositionHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIGuildPositionManageWnd@@AEH1HHHHH@ZPBD@Z 5df8c5101a878f56
-@ static:??$HookVirtual@$MP8UIHotkeyGuideWnd@@AEXHH@Z1??_91@$BDM@AEP8HotkeyGuideHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8HotkeyGuideHook@?A@@AEXHH@ZAAP8UIHotkeyGuideWnd@@AEXHH@ZPBD@Z 7f59e7c23f28f63e
-@ static:??$HookVirtual@$MP8UIMerchantShopMakeWnd@@AEXXZ1??_91@$BEM@AEP8ShopHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShopHook@?A@@AEXXZAAP8UIMerchantShopMakeWnd@@AEXXZPBD@Z 92d8412b4caed297
-@ static:??$HookVirtual@$MP8UINameBalloonText@@AEXABVCActorNameCard@@_NE@Z1??_91@$BNI@AEP8NameBalloonHook@?A@@AEX01E@Z@ro@@YA_NPBURoHostApi@@P8NameBalloonHook@?A@@AEXABVCActorNameCard@@_NE@ZAAP8UINameBalloonText@@AEX12E@ZPBD@Z 7ceffad9a9f3becc
-@ static:??$HookVirtual@$MP8UIRegisterPartyWnd@@AEXHH@Z1??_91@$BDM@AEP8RegisterPartyHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8RegisterPartyHook@?A@@AEXHH@ZAAP8UIRegisterPartyWnd@@AEXHH@ZPBD@Z 09ee37c7676c0eba
-@ static:??$HookVirtual@$MP8UIRodexComposeWnd@@AEXXZ1??_91@$BFA@AEP8RodexHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8RodexHook@?A@@AEXXZAAP8UIRodexComposeWnd@@AEXXZPBD@Z 57c967f476e944c1
+@ static:??$Hook@P8ITEM_INFO@@BE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@ZP8ItemInfoHook@?A@@BE?AV23@E@Z@ro@@YA_NPBURoHostApi@@P8ITEM_INFO@@BE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@ZP8ItemInfoHook@?A@@BE?AV34@E@ZAAP82@BE?AV34@E@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIGuildMemberManageWnd@@AE_NAAUMember@GuildInfo@@AAHH@ZP8GuildMemberHook@?A@@AE_N01H@Z@ro@@YA_NPBURoHostApi@@P8UIGuildMemberManageWnd@@AE_NAAUMember@GuildInfo@@AAHH@ZP8GuildMemberHook@?A@@AE_N12H@ZAAP82@AE_N12H@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIMerchantShopMakeWnd@@AEHH@ZP8ShopHook@?A@@AEHH@Z@ro@@YA_NPBURoHostApi@@P8UIMerchantShopMakeWnd@@AEHH@ZP8ShopHook@?A@@AEHH@ZAAP82@AEHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIMerchantShopMakeWnd@@AEXXZP8ShopHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIMerchantShopMakeWnd@@AEXXZP8ShopHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIRegisterPartyWnd@@AEXXZP8RegisterPartyHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8UIRegisterPartyWnd@@AEXXZP8RegisterPartyHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NH@ZP8WindowMgrHook@?A@@AE_NH@ZAAP82@AE_NH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NHH@ZP8WindowMgrHook@?A@@AE_NHH@ZAAP82@AE_NHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8UIWindowMgr@@AE_NHHH@ZP8WindowMgrHook@?A@@AE_NHHH@Z@ro@@YA_NPBURoHostApi@@P8UIWindowMgr@@AE_NHHH@ZP8WindowMgrHook@?A@@AE_NHHH@ZAAP82@AE_NHHH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8CGameActor@@AEXPAVCGameObject@@_J111111@Z1??_91@$B7AEP8SkillShoutActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@P8SkillShoutActorHook@?A@@AEXPAVCGameObject@@_J222222@ZAAP8CGameActor@@AEX12222222@ZPBD@Z bd4b04db4c8cf819
+@ static:??$HookVirtual@$MP8CGameMode@@AEHHHHHH@Z1??_91@$BBI@AEP8SkillShoutModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@P8SkillShoutModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@ZPBD@Z 31f0c9d6e86feff2
+@ static:??$HookVirtual@$MP8UIAdvenPartyBoardWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8PartyBoardHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8PartyBoardHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIAdvenPartyBoardWnd@@AEH1HHHHH@ZPBD@Z 3ca84be4f30616fa
+@ static:??$HookVirtual@$MP8UIAdvenPartyBoardWnd@@AEXHH@Z1??_91@$BDM@AEP8PartyBoardHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8PartyBoardHook@?A@@AEXHH@ZAAP8UIAdvenPartyBoardWnd@@AEXHH@ZPBD@Z efafa5088107de2c
+@ static:??$HookVirtual@$MP8UIGuildPositionManageWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8GuildPositionHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8GuildPositionHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIGuildPositionManageWnd@@AEH1HHHHH@ZPBD@Z 8d7955f63f7aaa75
+@ static:??$HookVirtual@$MP8UIHotkeyGuideWnd@@AEXHH@Z1??_91@$BDM@AEP8HotkeyGuideHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8HotkeyGuideHook@?A@@AEXHH@ZAAP8UIHotkeyGuideWnd@@AEXHH@ZPBD@Z fa5ec0b1c3d519e3
+@ static:??$HookVirtual@$MP8UIMerchantShopMakeWnd@@AEXXZ1??_91@$BEM@AEP8ShopHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ShopHook@?A@@AEXXZAAP8UIMerchantShopMakeWnd@@AEXXZPBD@Z 1c758d2bd68cc70b
+@ static:??$HookVirtual@$MP8UINameBalloonText@@AEXABVCActorNameCard@@_NE@Z1??_91@$BNI@AEP8NameBalloonHook@?A@@AEX01E@Z@ro@@YA_NPBURoHostApi@@P8NameBalloonHook@?A@@AEXABVCActorNameCard@@_NE@ZAAP8UINameBalloonText@@AEX12E@ZPBD@Z 775b59dfa740ae58
+@ static:??$HookVirtual@$MP8UIRegisterPartyWnd@@AEXHH@Z1??_91@$BDM@AEP8RegisterPartyHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8RegisterPartyHook@?A@@AEXHH@ZAAP8UIRegisterPartyWnd@@AEXHH@ZPBD@Z b3527ead3201a56a
+@ static:??$HookVirtual@$MP8UIRodexComposeWnd@@AEXXZ1??_91@$BFA@AEP8RodexHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8RodexHook@?A@@AEXXZAAP8UIRodexComposeWnd@@AEXXZPBD@Z 78ff913421636ac1
 @ static:??0SwappedPrices@?A@@QAE@$$QAU01@@Z ced1386d5babe8aa
 @ static:??0SwappedPrices@?A@@QAE@XZ cebb38b0fbdef6f9
 @ static:??1SwappedPrices@?A@@QAE@XZ 5f0a8a39a343af0b
@@ -359,7 +360,7 @@
 @ static:?DisplayNameDetour@ItemInfoHook@?A@@QBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@E@Z 18cdb8861bfb78e0
 @ static:?DrawMemberDetour@GuildMemberHook@?A@@QAE_NAAUMember@GuildInfo@@AAHH@Z 01b31d488b893168
 @ static:?EscHandledEarlier@WindowMgrHook@?A@@QAE_NXZ 48b40130e7362c49
-@ static:?InitializeEmotionsDetour@?A@@YA_NXZ 3b1003392f835a8d
+@ static:?InitializeEmotionsDetour@?A@@YA_NXZ bab23efb4dc48475
 @ static:?LookupMessageDetour@?A@@YAPBDH@Z 4cea7fd22e1c2191
 @ static:?MaximumLevel@?A@@YAHXZ 1110fd1431e4a5bc
 @ static:?MinimumLevel@?A@@YAHXZ ffadf610fc949c68
@@ -379,6 +380,7 @@
 @ static:?SendMsgDetour@PartyBoardHook@?A@@QAEHPAVUIWindow@@HHHHH@Z 6bd694508aa900ea
 @ static:?SendMsgDetour@SkillShoutActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z 380feb4870203639
 @ static:?SendMsgDetour@SkillShoutModeHook@?A@@QAEHHHHHH@Z 07be9d2cf06e76f0
+@ static:?SetEmoteCoin@?A@@YAXXZ 31657e0db88f17bc
 @ static:?SetLevel@?A@@YAXPAVUIEditCtrl@@H@Z c22eb0c6512708c7
 @ static:?SetNameDetour@NameBalloonHook@?A@@QAEXABVCActorNameCard@@_NE@Z 45fc24297e4c3a51
 @ static:?SwapHighPrices@ShopHook@?A@@QAE?AUSwappedPrices@2@XZ 4f2734f5674e5577

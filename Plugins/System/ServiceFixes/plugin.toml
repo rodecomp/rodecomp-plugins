@@ -1,7 +1,11 @@
 name = "ServiceFixes"
 category = "System"
-version = "1.0.0"
+version = "1.0.3"
+unload = "restart"
 description = "Makes any service type behave like the Korean client: Korean ExternalSettings, no message-string decoding, service flags always stored."
+
+[[preview]]
+type = "runtime"
 
 [settings.KoreanExternalSettings]
 type = "bool"

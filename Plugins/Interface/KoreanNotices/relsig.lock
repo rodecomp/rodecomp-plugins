@@ -4,7 +4,7 @@
 ?InitializeState@CGameMode@@QAEXXZ c3221359dbb6d566
 ?ProcessIncomingPackets@CGameMode@@QAEXXZ 9be5f4cba0b274b4
 ?SendMsg@CGameMode@@UAEHHHHHH@Z 5e5f83d178afd20b
-# source 82809c57f79878d2
+# source 9f083797170d9cd5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AEHHHHHH@Z@ro@@YAPAXP8CGameMode@@AEHHHHHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CGameMode@@AEXXZ@ro@@YAPAXP8CGameMode@@AEXXZ@Z 93e56a5b52f24625
@@ -110,16 +110,17 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init e00dbf6e926d61c3
+@ _RoPlugin_Init 8e73775d4dfb9e73
+@ _RoPlugin_Shutdown 0c80fbfd09751bfe
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CRenderer@@AEXXZP8RendererHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CRenderer@@AEXXZP8RendererHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8CGameMode@@AEHHHHHH@Z1??_91@$BBI@AEP8GameModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@P8GameModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@ZPBD@Z dc55e8a572490cec
+@ static:??$Hook@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8GameModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CRenderer@@AEXXZP8RendererHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CRenderer@@AEXXZP8RendererHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8CGameMode@@AEHHHHHH@Z1??_91@$BBI@AEP8GameModeHook@?A@@AEHHHHHH@Z@ro@@YA_NPBURoHostApi@@P8GameModeHook@?A@@AEHHHHHH@ZAAP8CGameMode@@AEHHHHHH@ZPBD@Z 31f0c9d6e86feff2
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?DrawOverlaysDetour@RendererHook@?A@@QAEXXZ 6b327c8bb53e69df
 @ static:?InitializeStateDetour@GameModeHook@?A@@QAEXXZ 8a0a3b037c6e31bf
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
-@ static:?ProcessIncomingPacketsDetour@GameModeHook@?A@@QAEXXZ 1d0827b45e50a8bb
+@ static:?ProcessIncomingPacketsDetour@GameModeHook@?A@@QAEXXZ b9001b95e7b8c419
 @ static:?SendMsgDetour@GameModeHook@?A@@QAEHHHHHH@Z 8230962ad61a4677
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab

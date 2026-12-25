@@ -24,11 +24,16 @@ namespace {
   }
 }
 
+// Only the hook, which the host removes.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_unlimited = false;
+  g_limit = 2;
   const char* mode = host->SettingString(kName, "Mode");
   if (std::strcmp(mode, "Unlimited") == 0) {
     g_unlimited = true;

@@ -83,6 +83,8 @@ namespace cui {
   bool InstallMinimap(const RoHostApi* host);
   // WorldLabels.cpp: characters' HP/SP bars, shop signboards and chat balloons drawn in the theme.
   bool InstallWorldLabels(const RoHostApi* host);
+  // Gives the signboards' text the boards' own colour back.
+  void RestoreWorldLabels();
   struct MapView {
     float zoom = 1, x = 0, y = 0;
     Rml::Vector2f press, start;
@@ -191,6 +193,8 @@ namespace cui {
   void VisitReplacements(void* data, void (*visit)(void*, int));
   // After the game drew its windows: updates and draws the documents.
   void Frame();
+  // Ends the UI engine and frees all it holds; the game draws its own windows again. Between frames, before unloading.
+  void Stop();
   // The mouse as the game just read it (g_mouse); true when it is over (or dragging) a document: the game must not
   // see its buttons and wheel.
   bool Mouse();
@@ -202,6 +206,8 @@ namespace cui {
   Rml::RenderInterface* Renderer();
   // Starts a frame's geometry (the previous frame's vertices stay alive for a renderer still drawing them).
   void BeginRender();
+  // After Rml::Shutdown, between frames: deletes the textures and vertices still kept.
+  void EndRender();
   // The atlas the fonts draw from: (re)uploaded when its pixels changed. ARGB, straight alpha.
   Rml::TextureHandle CreateDynamicTexture(int width, int height);
   void UpdateDynamicTexture(Rml::TextureHandle texture, const std::uint32_t* pixels);
@@ -210,6 +216,8 @@ namespace cui {
   Rml::FontEngineInterface* Fonts();
   // Uploads the glyph atlas if glyphs were added since the last call.
   void FlushFonts();
+  // After Rml::Shutdown: deletes the font engine.
+  void EndFonts();
 
   // Theme.cpp: the built-in style sheet for the theme and opacity in g_settings.
   std::string ThemeSheet();

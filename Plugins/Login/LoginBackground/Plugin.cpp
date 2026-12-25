@@ -58,6 +58,9 @@ namespace {
   };
 }
 
+// g_mode is only set during a detour call: only the hooks, which the host removes, remain.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::HookVirtual<&CLoginMode::Update>(host, &LoginModeHook::UpdateDetour, g_update, kName) &&
          ro::HookVirtual<&CLoginMode::OnUpdateEx>(host, &LoginModeHook::UpdateExDetour, g_updateEx, kName) &&

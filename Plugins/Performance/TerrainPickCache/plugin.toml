@@ -1,7 +1,11 @@
 name = "TerrainPickCache"
 category = "Performance"
-version = "1.1.2"
+version = "1.2.0"
+unload = "live"
 description = "Finds the map cell under the mouse once and reuses it while the mouse and the camera stay still, instead of searching the terrain again twice every frame. The cursor and clicks behave the same."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

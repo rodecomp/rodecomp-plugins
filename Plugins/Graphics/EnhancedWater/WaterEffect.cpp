@@ -585,7 +585,9 @@ technique Water {
         g_state.marked = true;
         g_state.markedIndex = frame.publishedIndex;
       }
-      if (!RenderLayer_CopyTarget(frame, g_state.copy)) return Fail(frame.device, "the picture could not be copied");
+      const bool copied = water.readWhole ? RenderLayer_CopyTarget(frame, g_state.copy)
+                                          : RenderLayer_CopyTargetRect(frame, g_state.copy, water.readLeft, water.readTop, water.readRight, water.readBottom);
+      if (!copied) return Fail(frame.device, "the picture could not be copied");
       const WakeImage* wake = water.wake;
       if (wake && wake->active && wake->revision != g_state.wakeRevision &&
           RenderLayer_UpdateTexture(frame, g_state.wakes, wake->texels.data(), kWakeSize * 4, kWakeSize * kWakeSize * 4))

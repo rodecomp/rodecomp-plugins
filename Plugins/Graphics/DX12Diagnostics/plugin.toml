@@ -1,8 +1,12 @@
 name = "DX12Diagnostics"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.3"
+unload = "restart"
 description = "Stores troubleshooting sessions in DX12Diagnostics beside the game or in the temporary folder. Enable only while troubleshooting."
 libs = ["dxgi.lib", "d3d12.lib", "version.lib", "user32.lib", "advapi32.lib"]
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 RendererDX12 = "^5.3.0"

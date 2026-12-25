@@ -1,5 +1,6 @@
 // CSession::GetTalkType recognizes /optimize; CGameMode::ExecuteTalkType handles it locally and reports the state.
 // Off also gives the game's own Sleep delays back (SleepDelays_SetActive), so the comparison is with the game as is.
+// Restart-only: RenderLayer keeps its OptimizeSwitch_Enabled export without depending on it.
 #include "RoPlugin.h"
 #include "OptimizeSwitchApi.h"
 #include "SleepDelaysApi.h"

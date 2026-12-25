@@ -69,6 +69,12 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Character effect
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_installed ? &panel : nullptr; }
 
+// The detour puts each particle's submit back before returning; the panel switch is reset for a later load.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_depth = true;
+  g_installed = false;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

@@ -276,12 +276,37 @@ namespace {
   };
 }
 
+namespace {
+  // The pool's infos taken out of the tree (CActorPickNode::Pick, which reads last frame's tree, skips no null).
+  void RemovePooled(CActorPickNode& node) {
+    node.pickInfos.remove_if([](const ActorPickInfo* info) { return info && g_pool.Owns(info); });
+    for (CActorPickNode* child : node.children) {
+      if (child) RemovePooled(*child);
+    }
+  }
+}
+
+// The tree must not keep infos in this DLL's pool: they leave it before the pool is freed. The spare list nodes go
+// back to the heap they came from (same allocator, as the exe's own erase).
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_pool.used != 0) RemovePooled(g_actorPickNode);
+  g_pool = Pool{};
+  g_spare.clear();
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
   g_host = host;
+  g_pool = Pool{};
+  g_spare.clear();
+  g_compared = g_mismatches = g_logged = 0;
+  g_lastReport = 0;
+  g_haveMinimum = false;
+  g_minimum = 0;
+  g_capturing = g_captured = false;
   g_verify = host->SettingBool(kName, "Verify");
   if (!ro::HookVirtual<&CGameActor::SetRenderInfo>(host, &ActorHook::SetRenderInfoDetour, g_setRenderInfo, kName) ||
       !ro::Hook(host, &CActorPickNode::Clear, &PickNodeHook::ClearDetour, g_clear, kName) ||

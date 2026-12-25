@@ -13,7 +13,7 @@
 ?Open@CMemMapPakFile@@QAE_NPBD@Z 36ea1b65e72ef0d8
 ?ReadAuxiliary@CGPak@@QAEXAAV?$vector@EV?$allocator@E@std@@@std@@PA_J@Z dacf93e4f3813d32
 ?ReadAuxiliaryIdentifier@@YA_JV?$span@$$CBE$0PPPPPPPP@@std@@@Z 5c6ceb076562bcf9
-# source 9d976fa1e60cc434
+# source 59a592fc2b71ff93
 @ ??$?0$$QAPBVCGPak@@$$Z$$V@?$pair@QBVCGPak@@PAUKafra@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAPBVCGPak@@@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$QAPBVCPakFile@@$$Z$$V@?$pair@QBVCPakFile@@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAPBVCPakFile@@@1@V?$tuple@$$V@1@@Z 763399b5eab2d069
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
@@ -621,17 +621,17 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 1058134102bf2507
+@ _RoPlugin_Init e293e9a4514a9eca
 @ _ceilf 3f7ca043c092eda6
 @ _wmemcpy 5bcc5c06d718b520
 @ _wmemset 1d9180b527567bab
-@ static:??$Hook@P8CBitmapRes@@AE_NPBXH@ZP8BitmapHook@?A@@AE_N0H@Z@ro@@YA_NPBURoHostApi@@P8CBitmapRes@@AE_NPBXH@ZP8BitmapHook@?A@@AE_N1H@ZAAP82@AE_N1H@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CGPak@@AEXAAV?$vector@EV?$allocator@E@std@@@std@@PA_J@ZP8PakHook@?A@@AEX01@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@AEXAAV?$vector@EV?$allocator@E@std@@@std@@PA_J@ZP8PakHook@?A@@AEX12@ZAAP82@AEX12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CGPak@@AE_NPAVCPakFile@@@ZP8PakHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@AE_NPAVCPakFile@@@ZP8PakHook@?A@@AE_N1@ZAAP82@AE_N1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CGPak@@AE_NPBUPakEntry@myGPack@@PAX@ZP8PakHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@AE_NPBUPakEntry@myGPack@@PAX@ZP8PakHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CGPak@@BE_NABVPakName@myGPack@@PAUPakEntry@3@@ZP8PakHook@?A@@BE_N01@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@BE_NABVPakName@myGPack@@PAUPakEntry@4@@ZP8PakHook@?A@@BE_N12@ZAAP82@BE_N12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CGPakUpdate@myGPack@@AE_NPBD@ZP8UpdateHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CGPakUpdate@myGPack@@AE_NPBD@ZP8UpdateHook@?A@@AE_N1@ZAAP823@AE_N1@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CMemMapPakFile@@AE_NPBD@ZP8FileHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CMemMapPakFile@@AE_NPBD@ZP8FileHook@?A@@AE_N1@ZAAP82@AE_N1@Z1@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CBitmapRes@@AE_NPBXH@ZP8BitmapHook@?A@@AE_N0H@Z@ro@@YA_NPBURoHostApi@@P8CBitmapRes@@AE_NPBXH@ZP8BitmapHook@?A@@AE_N1H@ZAAP82@AE_N1H@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGPak@@AEXAAV?$vector@EV?$allocator@E@std@@@std@@PA_J@ZP8PakHook@?A@@AEX01@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@AEXAAV?$vector@EV?$allocator@E@std@@@std@@PA_J@ZP8PakHook@?A@@AEX12@ZAAP82@AEX12@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGPak@@AE_NPAVCPakFile@@@ZP8PakHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@AE_NPAVCPakFile@@@ZP8PakHook@?A@@AE_N1@ZAAP82@AE_N1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGPak@@AE_NPBUPakEntry@myGPack@@PAX@ZP8PakHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@AE_NPBUPakEntry@myGPack@@PAX@ZP8PakHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGPak@@BE_NABVPakName@myGPack@@PAUPakEntry@3@@ZP8PakHook@?A@@BE_N01@Z@ro@@YA_NPBURoHostApi@@P8CGPak@@BE_NABVPakName@myGPack@@PAUPakEntry@4@@ZP8PakHook@?A@@BE_N12@ZAAP82@BE_N12@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGPakUpdate@myGPack@@AE_NPBD@ZP8UpdateHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CGPakUpdate@myGPack@@AE_NPBD@ZP8UpdateHook@?A@@AE_N1@ZAAP823@AE_N1@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CMemMapPakFile@@AE_NPBD@ZP8FileHook@?A@@AE_N0@Z@ro@@YA_NPBURoHostApi@@P8CMemMapPakFile@@AE_NPBD@ZP8FileHook@?A@@AE_N1@ZAAP82@AE_N1@Z1@Z 3b9af102a5b8e0b1
 @ static:??0<lambda_1>@?1??DecodeTgaDetour@BitmapHook@?A@@QAE_NPBXH@Z@QAE@ABI@Z 885aaa5cd55a6a4a
 @ static:??R<lambda_1>@?1??DecodeTgaDetour@BitmapHook@?A@@QAE_NPBXH@Z@QBE@PBE@Z eae1221a0e148c1c
 @ static:??__Eg_archives@?A@@YAXXZ 5cffb4712d0c8f84

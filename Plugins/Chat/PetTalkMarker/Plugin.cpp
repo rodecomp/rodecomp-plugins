@@ -103,11 +103,17 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Interface/Chat";
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_marker.empty() ? nullptr : &panel; }
 
+// Only the hooks, which the host removes; lines already shown keep their marker.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_marked = true;
+  g_inPetAct = false;
+  g_marker.clear();
   g_text = host->SettingString(kName, "Text");
   if (g_text.empty() || g_text.size() > 12 || g_text.find('%') != std::string::npos) {
     host->Log("%s: Text must be 1-12 characters without %%, using \"pet\"", kName);

@@ -42,7 +42,20 @@ namespace perf {
     constexpr Parameter kTo = {"to_s", "number", "End of the exact span started by from_s. Default: now."};
     constexpr Parameter kThread = {"thread", "number", "Thread id from perf_threads. Default: the game's main thread."};
 
+    constexpr Parameter kGpuFrames = {"frames", "number", "Latest completed DX12 frames, 1 to 2048, default 512. Requires RENDERERDX12_GPUTIME=1."};
     const Tool kTools[] = {
+      {"frame_timeline", "Calibrated CPU and GPU event times in microseconds from the first publication.", {kGpuFrames}},
+      {"present_stalls", "Worker handoff delay by distance from last presentation request.", {kGpuFrames}},
+      {"queue_latency", "Packet and worker queue latency in microseconds.", {kGpuFrames}},
+      {"command_lists", "Per-frame DX12 lists, execution calls and replay CPU cost.", {kGpuFrames}},
+      {"callback_costs", "Stage CPU times in microseconds with named GPU intervals.", {kGpuFrames}},
+      {"gpu_idle", "Gaps between consecutive GPU frame timestamp spans, in microseconds.", {kGpuFrames}},
+      {"revision_costs", "Per-frame draw latency and GPU time by cache decision.", {kGpuFrames}},
+      {"gpu_snapshot", "Pass history, cache hits and CPU pipeline for exactly the same completed frames, in retirement order.", {kGpuFrames}},
+      {"cache_stats", "World geometry replay, opaque colour/depth and shadow visibility hits over completed DX12 frames. Bypasses are not cache lookups.", {kGpuFrames}},
+      {"frame_pipeline", "Per-frame DX12 sequence and fence. QPC intervals from game publish to render completion, queued submit and worker signal; GPU duration is independent.", {kGpuFrames}},
+      {"gpu_history", "GPU millisecond history and p50/p95/p99 by marker, including zero on frames where the pass did not run.", {kGpuFrames}},
+      {"gpu_passes", "Average GPU milliseconds per completed frame by timestamp interval ending at each named marker.", {kGpuFrames}},
       {"summary",
        "Start here. Frames per second, frame time percentiles, and where the average frame goes: each part of the game's frame "
        "(the named exe function it times) with its own milliseconds per frame, plus scene size, process CPU and memory, and "
@@ -114,6 +127,8 @@ namespace perf {
        "rate returns to the SampleRate setting by itself afterwards. Returns the rate in use, the setting, the rate achieved "
        "over the last second and whether a high-resolution timer is used (needed above about 64 per second).",
        {{"hz", "number", "Samples per second, 0 to 4000."},
+        {"render_hz", "number", "DX12 render thread samples per second, capped at hz. Zero or omitted: normal background cadence."},
+        {"worker_hz", "number", "DX12 worker samples per second, capped at hz. Zero uses background cadence."},
         {"seconds", "number", "Return to the setting after this many seconds. Default: stay."}},
        true},
       {"set_zones",

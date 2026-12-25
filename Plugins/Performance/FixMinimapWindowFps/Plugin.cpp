@@ -46,6 +46,9 @@ namespace {
   };
 }
 
+// Only the hook, which the host removes.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   return ro::HookVirtual<&UIMinimapZoomWnd::SendMsg>(host, &MinimapHook::SendMsgDetour, g_sendMsg, kName);
 }

@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?CleanupUnhandledExceptionHandler@@YAXXZ 82f73ed614e83709
 ?InitUnhandledExceptionHandler@@YA_NP6AHXZ@Z 0a16744a2be91804
-# source f3b08b407760f890
+# source 9fa06350b4468318
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@V?$_Vector_val@U?$_Simple_types@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -25,8 +25,8 @@
 @ ??$Address@P6AXXZ@ro@@YAPAXP6AXXZ@Z 93e56a5b52f24625
 @ ??$Address@P6A_NP6AHXZ@Z@ro@@YAPAXP6A_NP6AHXZ@Z@Z 93e56a5b52f24625
 @ ??$As@UID3D12DeviceRemovedExtendedData1@@@?$ComPtr@UID3D12DeviceRemovedExtendedData@@@WRL@Microsoft@@QBEJV?$ComPtrRef@V?$ComPtr@UID3D12DeviceRemovedExtendedData1@@@WRL@Microsoft@@@Details@12@@Z b967f3aa1d945228
-@ ??$Hook@P6AXXZP6AXXZ@ro@@YA_NPBURoHostApi@@P6AXXZ1AAP6AXXZPBD@Z bf1e15ab2fb76d08
-@ ??$Hook@P6A_NP6AHXZ@ZP6A_N0@Z@ro@@YA_NPBURoHostApi@@P6A_NP6AHXZ@Z2AAP6A_N1@ZPBD@Z bf1e15ab2fb76d08
+@ ??$Hook@P6AXXZP6AXXZ@ro@@YA_NPBURoHostApi@@P6AXXZ1AAP6AXXZPBD@Z 3b9af102a5b8e0b1
+@ ??$Hook@P6A_NP6AHXZ@ZP6A_N0@Z@ro@@YA_NPBURoHostApi@@P6A_NP6AHXZ@Z2AAP6A_N1@ZPBD@Z 3b9af102a5b8e0b1
 @ ??$IID_PPV_ARGS_Helper@V?$ComPtr@UID3D12DebugDevice@@@WRL@Microsoft@@@@YAPAPAXV?$ComPtrRef@V?$ComPtr@UID3D12DebugDevice@@@WRL@Microsoft@@@Details@WRL@Microsoft@@@Z a09fb23717058626
 @ ??$IID_PPV_ARGS_Helper@V?$ComPtr@UID3D12DeviceRemovedExtendedData@@@WRL@Microsoft@@@@YAPAPAXV?$ComPtrRef@V?$ComPtr@UID3D12DeviceRemovedExtendedData@@@WRL@Microsoft@@@Details@WRL@Microsoft@@@Z a09fb23717058626
 @ ??$IID_PPV_ARGS_Helper@V?$ComPtr@UID3D12InfoQueue@@@WRL@Microsoft@@@@YAPAPAXV?$ComPtrRef@V?$ComPtr@UID3D12InfoQueue@@@WRL@Microsoft@@@Details@WRL@Microsoft@@@Z a09fb23717058626
@@ -528,7 +528,7 @@
 @ ?wcsrchr@@YAPA_WPA_W_W@Z c0523fb5a0f95a4a
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _HRESULT_FROM_WIN32 9c2554bf2ec31db0
-@ _RoPlugin_Init 75859fe428381a6f
+@ _RoPlugin_Init 166d287664cda0c9
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnwprintf_s 653c90bf028bc752
 @ __vsnwprintf_s_l 798ee8fbba337059
@@ -646,7 +646,7 @@
 @ static:?ReportWorker@?A@@YGKPAX@Z 8c2602869df9f6ae
 @ static:?Reset@?$ComPtr@UValidationQueue@?A@@@WRL@Microsoft@@QAEKXZ 07039fb21d18ab5a
 @ static:?Stalled@?A@@YA_NXZ 2e7c94c3ad381667
-@ static:?StartReporting@?A@@YA_NPBURoHostApi@@@Z 4b71425ab95b82d3
+@ static:?StartReporting@?A@@YA_NPBURoHostApi@@@Z 9e75e7af49c5cdc6
 @ static:?StartValidation@?A@@YAXPAUID3D12Device@@@Z 6803df090b2032fb
 @ static:?StopValidation@?A@@YAXXZ cb0f3ac37d8ba401
 @ static:?TerminateHandler@?A@@YAXXZ 39653b687df3009e
@@ -802,7 +802,7 @@
 @ static:__ehhandler$?_Tidy_init@?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@AAEXXZ 181c3af07ec6dfac
 @ static:__ehhandler$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ 7c89924b3103d654
 @ static:__ehhandler$?message@conv_error_category_impl@detail@jsoncons@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z 32bae3fe61cd8606
-@ static:__ehhandler$_RoPlugin_Init 39e9618966efbbab
+@ static:__ehhandler$_RoPlugin_Init 900280c3bdc885a6
 @ static:__unwindfunclet$??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@$$QAV10@ABV10@@Z$0 ce3e0f0b4a7c4092
 @ static:__unwindfunclet$??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@$$QAV10@QBD@Z$0 32bae3fe61cd8606
 @ static:__unwindfunclet$??$?HDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@ABV10@QBD@Z$0 918a39fd39121e01
@@ -914,5 +914,5 @@
 @ static:__unwindfunclet$?WriteValidation@?A@@YAXAAVWriter@1@@Z$0 13069ed491873624
 @ static:__unwindfunclet$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ$0 7c89924b3103d654
 @ static:__unwindfunclet$?message@conv_error_category_impl@detail@jsoncons@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z$0 32bae3fe61cd8606
-@ static:__unwindfunclet$_RoPlugin_Init$0 39e9618966efbbab
-@ static:__unwindfunclet$_RoPlugin_Init$1 39e9618966efbbab
+@ static:__unwindfunclet$_RoPlugin_Init$0 900280c3bdc885a6
+@ static:__unwindfunclet$_RoPlugin_Init$1 900280c3bdc885a6

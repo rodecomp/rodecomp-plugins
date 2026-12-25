@@ -28,6 +28,7 @@
 #include "UI/Text/UINameBalloonText.h"
 #include "UI/Text/UIStaticText.h"
 #include "UI/Text/UITransBalloonText.h"
+#include "UI/Window/UIWindowMgr.h"
 
 #include <cstdint>
 #include <cstring>
@@ -158,6 +159,13 @@ namespace {
       return true;
     }
   };
+}
+
+void cui::RestoreWorldLabels() {
+  for (UIWindow* window : g_windowMgr.rendered) {
+    auto* board = dynamic_cast<CSignBoardWnd*>(window);
+    if (board && board->text) board->ApplyColor();
+  }
 }
 
 bool cui::InstallWorldLabels(const RoHostApi* host) {

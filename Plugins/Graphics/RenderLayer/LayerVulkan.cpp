@@ -621,9 +621,9 @@ namespace renderlayer {
       return true;
     }
 
-    bool CopyTarget(const RenderLayerFrame& frame, resource destination) {
+    bool CopyTarget(const RenderLayerFrame& frame, resource destination, const subresource_box* box) {
       Flush(frame);
-      return CopyTargetCommon(frame, destination);
+      return CopyTargetCommon(frame, destination, box);
     }
 
     void Clear(const RenderLayerFrame& frame, RenderLayerTarget& target, const float color[4], float depth) {
@@ -703,6 +703,13 @@ namespace renderlayer {
     }
 
     const void* Original(const void* command) { return command; }
+  }
+
+  // RendererVulkan draws on the game's thread.
+  void QuiesceVulkan(DeviceVisit visit, void* user) {
+    if (!g_device) return;
+    g_device->_dispatch_table.DeviceWaitIdle(g_deviceNative);
+    visit(g_device.get(), user);
   }
 
   bool RegisterLayerVulkan(const RoHostApi* host) {

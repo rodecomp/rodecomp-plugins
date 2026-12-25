@@ -91,6 +91,23 @@ python scripts/build.py --no-exe --install <client> --exe-name Ragexe.exe --tool
 - **Mutually exclusive plugins** declare `conflicts`. Prefer one plugin with an `enum` setting over several presets.
 - **Dependencies are all-or-nothing** (not per setting). Adding a required dependency is a **major** version bump.
 
+## Unloading (`unload = "live"`)
+
+- A plugin that can be removed from a running game says `unload = "live"` and exports `RoPlugin_Shutdown`. The
+  preview worker swaps such plugins in place instead of starting a new client. Contract and rules: the top of
+  `Plugins/SDK/RoPlugin.h` and "Writing a plugin" in `docs/reference.md`.
+- `RoPlugin_Init` can run again in the same process after a shutdown, with the game running: reset your statics there.
+- Shutdown restores what you changed outside your DLL, with the exe's saved value (never a hardcoded one), and calls
+  your bases' `*_RemoveAll` / `TextDrawHooks_RemoveRewriter`. Hooks are removed by the host, not by you.
+- Keep `restart` (the default) for startup-only effects, or when one setting would silently not apply on a live load.
+  Write `unload = "restart"` explicitly and give the reason at the top of `Plugin.cpp` ("Restart-only: ...").
+- Never keep another plugin's export (a cached `GetProcAddress`, a function-local static) unless it is a declared
+  dependency: a live plugin can be unloaded under you. Look it up on each use.
+- `ro::Hook`/`HookVirtual`/`HookSystem` pass your `original` global to the host, which rewrites it when a detour
+  behind yours is unloaded. Never call `host->Hook` with a temporary.
+- A base that stores dependents' callbacks or pointers records the registering DLL (`_ReturnAddress()`) and offers
+  `<Base>_RemoveAll()`.
+
 ## plugin.toml
 
 - `name` = folder, `category` = parent folder; categories: Audio, Camera, Character, Chat, Data, Graphics,

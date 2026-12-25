@@ -1,4 +1,8 @@
 name = "FixMinimapWindowFps"
 category = "Performance"
-version = "1.0.1"
+version = "1.1.0"
+unload = "live"
 description = "Stops the minimap from repainting itself on every frame on maps that show town buttons on it: it is redrawn only when your position or one of its buttons changes."
+
+[[preview]]
+type = "runtime"

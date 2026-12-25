@@ -19,5 +19,8 @@ using TextDrawRewriter = void (*)(UIWindow* window, bool right, int& x, int& y, 
 
 // Returns false for a null rewriter or a full table (16 entries).
 TEXTDRAWHOOKS_API bool TextDrawHooks_AddRewriter(TextDrawRewriter rewriter, void* user);
+// (1.2.0) Removes a rewriter added with the same `rewriter` and `user`, keeping the others' order. A dependent that
+// unloads (RoPlugin_Shutdown) removes its rewriters. False when it was not registered.
+TEXTDRAWHOOKS_API bool TextDrawHooks_RemoveRewriter(TextDrawRewriter rewriter, void* user);
 
 #endif

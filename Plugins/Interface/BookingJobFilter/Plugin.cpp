@@ -34,6 +34,9 @@ namespace {
   };
 }
 
+// Only the hook remains, which the host removes; the job list is cleared for the next load.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_ids.clear(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

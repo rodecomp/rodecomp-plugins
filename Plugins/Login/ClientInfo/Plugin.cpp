@@ -59,6 +59,7 @@
 //   MSI_DO_YOU_REALLY_WANT_TO_QUIT and sends MM_QUIT on Yes instead of passing Cancel to its window.
 // - API (ClientInfoApi.h): ClientInfo_LoginServer returns the login server address and port applied above, for
 //   NetworkTweaks' Proxy mode.
+// Restart-only: clientinfo.xml is applied in InitializeServiceStrings, which runs once at startup.
 #include "RoPlugin.h"
 #include "ClientInfoApi.h"
 
@@ -292,15 +293,34 @@ namespace {
     }
   }
 
+  bool PreviewServerList() {
+    if (!GetEnvironmentVariableA("RO_PREVIEW_PARENT", nullptr, 0) || !g_host->PluginVersion("PreviewScene")) return false;
+    char plugin[96];
+    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_PROVIDER", plugin, sizeof(plugin));
+    return length && length < sizeof(plugin) && (!std::strcmp(plugin, kName) || !std::strcmp(plugin, "LoginFlow"));
+  }
+
   void LoadDocument() {
-    CFile file;
-    if (!file.Open("clientinfo.xml", 0, true, false)) {
-      return;
+    if (PreviewServerList()) {
+      // Exercise the real list, tooltips and Cancel button even on a single-server installation. No endpoints
+      // or personal server names are needed for these local, display-only connections.
+      constexpr char sample[] =
+          "<clientinfo>"
+          "<connection><display>Preview - Prontera</display><balloon>Prontera</balloon></connection>"
+          "<connection><display>Preview - Izlude</display><balloon>Izlude</balloon></connection>"
+          "</clientinfo>";
+      g_document = new XmlDocument();
+      g_document->Parse(sample, sample + sizeof(sample) - 1);
+    } else {
+      CFile file;
+      if (!file.Open("clientinfo.xml", 0, true, false)) {
+        return;
+      }
+      g_document = new XmlDocument();
+      const char* data = static_cast<const char*>(file.GetData());
+      g_document->Parse(data, data + file.GetSize());
+      file.Close();
     }
-    g_document = new XmlDocument();
-    const char* data = static_cast<const char*>(file.GetData());
-    g_document->Parse(data, data + file.GetSize());
-    file.Close();
     g_root = g_document->FindChild("clientinfo");
   }
 

@@ -1,7 +1,12 @@
 name = "MapQuality"
 category = "Graphics"
-version = "1.0.0"
+version = "1.1.1"
+unload = "live"
 description = "Keeps the full colour depth of the ground's light and shadow (lightmaps), removing the banding of the game's 16-bit lightmap textures."
+
+[[preview]]
+type = "live"
+scene = "gallery"
 
 [settings.TrueColorLightmaps]
 type = "bool"

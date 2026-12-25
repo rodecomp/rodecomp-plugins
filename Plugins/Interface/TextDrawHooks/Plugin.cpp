@@ -58,7 +58,22 @@ TEXTDRAWHOOKS_API bool TextDrawHooks_AddRewriter(TextDrawRewriter rewriter, void
   return true;
 }
 
+TEXTDRAWHOOKS_API bool TextDrawHooks_RemoveRewriter(TextDrawRewriter rewriter, void* user) {
+  for (int i = 0; i < g_count; ++i) {
+    if (g_entries[i].rewriter == rewriter && g_entries[i].user == user) {
+      for (int j = i + 1; j < g_count; ++j) g_entries[j - 1] = g_entries[j];
+      g_entries[--g_count] = {};
+      return true;
+    }
+  }
+  return false;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_count = 0;
   return ro::Hook(host, &UIWindow::DrawTextAt, &WindowHook::DrawTextAtDetour, g_drawTextAt, kName) &&
          ro::Hook(host, &UIWindow::DrawRightAlignedText, &WindowHook::DrawRightAlignedTextDetour, g_drawRight, kName);
 }
+
+// Dependents are unloaded first and remove their rewriters; the host removes the two hooks.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { g_count = 0; }

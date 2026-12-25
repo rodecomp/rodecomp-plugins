@@ -4,7 +4,7 @@
 ?RestoreLostSurfaces@DeviceOwnerDX7@@QAEHXZ 34c64e2218e43448
 ?UpdateCache@CDCBitmap@@QAEXXZ c947e83c621ed8b9
 ?UploadTexture@CDCBitmap@@QAEXAAPAVCTexture@@@Z 2ec77c1d050b3ba5
-# source 89c2368b2281efb5
+# source 52b703880c6aa274
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@I@std@@V?$_Vector_val@U?$_Simple_types@I@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$_List_node@PBXPAX@std@@@std@@V?$_List_val@U?$_List_simple_types@PBX@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z bc64e68c235b440f
@@ -274,7 +274,8 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 1b1a21f24d825a59
+@ _RoPlugin_Init 8601bea6cb63a61a
+@ _RoPlugin_Shutdown 513658243dc5610d
 @ _ceilf 3f7ca043c092eda6
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$?0AAPAU?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@std@@_N$0A@@?$pair@PAU?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@std@@_N@std@@QAE@AAPAU?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@1@$$QA_N@Z 2421e4d885bb61de
@@ -287,10 +288,10 @@
 @ static:??$?0U?$pair@QBXUCopy@?A@@@std@@@?$allocator@U?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@std@@@std@@QAE@ABV?$allocator@U?$pair@QBXUCopy@?A@@@std@@@1@@Z 6af8cd187de10a5b
 @ static:??$?0U?$pair@QBXUCopy@?A@@@std@@@?$allocator@V?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBXUCopy@?A@@@std@@@std@@@std@@@std@@@std@@QAE@ABV?$allocator@U?$pair@QBXUCopy@?A@@@std@@@1@@Z 6af8cd187de10a5b
 @ static:??$?0V?$tuple@ABQBX@std@@V?$tuple@$$V@1@$0A@$$Z$S@?$pair@QBXUCopy@?A@@@std@@QAE@AAV?$tuple@ABQBX@1@AAV?$tuple@$$V@1@U?$integer_sequence@I$0A@@1@U?$integer_sequence@I$S@1@@Z 3078385954ea2192
-@ static:??$Hook@P8CDCBitmap@@AEXAAPAVCTexture@@@ZP8BitmapHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CDCBitmap@@AEXAAPAVCTexture@@@ZP8BitmapHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CDCBitmap@@AEXXZP8BitmapHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CDCBitmap@@AEXXZP8BitmapHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8DeviceOwnerDX7@@AEHXZP8DeviceHook@?A@@AEHXZ@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX7@@AEHXZP8DeviceHook@?A@@AEHXZAAP82@AEHXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookNamed@P8CDCBitmap@@AEXXZP8DestroyHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8DestroyHook@?A@@AEXXZAAP8CDCBitmap@@AEXXZ1@Z 8e91c3d762e32e15
+@ static:??$Hook@P8CDCBitmap@@AEXAAPAVCTexture@@@ZP8BitmapHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CDCBitmap@@AEXAAPAVCTexture@@@ZP8BitmapHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CDCBitmap@@AEXXZP8BitmapHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CDCBitmap@@AEXXZP8BitmapHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8DeviceOwnerDX7@@AEHXZP8DeviceHook@?A@@AEHXZ@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX7@@AEHXZP8DeviceHook@?A@@AEHXZAAP82@AEHXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookNamed@P8CDCBitmap@@AEXXZP8DestroyHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@PBDP8DestroyHook@?A@@AEXXZAAP8CDCBitmap@@AEXXZ1@Z d263a105de40af88
 @ static:??$_Adl_verify_range@PAV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBXUCopy@?A@@@std@@@std@@@std@@@std@@PAV12@@std@@YAXABQAV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBXUCopy@?A@@@std@@@std@@@std@@@0@0@Z a1e928dac7d269cb
 @ static:??$_Construct_in_place@PAU?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@std@@AAPAU12@@std@@YAXAAPAU?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@0@0@Z 074ae1766f7197f8
 @ static:??$_Construct_in_place@PAU?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@std@@ABQAU12@@std@@YAXAAPAU?$_List_node@U?$pair@QBXUCopy@?A@@@std@@PAX@0@ABQAU10@@Z 074ae1766f7197f8
@@ -399,6 +400,7 @@
 @ static:?OpaqueAlpha@?A@@YAXPAII@Z 805a204a3a6bd849
 @ static:?Remember@?A@@YAXAAUStore@1@PBX1ABUBitmapPixels@@@Z f9c01c8f0e68fd3e
 @ static:?Report@?A@@YAXXZ 1909b58cf89a6561
+@ static:?ResetCache@?A@@YAXXZ 513658243dc5610d
 @ static:?RestoreLostSurfacesDetour@DeviceHook@?A@@QAEHXZ 796ba6187ef7a285
 @ static:?Same@?A@@YA_NABUStore@1@PBX1ABUBitmapPixels@@@Z a9deacfe971fe1dc
 @ static:?Touch@?A@@YAXAAUStore@1@PBX@Z 2b5c144d62979193

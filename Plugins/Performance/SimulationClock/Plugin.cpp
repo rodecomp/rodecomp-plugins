@@ -97,6 +97,7 @@ namespace {
   void (*g_finishGeometry)();
   void (*g_endCapture)();
   bool (*g_replay)();
+  bool (*g_hasSnapshot)();
   void (*g_drop)();
   bool g_apiResolved;
 
@@ -104,7 +105,7 @@ namespace {
   struct ViewKey {
     float view[12];
     float eye[3];
-    float viewport[2];
+    RendererViewport viewport;
     int mouse[2];
     int overlay[4];
     int homun[3];
@@ -139,7 +140,8 @@ namespace {
     g_endCapture = reinterpret_cast<void (*)()>(GetProcAddress(core, "RendererCore_EndWorldCapture"));
     g_replay = reinterpret_cast<bool (*)()>(GetProcAddress(core, "RendererCore_ReplayWorld"));
     g_drop = reinterpret_cast<void (*)()>(GetProcAddress(core, "RendererCore_DropWorldSnapshot"));
-    if (!g_beginCapture || !g_endCapture || !g_replay || !g_drop) {
+    g_hasSnapshot = reinterpret_cast<bool (*)()>(GetProcAddress(core, "RendererCore_HasWorldSnapshot"));
+    if (!g_beginCapture || !g_endCapture || !g_replay || !g_drop || !g_hasSnapshot) {
       g_beginCapture = nullptr;
       g_host->Log("%s: this RendererCore has no world snapshots, world frames are always rebuilt", kName);
       return;
@@ -160,8 +162,7 @@ namespace {
     static_assert(sizeof(key.view) == sizeof(view.frame.view));
     std::memcpy(key.view, view.frame.view.values, sizeof(key.view));
     std::memcpy(key.eye, &view.frame.eye, sizeof(key.eye));
-    key.viewport[0] = g_renderer->viewport.horizontal;
-    key.viewport[1] = g_renderer->viewport.vertical;
+    key.viewport = g_renderer->viewport;
     key.mouse[0] = g_mouse.x;
     key.mouse[1] = g_mouse.y;
     key.overlay[0] = g_groundOverlaySkip;
@@ -281,7 +282,8 @@ namespace {
       // sizes its storage in a separate pass, so both passes must see identical data.
       if (g_finishGeometry) g_finishGeometry();
       g_endCapture();
-      g_snapshot = true;
+      g_snapshot = g_hasSnapshot();
+      if (!g_snapshot) return;
       g_snapshotView = this;
       g_snapshotRevision = g_worldRevision;
       g_generation = OptimizeSwitch_Generation();
@@ -322,7 +324,39 @@ namespace {
   }
 }
 
+namespace {
+  // Everything a load starts from, RendererCore's API resolved again at the first Update.
+  void ResetState() {
+    g_hooked = false;
+    g_due = g_passStart = 0;
+    g_busy = false;
+    g_world = nullptr;
+    g_worldRevision = 0;
+    g_beginCapture = nullptr;
+    g_finishGeometry = nullptr;
+    g_endCapture = nullptr;
+    g_replay = nullptr;
+    g_hasSnapshot = nullptr;
+    g_drop = nullptr;
+    g_apiResolved = false;
+    g_inUpdate = false;
+    g_frames = -1;
+    g_reuse = false;
+    g_snapshot = false;
+    g_snapshotView = nullptr;
+    g_snapshotRevision = 0;
+    g_generation = 0;
+  }
+}
+
+// Hooks are removed by the host; the world snapshot RendererCore keeps for this plugin is dropped.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  Drop();
+  ResetState();
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  ResetState();
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;

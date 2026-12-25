@@ -1,4 +1,5 @@
 name = "AllowModifiedGrfs"
 category = "Data"
-version = "1.0.0"
+version = "1.0.1"
+unload = "restart"
 description = "Lets the game read modified or repacked GRF archives (translations, custom content). Without it, any file not in Gravity's original list closes the game with \"The client file has been tampered with\"."

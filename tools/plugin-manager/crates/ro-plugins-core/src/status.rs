@@ -17,6 +17,9 @@ pub struct Record {
     pub reason: String,
     /// `Dep=1.0.0,Other=missing` as written by the host.
     pub resolved: String,
+    /// Native initialization duration in microseconds, hook registrations and replacements (host 1.10+).
+    pub startup: Option<(u64, u32, u32)>,
+    pub settings_read: Vec<String>,
 }
 
 impl Record {
@@ -85,7 +88,14 @@ impl Status {
             let mut fields = line.split('\t');
             let mut next = || fields.next().unwrap_or_default().to_owned();
             let name = next();
-            let record = Record { version: next(), state: next(), reason: next(), resolved: next() };
+            let mut record = Record { version: next(), state: next(), reason: next(), resolved: next(), ..Record::default() };
+            if let Some(value) = fields.next() {
+                let mut parts = value.split(',');
+                record.startup = (|| Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?, parts.next()?.parse().ok()?)))();
+                if record.startup.is_some() {
+                    record.settings_read = parts.map(str::to_owned).collect();
+                }
+            }
             status.plugins.insert(name, record);
         }
         status
@@ -194,7 +204,8 @@ impl Processes {
                 let name = image.file_name()?.to_string_lossy();
                 let is_exe = recorded.is_some_and(|exe| exe.eq_ignore_ascii_case(&name))
                     || image.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe"));
-                (is_exe && folded(image.parent()?) == client).then(|| GameProcess { pid: pid.as_u32(), image: image.to_owned() })
+                (is_exe && !own_worker(process) && folded(image.parent()?) == client)
+                    .then(|| GameProcess { pid: pid.as_u32(), image: image.to_owned() })
             })
             .collect();
         running.sort_by_key(|process| process.pid);
@@ -213,12 +224,18 @@ impl Processes {
                 let image = process.exe()?;
                 // The file name first: one cheap test rules out nearly every process.
                 let same_name = image.file_name().is_some_and(|file| file.to_string_lossy().eq_ignore_ascii_case(&name));
-                (same_name && folded(image) == exe).then(|| GameProcess { pid: pid.as_u32(), image: image.to_owned() })
+                (same_name && !own_worker(process) && folded(image) == exe)
+                    .then(|| GameProcess { pid: pid.as_u32(), image: image.to_owned() })
             })
             .collect();
         running.sort_by_key(|process| process.pid);
         running
     }
+}
+
+/// A preview client this manager started: it reads a private snapshot of the plugins, so it never locks edits.
+fn own_worker(process: &sysinfo::Process) -> bool {
+    process.parent().is_some_and(|parent| parent.as_u32() == std::process::id())
 }
 
 /// Whether status.txt is live, and why it may not describe the installed files any more.
@@ -368,6 +385,15 @@ DX12Effects\t0.1.0\tdisabled\tneeds RendererDX12, which is turned off\tRendererD
 RendererDX12\t1.0.0\toff\tturned off in plugins\\disabled.txt\t\n\
 Orphan\t-\trefused\tno valid Orphan.toml manifest next to it\t\n\
 Short\t1.0.0\n";
+
+    #[test]
+    fn startup_evidence_preserves_dependencies_and_handles_older_hosts() {
+        let status = Status::parse("RoPluginHost\t1.10.0\nA\t1.1.0\tloaded\t\tB=1.0.0\t984,2,1,Mode,Amount\nB\t1.0.0\tloaded\t\t\n");
+        assert_eq!(status.plugins["A"].settings_read, ["Mode", "Amount"]);
+        assert_eq!(status.plugins["A"].startup, Some((984, 2, 1)));
+        assert_eq!(status.plugins["A"].resolved_pairs(), [("B", "1.0.0")]);
+        assert_eq!(status.plugins["B"].startup, None);
+    }
 
     #[test]
     fn parses_header_and_records() {

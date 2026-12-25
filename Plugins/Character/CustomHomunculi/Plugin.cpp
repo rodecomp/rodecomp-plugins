@@ -3,10 +3,12 @@
 // here: LuaScript::Call returns Lua's own, which it pops). CSession::IsCompanionJob (6001..6052, the id check WARP
 // widened) accepts 6001..MaxId. CNpc::SetSprJob loads homun\<name>.spr only for 6001..6052 (else monster folder,
 // with spriteJob set); for 6053..MaxId the detour does what its homun branch does, as WARP's widened compare.
+// Loaded into a running game, it renames the table's entries at once; unloading puts the game's own names back.
 #include "RoPlugin.h"
 
 #include "Contents/Actors/Npc.h"
 
+#include "Client/Application/ApplicationWindow.h"
 #include "Client/Session/Session.h"
 #include "Contents/Jobs/JobId.h"
 #include "Script/LuaScript.h"
@@ -14,12 +16,15 @@
 #include <deque>
 #include <string>
 #include <cstdio>
+#include <utility>
+#include <vector>
 
 namespace {
   constexpr const char* kName = "CustomHomunculi";
 
   int g_maxId;
   std::deque<std::string> g_names;
+  std::vector<std::pair<int, const char*>> g_gameNames;  // the entries replaced, with the game's name
 
   void (CSession::*g_initJobNameTable)();
   int (CSession::*g_isCompanionJob)(unsigned) const;
@@ -27,12 +32,17 @@ namespace {
   struct SessionHook : CSession {
     void InitJobNameTable() {
       (this->*g_initJobNameTable)();
+      this->NameHomunculi();
+    }
+
+    void NameHomunculi() {
       if (!this->m_hotkeyScript) {
         return;
       }
       for (int id = JT_MER_LIF; id <= g_maxId && id < static_cast<int>(this->m_jobNameTable.size()); ++id) {
         const char* name = nullptr;
         if (this->m_hotkeyScript->Call("ReqJobName", "d>s", id, &name) && name && name[0] != '\0') {
+          g_gameNames.emplace_back(id, this->m_jobNameTable[id]);
           this->m_jobNameTable[id] = g_names.emplace_back(name).c_str();
         }
       }
@@ -63,13 +73,25 @@ namespace {
   };
 }
 
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  for (const auto& [id, name] : g_gameNames) {
+    g_session.m_jobNameTable[id] = name;
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
   g_maxId = static_cast<int>(host->SettingInt(kName, "MaxId"));
-  return ro::Hook(host, &CSession::InitJobNameTable, &SessionHook::InitJobNameTable, g_initJobNameTable, kName) &&
-         ro::Hook(host, &CSession::IsCompanionJob, &SessionHook::IsCompanionJob, g_isCompanionJob, kName) &&
-         ro::HookVirtual<&CNpc::SetSprJob>(host, &NpcHook::SetSprJobDetour, g_setSprJob, kName);
+  if (!ro::Hook(host, &CSession::InitJobNameTable, &SessionHook::InitJobNameTable, g_initJobNameTable, kName) ||
+      !ro::Hook(host, &CSession::IsCompanionJob, &SessionHook::IsCompanionJob, g_isCompanionJob, kName) ||
+      !ro::HookVirtual<&CNpc::SetSprJob>(host, &NpcHook::SetSprJobDetour, g_setSprJob, kName)) {
+    return false;
+  }
+  if (hWnd) {  // the game is running: its table is filled
+    static_cast<SessionHook&>(g_session).NameHomunculi();
+  }
+  return true;
 }

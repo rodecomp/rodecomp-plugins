@@ -57,6 +57,8 @@ namespace recorder {
   bool Paused();
   // Waits for the encoder thread to finish the file (process exit).
   void Join(unsigned milliseconds);
+  // Stops a recording, waits until its file is written and closes the thread (RoPlugin_Shutdown).
+  void Finish();
   // Recording or still finishing a file.
   bool Busy();
   // Frames are accepted (cheap, any thread).

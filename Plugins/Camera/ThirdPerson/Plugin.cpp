@@ -34,6 +34,7 @@
 // - CGameMode::InitializeCamera (hooked): each map starts with the camera behind the player.
 #include "RoPlugin.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include "Behind.h"
 #include "Sky.h"
@@ -108,6 +109,7 @@ namespace {
   struct State {
     bool on = true;            // wanted: behind (Ctrl+Shift+V)
     bool active = false;       // placed this frame
+    bool widened = false;      // the renderer has our projection
     behind::Look look, shown;
     float keptYaw = 0.0f, keptPitch = kHeldPitch;  // the game camera's turn after our last write and its update
     bool shownKnown = false;
@@ -301,16 +303,29 @@ namespace {
     v.scaleX = (static_cast<float>(v.width / 2) / t) * v.aspect;
     v.vertical = wide;
     v.horizontal = wide * v.aspect;
+    g.widened = true;
   }
 
-  // The game's own camera back: its projection (SetSize), its yaw and pitch as they were.
-  void GiveBack(CView& view) {
-    g_renderer->SetSize(g_renderer->viewport.width, g_renderer->viewport.height);
+  // The game's own projection. The renderer outlives the map and its camera, so this needs neither.
+  void RestoreProjection() {
+    if (!g.widened) return;
+    g.widened = false;
+    if (g_renderer) g_renderer->SetSize(g_renderer->viewport.width, g_renderer->viewport.height);
+  }
+
+  // The game's own turn, as it was.
+  void RestoreTurn(CView& view) {
     if (g.before) {
       view.camera.yaw = view.camera.desiredYaw = g.yawBefore;
       view.camera.pitch = view.camera.desiredPitch = g.pitchBefore;
     }
     g.before = false;
+  }
+
+  // The game's own camera back on the same map.
+  void GiveBack(CView& view) {
+    RestoreProjection();
+    RestoreTurn(view);
     g.active = false;
     g.eyeKnown = false;
     g.ownOut = false;
@@ -863,6 +878,7 @@ namespace {
     void InitializeCameraDetour() {
       (this->*g_initializeCamera)();
       // A new map: the camera begins again from the turn its start puts.
+      RestoreProjection();
       g.active = false;
       g.before = false;
       g.held = false;
@@ -908,6 +924,32 @@ namespace {
 }
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
+
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  static constexpr const char* keys[] = {"FovBehind", "Mouse", "Sight", "Shoulder", "Face", "AimPull", "MouseSmooth"};
+  // controls[0] is the on/off toggle, not a setting; the rest follow the manifest order, then the restore action.
+  const gamecontrol::PanelControl (&settings)[std::size(keys) + 1] =
+      *reinterpret_cast<const gamecontrol::PanelControl (*)[std::size(keys) + 1]>(&controls[1]);
+  return preview::Apply(keys, settings, game, key, value, reset);
+}
+
+// The game's camera back as it was (projection, yaw, pitch, cursor clip), free walking ended on the cell reached, the
+// sky's RenderLayer callbacks dropped; the state is reset for a later load. Between maps there is no game mode: the
+// turn and the walk ended with the map, the projection did not.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  RestoreProjection();
+  if (CGameMode* mode = g_modeMgr.GetGameMode()) {
+    if (mode->camera) RestoreTurn(*mode->camera);
+    StopWalking(mode, mode->scene ? mode->scene->player : nullptr, mode->scene ? mode->scene->terrain : nullptr);
+  }
+  if (g.clipped) ClipCursor(nullptr);
+  sky::Uninstall();
+  g = State{};
+  g_walking = false;
+  g_requestedColumn = g_requestedRow = -1;
+  g_lastRequest = 0;
+  g_lastFrame = {};
+}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {

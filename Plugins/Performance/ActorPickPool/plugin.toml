@@ -1,7 +1,11 @@
 name = "ActorPickPool"
 category = "Performance"
-version = "1.1.1"
+version = "1.2.0"
+unload = "live"
 description = "Keeps the game fast in crowds: the clickable area of every character and monster on screen is worked out with one check instead of many and kept in reused memory, instead of being allocated and freed again for everyone each frame. Nothing changes on screen or in what you click."
+
+[[preview]]
+type = "runtime"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

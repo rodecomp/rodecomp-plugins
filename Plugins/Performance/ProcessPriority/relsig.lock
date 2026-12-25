@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?Run@CModeMgr@@QAEXHPBD@Z 7d598dca5e915b04
 ?SetApplicationActive@@YAXH@Z 0c151a35264c9c13
-# source d4b4696af52a7184
+# source 07b1259b0d650ac9
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAPAE@?$_Compressed_pair@U?$default_delete@$$BY0A@E@std@@PAE$00@std@@QAE@U_Zero_then_variadic_args_t@1@AAPAE@Z affa44c6a98090e0
 @ ??$?0AAPAK@?$_Compressed_pair@U?$default_delete@$$BY0A@K@std@@PAK$00@std@@QAE@U_Zero_then_variadic_args_t@1@AAPAK@Z affa44c6a98090e0
@@ -12,8 +12,8 @@
 @ ??$?RK$0A@@?$default_delete@$$BY0A@K@std@@QBEXPAK@Z 01ee1bdd47225499
 @ ??$Address@P6AXH@Z@ro@@YAPAXP6AXH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CModeMgr@@AEXHPBD@Z@ro@@YAPAXP8CModeMgr@@AEXHPBD@Z@Z 93e56a5b52f24625
-@ ??$Hook@P6AXH@ZP6AXH@Z@ro@@YA_NPBURoHostApi@@P6AXH@Z1AAP6AXH@ZPBD@Z bf1e15ab2fb76d08
-@ ??$HookSystem@P6GHPAXK@Z@ro@@YA_NPBURoHostApi@@PBD1P6GHPAXK@ZAAP6GH2K@Z1@Z ed9e1f6c71a7d4e0
+@ ??$Hook@P6AXH@ZP6AXH@Z@ro@@YA_NPBURoHostApi@@P6AXH@Z1AAP6AXH@ZPBD@Z 3b9af102a5b8e0b1
+@ ??$HookSystem@P6GHPAXK@Z@ro@@YA_NPBURoHostApi@@PBD1P6GHPAXK@ZAAP6GH2K@Z1@Z b5a9ade5dc7d39bd
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -128,9 +128,9 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init b802508686f276a4
+@ _RoPlugin_Init 059f9184737ce7d9
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CModeMgr@@AEXHPBD@ZP8ModeMgrHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CModeMgr@@AEXHPBD@ZP8ModeMgrHook@?A@@AEXH1@ZAAP82@AEXH1@Z1@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CModeMgr@@AEXHPBD@ZP8ModeMgrHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CModeMgr@@AEXHPBD@ZP8ModeMgrHook@?A@@AEXH1@ZAAP82@AEXH1@Z1@Z 3b9af102a5b8e0b1
 @ static:??$Kernel32@P6GHPAU_SYSTEM_CPU_SET_INFORMATION@@KPAKPAXK@Z@?A@@YAP6GHPAU_SYSTEM_CPU_SET_INFORMATION@@KPAKPAXK@ZPBD@Z fff571614f14427e
 @ static:??$Kernel32@P6GHPAXPBKK@Z@?A@@YAP6GHPAXPBKK@ZPBD@Z fff571614f14427e
 @ static:??$Kernel32@P6GHPAXW4_PROCESS_INFORMATION_CLASS@@0K@Z@?A@@YAP6GHPAXW4_PROCESS_INFORMATION_CLASS@@0K@ZPBD@Z fff571614f14427e

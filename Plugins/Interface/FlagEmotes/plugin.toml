@@ -1,7 +1,12 @@
 name = "FlagEmotes"
 category = "Interface"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Chooses which flag emoticon each Ctrl+1..9 flag hotkey shows."
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.Flags]
 type = "list"

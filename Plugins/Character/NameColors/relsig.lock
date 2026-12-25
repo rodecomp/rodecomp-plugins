@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?PlaceWindowAtActor@CGameMode@@QAEXPAVUIWindow@@PAVCRenderObject@@@Z 6f9ab2ca0dfbe0e5
 ?SendMsg@CGameActor@@UAEXPAVCGameObject@@_J111111@Z c4f9f998cfce37c2
-# source d359ca24840bc7bb
+# source d2e6c65c9d2adf4e
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?8DU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@QBD@Z 5144e286e5834d27
 @ ??$Address@P8CGameActor@@AEXPAVCGameObject@@_J111111@Z@ro@@YAPAXP8CGameActor@@AEXPAVCGameObject@@_J111111@Z@Z 93e56a5b52f24625
@@ -119,7 +119,8 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 696c675ed9bde601
 @ _GameControl_PageV1 97fc5e90680225bd
-@ _RoPlugin_Init 850aa2ff7b240d4f
+@ _RoPlugin_Init aaf073441eb5f0fd
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb
 @ _swprintf_s 017f670c5eb16381
@@ -129,8 +130,8 @@
 @ static:?<lambda_invoker_cdecl>@_Closure_wrapper__3@@CAHAAVCGameMode@@@Z 8f933f1373839fee
 @ static:?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAXAAVCGameMode@@H@Z e16060f68401e096
 @ static:?<lambda_invoker_cdecl>@_Closure_wrapper__5@@CAXAAVCGameMode@@PA_WI@Z cb4a4bcee5260be5
-@ static:??$Hook@P8CGameMode@@AEXPAVUIWindow@@PAVCRenderObject@@@ZP8ModeHook@?A@@AEX01@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPAVUIWindow@@PAVCRenderObject@@@ZP8ModeHook@?A@@AEX12@ZAAP82@AEX12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8CGameActor@@AEXPAVCGameObject@@_J111111@Z1??_91@$B7AEP8ActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@P8ActorHook@?A@@AEXPAVCGameObject@@_J222222@ZAAP8CGameActor@@AEX12222222@ZPBD@Z d69109fed360561e
+@ static:??$Hook@P8CGameMode@@AEXPAVUIWindow@@PAVCRenderObject@@@ZP8ModeHook@?A@@AEX01@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPAVUIWindow@@PAVCRenderObject@@@ZP8ModeHook@?A@@AEX12@ZAAP82@AEX12@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8CGameActor@@AEXPAVCGameObject@@_J111111@Z1??_91@$B7AEP8ActorHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@P8ActorHook@?A@@AEXPAVCGameObject@@_J222222@ZAAP8CGameActor@@AEX12222222@ZPBD@Z bd4b04db4c8cf819
 @ static:??B_Closure_wrapper__1@@QBEP6AHAAVCGameMode@@@ZXZ bd5499caca8e5db8
 @ static:??B_Closure_wrapper__2@@QBEP6AXAAVCGameMode@@H@ZXZ 816c479f17c24af5
 @ static:??B_Closure_wrapper__3@@QBEP6AHAAVCGameMode@@@ZXZ bd5499caca8e5db8

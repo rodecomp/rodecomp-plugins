@@ -403,19 +403,28 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
   this->device->state.SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
   this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 1);
 
-  timing.Restart();
-  {
-    const StageScope stage(RendererStageOpaque);
-    this->DrawOpaqueQueues();
+  // A backend may retain the opaque result only for repeated immutable queue packets.
+  // Late draw handlers and all translucent queues still run on every frame.
+  using OpaqueCache = bool (*)(unsigned long long, unsigned, bool);
+  static const auto cache = reinterpret_cast<OpaqueCache>(GetProcAddress(GetModuleHandleA("RendererDX12.dll"), "RendererDX12_OpaqueCache"));
+  const bool eligible = queues.opaqueRevision && cache && ext && !device->native && !queues.fogDirty && OptimizeSwitch_Enabled();
+  const unsigned mode = unsigned(queues.lightmapOn) | (unsigned(queues.multitexture) << 8) | (unsigned(queues.twoPass) << 16);
+  if (!eligible || !cache(queues.opaqueRevision, mode, false)) {
+    timing.Restart();
+    {
+      const StageScope stage(RendererStageOpaque);
+      this->DrawOpaqueQueues();
+    }
+    timing.Sample(g_stages.opaque);
+    this->device->Mark("opaque");
+    {
+      const StageScope stage(RendererStageGround);
+      this->DrawGroundQueues();
+      timing.Sample(g_stages.ground);
+    }
+    this->device->Mark("ground");
+    if (eligible) cache(queues.opaqueRevision, mode, true);
   }
-  timing.Sample(g_stages.opaque);
-  this->device->Mark("opaque");
-  {
-    const StageScope stage(RendererStageGround);
-    this->DrawGroundQueues();
-    timing.Sample(g_stages.ground);
-  }
-  this->device->Mark("ground");
 
   this->device->state.SetRenderState(D3DRS_ALPHAREF, 1);
   this->device->state.SetRenderState(D3DRS_ALPHABLENDENABLE, 1);

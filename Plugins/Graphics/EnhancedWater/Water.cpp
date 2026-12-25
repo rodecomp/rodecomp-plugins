@@ -48,6 +48,14 @@ namespace enhanced {
 
     decltype(&CWorld::InitializeSpatial) g_initializeSpatial;
 
+    // The spatial nodes IncludeWater grew on the current map, with their bounds as the game made them, so that
+    // RoPlugin_Shutdown can give them back. Emptied when the world is left (ForgetShore).
+    struct Grown {
+      WorldSpatialTree* node;
+      float minimum[3], maximum[3], halfSize[3];
+    };
+    std::vector<Grown> g_grown;
+
     // DrawLit only submits water for visible leaves. A submerged leaf's bed can be below the
     // viewport while its water is still visible. Cover the entire wet quad, including shared
     // cells that straddle a leaf boundary, without changing the cell ranges or terrain heights.
@@ -57,6 +65,13 @@ namespace enhanced {
         // ModelsAt uses the X/Z centres as split planes. Grow symmetrically around them.
         const float radius = std::max(node.center[axis] - low, high - node.center[axis]);
         if (radius <= node.halfSize[axis]) return;
+        if (!changed) {
+          Grown& saved = g_grown.emplace_back();
+          saved.node = &node;
+          std::copy_n(node.minimum, 3, saved.minimum);
+          std::copy_n(node.maximum, 3, saved.maximum);
+          std::copy_n(node.halfSize, 3, saved.halfSize);
+        }
         node.halfSize[axis] = radius;
         node.minimum[axis] = node.center[axis] - radius;
         node.maximum[axis] = node.center[axis] + radius;
@@ -91,6 +106,7 @@ namespace enhanced {
     struct WorldHook : CWorld {
       void InitializeSpatialDetour() {
         (this->*g_initializeSpatial)();
+        g_grown.clear();
         // Both RSW-supplied and runtime-computed bounds are final here. RendererCore hasn't cached them yet.
         if (g_water > 0.0f) IncludeWater(spatial, 0);
       }
@@ -119,17 +135,21 @@ namespace enhanced {
     // distance along the beach normal, independent of how steep the sand is. Average into
     // shared vertices so wavefronts cross cell boundaries without a per-pixel terrain lookup.
     std::vector<float> g_shore;
-    void ForgetShore() { g_shore.clear(); }
+    void ForgetShore() {
+      g_shore.clear();
+      g_grown.clear();
+    }
 
     void BuildShore(const GroundGeometry& ground) {
       const int w = ground.width, h = ground.height;
       std::vector<float> distance(w * h);
+      const Terrain terrain;
       for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
           const int i = y * w + x;
           const auto& cell = ground.cells[i];
           const auto& z = cell.heights;
-          const auto* patch = TerrainFor(cell.top);
+          const auto* patch = terrain(cell.top);
           // The adaptive grid always contains the exact centre knot. Use it
           // for the centre-distance field regardless of subdivision density.
           const float bed = patch ? patch->parts[(patch->divisions/2)*(patch->divisions+1)].vertices[0].position[1]
@@ -176,8 +196,11 @@ namespace enhanced {
       bool useRipples;
     } g_building;
 
+    std::shared_ptr<QuadMap> retainedWater;
     struct PublishedFrame {
-      QuadMap quads;
+      QuadMap fresh;
+      std::shared_ptr<const QuadMap> retained;
+      const QuadMap& Quads() const { return retained ? *retained : fresh; }
       WaterFrame water;
       int runs;
       bool refused;  // past kMaxRuns, or the pass failed
@@ -416,15 +439,61 @@ namespace enhanced {
       return frame;
     }
 
+    // Projects each quad's corners exactly as VSWater does. The shader samples the copy at the pixel it shades,
+    // displaced by at most 0.06 * bendScale * (|RayX.xyz| + |RayX.y|) in uv (normalised `bending`), and likewise
+    // down the screen. Two extra pixels cover bilinear filtering and rasterisation rounding.
+    void ReadBounds(WaterFrame& water, const QuadMap& quads) {
+      water.readWhole = false;
+      float left = 1e30f, top = 1e30f, right = -1e30f, bottom = -1e30f;
+      const float* m = water.view;
+      const float nearZ = g_projectionDepthOffset;
+      quads.ForEach([&](const Corners& corners) {
+        for (const auto& p : corners.world) {
+          const float d[3] = {p[0] - water.eye[0], p[1] - water.eye[1], p[2] - water.eye[2]};
+          const float viewZ = m[2] * d[0] + m[5] * d[1] + m[8] * d[2];
+          if (viewZ <= nearZ) {
+            water.readWhole = true;
+            continue;
+          }
+          const float rhw = water.numerator / viewZ;
+          const float x = (m[0] * d[0] + m[3] * d[1] + m[6] * d[2]) * water.viewport[0] * rhw + water.viewport[2];
+          const float y = (m[1] * d[0] + m[4] * d[1] + m[7] * d[2]) * water.viewport[1] * rhw + water.viewport[3];
+          left = std::min(left, x), right = std::max(right, x);
+          top = std::min(top, y), bottom = std::max(bottom, y);
+        }
+      });
+      if (water.readWhole || left > right) {
+        water.readLeft = water.readTop = 0;
+        water.readRight = water.readBottom = left > right && !water.readWhole ? 0 : 1;
+        return;
+      }
+      const auto& vp = g_renderer->viewport;
+      const float width = static_cast<float>(vp.width), height = static_cast<float>(vp.height);
+      const auto reach = [&](const float* axis, float size) {
+        const float scale = size * size;  // RayX = axis * width; the uv offset becomes pixels by * width again
+        const float length = std::sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]);
+        return 0.06f * std::max(water.bendScale, 0.0f) * (length + std::abs(axis[1])) * scale + 2.0f;
+      };
+      const float padX = reach(water.right, width), padY = reach(water.down, height);
+      water.readLeft = static_cast<int>(std::floor(left - padX));
+      water.readTop = static_cast<int>(std::floor(top - padY));
+      water.readRight = static_cast<int>(std::ceil(right + padX));
+      water.readBottom = static_cast<int>(std::ceil(bottom + padY));
+    }
+
     void Publish(void*) {
       auto& published = g_published[RenderLayer_PublishIndex() & 1];
       // Swap, rather than copy, the map and reuse its bucket storage for the next frame.
       if (!g_building.quads.empty() && g_building.frame != g_renderer->frame) g_building.quads.clear();
-      published.quads.swap(g_building.quads);
+      published.retained = RenderLayer_ReplayingWorld() ? retainedWater : nullptr;
+      published.fresh.swap(g_building.quads);
       g_building.quads.clear();
       g_building.frame.reset();
-      if (!published.quads.empty()) {
+      if (!published.Quads().empty()) {
+        SampleFrame(g_renderer->frame);
+        RenderLayer_RequestDepth();
         published.water = CaptureFrame();
+        ReadBounds(published.water, published.Quads());
         PublishWakes(published.wake, published.water.wakeScale, published.water.floatScale, published.water.swayScale);
         published.water.wake = &published.wake;
       }
@@ -435,12 +504,12 @@ namespace enhanced {
     bool IsQuad(const void* command, void*) {
       // Water cells are 4-vertex commands (DrawQuad refuses others), so the rest skip the original-command lookup.
       if (static_cast<const RenderCommand*>(command)->vertexCount != 4) return false;
-      const auto& quads = g_published[RenderLayer_DrawingIndex() & 1].quads;
+      const auto& quads = g_published[RenderLayer_DrawingIndex() & 1].Quads();
       return !quads.empty() && quads.Find(RenderLayer_OriginalCommand(command)) != nullptr;
     }
 
     // A frame without water cells: IsQuad accepts nothing in it.
-    bool HasQuads(unsigned published, unsigned) { return !g_published[published & 1].quads.empty(); }
+    bool HasQuads(unsigned published, unsigned) { return !g_published[published & 1].Quads().empty(); }
 
     bool DrawQuad(const RenderLayerDraw& draw, void*) {
       auto& published = g_published[draw.frame->publishedIndex & 1];
@@ -451,7 +520,7 @@ namespace enhanced {
         return false;
       }
       const auto* original = static_cast<const RenderCommand*>(RenderLayer_OriginalCommand(command));
-      const Corners& corners = *published.quads.Find(original);
+      const Corners& corners = *published.Quads().Find(original);
       WaterVertex quad[4];
       for (int i = 0; i < 4; ++i) {
         const auto& v = command->vertices[i];
@@ -515,12 +584,31 @@ namespace enhanced {
     }
   }
 
+  void UninstallWater() {
+    for (const Grown& grown : g_grown) {
+      std::copy_n(grown.minimum, 3, grown.node->minimum);
+      std::copy_n(grown.maximum, 3, grown.node->maximum);
+      std::copy_n(grown.halfSize, 3, grown.node->halfSize);
+    }
+    g_grown.clear();
+  }
+
   bool InstallWater(const RoHostApi* host) {
+    if (GpuTiming()) RenderLayer_SetStageDemand(&MarkWater, [](unsigned, unsigned stage) { return stage == RenderLayerStage_Alpha; });
     LARGE_INTEGER frequency;
     if (!QueryPerformanceFrequency(&frequency)) return false;
     g_secondsPerCount = 1.0 / frequency.QuadPart;
     PrepareWaterEffect();
-    return GraphicsCore_RegisterCleanup(ForgetShore) && InstallWakes(host) &&
+    return RenderLayer_AddSnapshot({
+               [](auto retained) {
+                 if (!retainedWater || retainedWater.use_count() > 1) retainedWater = std::make_shared<QuadMap>();
+                 if (g_building.frame == g_renderer->frame) g_building.quads.Retain(*retainedWater, retained);
+                 else retainedWater->clear();
+                 return true;
+               },
+               [] { return retainedWater->empty() || !g_unavailable.load(std::memory_order_relaxed); },
+               nullptr, nullptr, nullptr, DrawQuad}) &&
+           GraphicsCore_RegisterCleanup(ForgetShore) && InstallWakes(host) &&
            ro::Hook(host, &CWorld::InitializeSpatial, &WorldHook::InitializeSpatialDetour, g_initializeSpatial, kName) &&
            ro::HookVirtual<&GroundGeometry::UpdateWater>(host, &GroundHook::UpdateDetour, g_update, kName) &&
            ro::Hook(host, &GroundGeometry::DrawWaterCell, &GroundHook::DrawDetour, g_draw, kName) &&

@@ -54,7 +54,15 @@ namespace {
   };
 }
 
+// Only the hooks remain: the game recomputes each corpse's alpha itself. The burst history is forgotten.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  fade = {};
+  generation = 0;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  fade = {};
+  generation = 0;
   return ro::Hook(host, &CGameMode::SpawnCorpse, &Mode::SpawnDetour, spawn, kName) &&
          ro::HookVirtual<&CCorpse::OnProcess>(host, &Corpse::ProcessDetour, process, kName) &&
          ro::Hook(host, &CWorld::Clear, &World::ClearDetour, clear, kName);

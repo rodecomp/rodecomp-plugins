@@ -233,7 +233,23 @@ namespace {
   };
 }
 
+namespace {
+  void ResetCaches() {
+    g_sprNames.clear();
+    g_actNames.clear();
+    g_topLayer.clear();
+    g_quads.clear();
+    g_generation = 0;
+    g_layerOwner = nullptr;
+    g_pruneFrame = 0;
+  }
+}
+
+// Only the hooks remain; the robe names and quad memos (exe pointers only compared, never read) are freed.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { ResetCaches(); }
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  ResetCaches();
   host->Log("%s: robe appearance kept per robe and character look; character layer quads kept per actor and layer", kName);
   return ro::Hook(host, &CSession::GetRobeSprName, &SessionHook::GetRobeSprNameDetour, g_robeSprName, kName) &&
          ro::Hook(host, &CSession::GetRobeActName, &SessionHook::GetRobeActNameDetour, g_robeActName, kName) &&

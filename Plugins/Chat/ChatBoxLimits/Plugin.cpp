@@ -151,6 +151,28 @@ namespace {
   };
 }
 
+// Puts the game's 70 back on the input boxes of the open windows this plugin raised (the main chat window survives
+// map changes; chat room, whisper and NPC input windows may be open).
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_chatBox != kGameBox && g_windowMgr.chatWnd && g_windowMgr.chatWnd->m_chatEdit) {
+    g_windowMgr.chatWnd->m_chatEdit->maximum = kGameBox;
+  }
+  if (g_chatRoomBox != kGameBox && g_windowMgr.chatRoomWnd && g_windowMgr.chatRoomWnd->edit) {
+    g_windowMgr.chatRoomWnd->edit->maximum = kGameBox;
+  }
+  if (g_npcInputBox != kGameBox && g_windowMgr.npcTextEditDialogWnd && g_windowMgr.npcTextEditDialogWnd->edit) {
+    g_windowMgr.npcTextEditDialogWnd->edit->maximum = kGameBox;
+  }
+  if (g_whisperBox != kGameBox) {
+    for (const auto& named : g_windowMgr.namedWindows) {  // only whisper windows are registered by name
+      UIWhisperWnd* whisper = static_cast<UIWhisperWnd*>(named.second);
+      if (whisper->m_edit) {
+        whisper->m_edit->maximum = kGameBox;
+      }
+    }
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

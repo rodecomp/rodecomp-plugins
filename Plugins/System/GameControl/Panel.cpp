@@ -5,10 +5,14 @@
 #include "Registry.h"
 #include "Explorer.h"
 #include "RoPlugin.h"
+#include "../PreviewScene/OverlayApi.h"
+#include "Client/Mode/ModeMgr.h"
 #include "Client/Application/ApplicationWindow.h"
 #include "Client/Mode/CGameMode.h"
+#include <intrin.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <set>
 #include <deque>
 #include <string>
@@ -26,9 +30,22 @@ struct Event {
 SRWLOCK logLock = SRWLOCK_INIT;
 Event logRing[capacity];
 unsigned head, used, revision;
+// GameControl_RegisterPanel's panels with the DLL that registered them; GameControl_RemoveAll drops the caller's.
+struct Registered { const ExtensionPanel* panel; HMODULE owner; };
+std::vector<Registered> registered;
+// The snapshot DiscoverPanels builds: registered panels, then every loaded plugin's GameControl_GetPanelV1.
 std::vector<const ExtensionPanel*> panels;
 // Index-aligned with panels: plugin name and optional settings export.
 std::vector<Provider> owners;
+// Placeholder panels of data-only providers, pointed to by panels.
+std::deque<std::pair<std::wstring,ExtensionPanel>> generated;
+bool discovered;
+// Set when a DLL in the plugins folder is loaded or unloaded (ntdll's loader notification, under the loader lock)
+// or a registration changes; Refresh then drops the snapshot before anything reads a pointer from it. Both are
+// trivially destructible: the notification can still arrive while the CRT tears down.
+std::atomic<bool> stale;
+wchar_t pluginFolder[MAX_PATH];
+unsigned folderLength;
 decltype(&WindowProc) nextProc;
 HWND palette;
 const RoHostApi* hostApi;
@@ -60,7 +77,23 @@ struct Section {
   bool folded=false;
   std::wstring status;
   void (*restoreOne)(unsigned)=nullptr;
+  // A registry panel's controls are split per contributing plugin (GameControl_ControlOwnerV1): its name, its
+  // heading, and the registry's save for that plugin's controls (GameControl_SaveControlsV1).
+  std::string contributor;
+  std::wstring title;
+  bool (*saveOne)(const char*)=nullptr;
 };
+// A plugin name as a heading: "SmoothSprites" -> "Smooth sprites", "DeathGrayscale" -> "Death grayscale".
+std::wstring Words(const std::string& name) {
+  std::wstring text;
+  for(size_t i=0;i<name.size();++i) {
+    const char c=name[i];
+    const bool upper=c>='A' && c<='Z';
+    if(upper && i && !(name[i-1]>='A' && name[i-1]<='Z')) {text+=L' ';text+=wchar_t(c-'A'+'a');}
+    else text+=wchar_t(c);
+  }
+  return text;
+}
 struct Page {
   std::string category;
   std::wstring title;
@@ -143,7 +176,55 @@ void ScrollThumb(HDC dc, int x, int top, int bottom, int scroll, int total) {
   const int y = top+MulDiv(scroll,view-h,std::max(1,total-view));
   Round(dc,{x,y,x+5,y+h},thumbBg,5);
 }
-void Redraw() { InvalidateRect(palette,nullptr,FALSE); }
+// The manager's preview has no palette window: PreviewScene draws the same page inside the frame (OverlayApi.h).
+bool embedded, dirty;
+bool embeddedHidden;   // Pause or the close button hid it
+bool embeddedTouched;  // the user took over from the page tour
+void Redraw() {
+  if(embedded) dirty=true;
+  else InvalidateRect(palette,nullptr,FALSE);
+}
+void DiscoverPanels();
+void Hide();
+HMODULE Caller(void* address) { return ro::CallerModule(address); }
+struct DllName { USHORT length, maximum; PWSTR buffer; };
+struct DllNotification { ULONG flags; const DllName* full; const DllName* base; void* image; ULONG size; };
+VOID CALLBACK DllChanged(ULONG reason, const DllNotification* data, void*) {
+  const DllName& name=*data->full;
+  const unsigned length=name.length/sizeof(wchar_t);
+  if(folderLength && length>folderLength &&
+     CompareStringOrdinal(name.buffer,int(folderLength),pluginFolder,int(folderLength),TRUE)==CSTR_EQUAL &&
+     !wmemchr(name.buffer+folderLength,L'\\',length-folderLength)) {
+    stale=true;
+    constexpr ULONG kLoaded=1;
+    ClockImageChanged(reason==kLoaded,name.buffer+folderLength,length-folderLength,data->image,data->size);
+  }
+}
+// Game thread, first thing in every entry point that reads panels, pages or queued controls: a plugin that left
+// may have owned any of them. The palette's page is kept by name; one that is gone closes the palette.
+void Refresh() {
+  if(!stale.exchange(false)) return;
+  // A dependent that unloaded without GameControl_RemoveAll: its descriptor is no longer in a loaded module.
+  std::erase_if(registered,[](const Registered& entry){return Caller(const_cast<ExtensionPanel*>(entry.panel))!=entry.owner;});
+  const bool shown=page>=0;
+  std::string category;
+  std::wstring title;
+  if(shown) { category=pages[page].category; title=pages[page].title; }
+  if(dragging>=0) ReleaseCapture();
+  dragging=-1;
+  panels.clear(); owners.clear(); pages.clear(); generated.clear();
+  pending.clear(); values.clear(); buttons.clear();
+  saveRequested=-1; hover=-1; page=-1; refresh=0;
+  discovered=false;
+  if(!palette && !embedded) return;
+  DiscoverPanels();
+  if(shown) {
+    auto found=std::find_if(pages.begin(),pages.end(),[&](const Page& p){return p.category==category && p.title==title;});
+    if(found!=pages.end()) page=int(found-pages.begin());
+    else if(visible && !embedded) Hide();
+  }
+  Redraw();
+}
 void CaptureLog() {
   if (paused) return;
   AcquireSRWLockShared(&logLock);
@@ -203,7 +284,8 @@ void TitleBar(HDC dc) {
   Glyph(dc,{12,0,36,titleH},0xE9E9,accent,iconsSmall);
   Label(dc,{42,0,240,titleH},L"GameControl",ink,bold);
   wchar_t text[96];
-  swprintf_s(text,L"MCP 127.0.0.1:%d   \u00B7   PID %lu   \u00B7   Pause hides",ServerPort(),GetCurrentProcessId());
+  const int port=embedded?int(hostApi->SettingInt(kName,"Port")):ServerPort();
+  swprintf_s(text,L"MCP 127.0.0.1:%d   \u00B7   PID %lu   \u00B7   Pause hides",port,GetCurrentProcessId());
   Label(dc,{240,0,width-58,titleH},text,dim,regular,DT_RIGHT);
   const RECT close={width-46,0,width,titleH};
   const bool hot=Push(close,Action::Hide);
@@ -316,8 +398,8 @@ void Extension(HDC dc) {
   const bool grouped=layout.sections.size()>1;
   int right=contentR;
   if (!grouped) {
-    if (owners[first.owner].settings) right=HeadButton(dc,right,L"Save settings",0xE74E,Action::Save,first.owner,Look::Secondary);
-    if (RestoreControl(main)>=0) right=HeadButton(dc,right,L"Restore",0xE777,Action::Restore,0,Look::Ghost);
+    if (first.saveOne || owners[first.owner].settings) right=HeadButton(dc,right,L"Save settings",0xE74E,Action::Save,0,Look::Secondary);
+    if (first.restoreOne || RestoreControl(main)>=0) right=HeadButton(dc,right,L"Restore",0xE777,Action::Restore,0,Look::Ghost);
   }
   Heading(dc,layout.title.c_str(),grouped?L"Select a section heading to expand or collapse it.":main.description,right);
   if (!ready || values.size()!=layout.controls.size()) {
@@ -357,15 +439,15 @@ void Extension(HDC dc) {
       Round(dc,bar,hot?selectBg:field,6);
       Glyph(dc,{contentL+6,y,contentL+28,y+38},section.folded?0xE76C:0xE70D,ink,iconsTiny);
       int edge=contentR-5;
-      if (owners[section.owner].settings) {
-        ButtonAt(dc,{edge-134,y+4,edge,y+34},L"Save settings",Action::Save,section.owner,0,0xE74E);
+      if (section.saveOne || owners[section.owner].settings) {
+        ButtonAt(dc,{edge-134,y+4,edge,y+34},L"Save settings",Action::Save,index,0,0xE74E);
         edge-=140;
       }
-      if (RestoreControl(p)>=0) {
+      if (section.restoreOne || RestoreControl(p)>=0) {
         ButtonAt(dc,{edge-98,y+4,edge,y+34},L"Restore",Action::Restore,index,0,0xE777);
         edge-=104;
       }
-      Label(dc,{contentL+32,y,edge,y+38},p.title,white,bold);
+      Label(dc,{contentL+32,y,edge,y+38},section.title.empty()?p.title:section.title.c_str(),white,bold);
       y+=38;
       if (section.folded) { y+=6; continue; }
       Label(dc,{contentL,y+2,contentR,y+26},section.status.empty()?p.description:section.status.c_str(),dim,regular);
@@ -460,6 +542,7 @@ void Paint(HDC dc) {
   if (page<0) Activity(dc); else Extension(dc);
 }
 void Hide() {
+  if(embedded) {embeddedHidden=true;dragging=hover=-1;return;}
   CloseExplorer();
   if(dragging>=0) ReleaseCapture();
   dragging=-1;
@@ -472,7 +555,7 @@ void Activate(Button button) {
   case Action::Hide: Hide(); return;
   case Action::Page: page=button.id; offset=0; values.clear(); refresh=0; break;
   case Action::Control: pending.push_back({pages[page].controls[button.id],button.value}); break;
-  case Action::Save: saveRequested=button.id; break;
+  case Action::Save: saveRequested=button.id; break;  // a section of the current page
   case Action::Restore: {
     const auto& layout=pages[page];
     const auto& section=layout.sections[button.id];
@@ -509,15 +592,51 @@ int HitPoint(POINT point) {
   for(int i=static_cast<int>(buttons.size())-1;i>=0;--i) if(PtInRect(&buttons[i].box,point)) return i;
   return -1;
 }
-int Hit(LPARAM pos) { return HitPoint({Logical(short(LOWORD(pos))),Logical(short(HIWORD(pos)))}); }
-void Drag(LPARAM pos) {
+void Drag(int at) {
   const auto& c=*pages[page].controls[dragging];
-  const int x=std::clamp(Logical(short(LOWORD(pos))),trackStart,trackEnd);
+  const int x=std::clamp(at,trackStart,trackEnd);
   const int v=c.minimum+MulDiv(x-trackStart,c.maximum-c.minimum,trackEnd-trackStart);
   if(!pending.empty() && pending.back().control==&c) pending.back().value=v;
   else pending.push_back({&c,v});
 }
+void PaintScaled(HDC dc) {
+  SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,width,height,nullptr);SetViewportExtEx(dc,Px(width),Px(height),nullptr);
+  Paint(dc);
+  SetMapMode(dc,MM_TEXT);
+}
+// The panel's mouse, in logical pixels, for the palette window and the manager's preview. A slider keeps `dragging`
+// set until the caller ends the capture.
+void Pointer(UINT msg,WPARAM wp,POINT p) {
+  switch(msg) {
+  case WM_MOUSEMOVE: {
+    if(dragging>=0) { Drag(p.x); return; }
+    const int hit=HitPoint(p);
+    if(hit!=hover) { hover=hit; Redraw(); }
+    return;
+  }
+  case WM_MOUSELEAVE: hover=-1;Redraw();return;
+  case WM_LBUTTONDOWN: {
+    const int hit=HitPoint(p);
+    if(hit<0) return;
+    const Button b=buttons[hit];
+    if(b.slider) { dragging=b.id; Drag(p.x); }
+    else Activate(b);
+    return;
+  }
+  case WM_LBUTTONUP: if(dragging>=0) Drag(p.x); return;
+  case WM_CAPTURECHANGED: dragging=-1;Redraw();return;
+  case WM_MOUSEWHEEL: {
+    const int notches=GET_WHEEL_DELTA_WPARAM(wp)/WHEEL_DELTA;
+    if(p.x<editX) sideScroll=std::max(0,sideScroll-notches*52);
+    else offset=std::max(0,offset-notches*(page<0?3:48));
+    Redraw();
+    return;
+  }
+  }
+}
 LRESULT CALLBACK PaletteProc(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
+  Refresh();
+  const POINT at={Logical(short(LOWORD(lp))),Logical(short(HIWORD(lp)))};
   switch(msg) {
   case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
   case WM_CLOSE: Hide(); return 0;
@@ -527,36 +646,25 @@ LRESULT CALLBACK PaletteProc(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
     return point.y<titleH && HitPoint(point)<0?HTCAPTION:HTCLIENT;
   }
   case WM_MOUSEMOVE: {
-    if(dragging>=0) { Drag(lp); return 0; }
-    const int hit=Hit(lp);
-    if(hit!=hover) {
-      hover=hit; Redraw();
-      TRACKMOUSEEVENT track={sizeof(track),TME_LEAVE,window,0}; TrackMouseEvent(&track);
-    }
-    SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(hit<0?32512:32649)));
+    const int before=hover;
+    Pointer(msg,wp,at);
+    if(dragging>=0) return 0;
+    if(hover!=before) {TRACKMOUSEEVENT track={sizeof(track),TME_LEAVE,window,0}; TrackMouseEvent(&track);}
+    SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(hover<0?32512:32649)));
     return 0;
   }
-  case WM_MOUSELEAVE: hover=-1;Redraw();return 0;
-  case WM_LBUTTONDOWN: {
-    const int hit=Hit(lp);
-    if(hit>=0) {
-      const Button& b=buttons[hit];
-      if(b.slider) {
-        dragging=b.id; SetCapture(window); Drag(lp);
-      } else Activate(b);
-    }
+  case WM_LBUTTONDOWN:
+    Pointer(msg,wp,at);
+    if(dragging>=0) SetCapture(window);
     return 0;
-  }
   case WM_LBUTTONUP:
-    if(dragging>=0) { Drag(lp); ReleaseCapture(); }
+    Pointer(msg,wp,at);
+    if(dragging>=0) ReleaseCapture();
     return 0;
-  case WM_CAPTURECHANGED: dragging=-1;Redraw();return 0;
+  case WM_MOUSELEAVE: case WM_CAPTURECHANGED: Pointer(msg,wp,at); return 0;
   case WM_MOUSEWHEEL: {
     POINT p={short(LOWORD(lp)),short(HIWORD(lp))}; ScreenToClient(window,&p);
-    const int x=Logical(p.x), notches=GET_WHEEL_DELTA_WPARAM(wp)/WHEEL_DELTA;
-    if(x<editX) sideScroll=std::max(0,sideScroll-notches*52);
-    else offset=std::max(0,offset-notches*(page<0?3:48));
-    Redraw();
+    Pointer(msg,wp,{Logical(p.x),Logical(p.y)});
     return 0;
   }
   case WM_ERASEBKGND:return 1;
@@ -565,9 +673,7 @@ LRESULT CALLBACK PaletteProc(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
     HDC target=BeginPaint(window,&ps),dc=CreateCompatibleDC(target);
     HBITMAP image=CreateCompatibleBitmap(target,Px(width),Px(height));
     auto old=SelectObject(dc,image);
-    SetMapMode(dc,MM_ANISOTROPIC);SetWindowExtEx(dc,width,height,nullptr);SetViewportExtEx(dc,Px(width),Px(height),nullptr);
-    Paint(dc);
-    SetMapMode(dc,MM_TEXT);
+    PaintScaled(dc);
     BitBlt(target,0,0,Px(width),Px(height),dc,0,0,SRCCOPY);
     SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);EndPaint(window,&ps);return 0;
   }
@@ -577,11 +683,27 @@ LRESULT CALLBACK PaletteProc(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
   }
   return DefWindowProcW(window,msg,wp,lp);
 }
-// Game thread only (WindowProc or an MCP request), after plugin initialisation.
+bool Valid(const ExtensionPanel* p) {
+  if(!p || !p->title || !p->description || (p->count && !p->controls)) return false;
+  for(unsigned i=0;i<p->count;++i) {
+    const auto& c=p->controls[i];
+    if(!c.label || !c.apply || (c.kind!=ControlKind::Action && !c.read) || c.minimum>c.maximum) return false;
+    if(c.kind==ControlKind::Toggle && c.choices && (!c.choices[0] || !c.choices[1])) return false;
+    if(c.kind==ControlKind::Range && c.minimum==c.maximum) return false;
+    if(c.kind==ControlKind::Time && (c.minimum!=0 || c.maximum!=1439)) return false;
+    if(c.kind==ControlKind::Choice) {
+      if(!c.choices || c.minimum!=0 || c.maximum>20) return false;
+      for(int j=0;j<=c.maximum;++j) if(!c.choices[j]) return false;
+    }
+  }
+  return true;
+}
+// Game thread only (WindowProc or an MCP request), after plugin initialisation; again after Refresh dropped it.
 void DiscoverPanels() {
-  static bool discovered=false;
   if(discovered) return;
   discovered=true;
+  // Registered directly (MapDebug's model): no plugin settings to keep.
+  for(const auto& entry:registered) { panels.push_back(entry.panel); owners.push_back({}); }
   std::string_view lines(hostApi->PluginStatus());
   while(!lines.empty()) {
     const auto end=lines.find('\n');
@@ -593,22 +715,26 @@ void DiscoverPanels() {
         HMODULE module=GetModuleHandleA((name+".dll").c_str());
         auto get=module?reinterpret_cast<GetPanel>(GetProcAddress(module,kPanelExport)):nullptr;
         const auto* panel=get?get():nullptr;
-        const auto registered=[&](const ExtensionPanel* p) {
+        const auto fromModule=[&](const ExtensionPanel* p) {
           HMODULE dll=nullptr;
           return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                                     reinterpret_cast<LPCWSTR>(p),&dll) && dll==module;
         };
         if (!panel && !get && module && GetProcAddress(module,"GameControl_GetExtensionV2") &&
-            std::none_of(panels.begin(),panels.end(),registered)) {
+            std::none_of(panels.begin(),panels.end(),fromModule)) {
           // Data-only providers remain discoverable over MCP, without an empty player page.
-          static std::deque<std::pair<std::wstring,ExtensionPanel>> entries;
-          auto& entry=entries.emplace_back();
+          auto& entry=generated.emplace_back();
           entry.first.assign(name.begin(),name.end());
           entry.second={entry.first.c_str(),L"Explore actions and data",nullptr,0,nullptr};
           panel=&entry.second;
         }
-        if(panel && !GameControl_RegisterPanel(panel)) hostApi->Log("%s: invalid panel from %s",kName,name.c_str());
-        else if(panel) owners.back()={name,reinterpret_cast<PanelSettings>(GetProcAddress(module,kSettingsExport))};
+        if(panel && (!Valid(panel) || std::any_of(panels.begin(),panels.end(),
+                                                  [&](const ExtensionPanel* p){return !wcscmp(p->title,panel->title);})))
+          hostApi->Log("%s: invalid panel from %s",kName,name.c_str());
+        else if(panel) {
+          panels.push_back(panel);
+          owners.push_back({name,reinterpret_cast<PanelSettings>(GetProcAddress(module,kSettingsExport))});
+        }
       }
     }
     if(end==lines.npos) break;
@@ -650,14 +776,20 @@ void DiscoverPanels() {
     using Route=const char* (*)(unsigned);
     using Reset=void (*)(unsigned);
     using Title=const wchar_t* (*)();
+    using SaveOne=bool (*)(const char*);
     auto route=reinterpret_cast<Route>(GetProcAddress(module,"GameControl_ControlOwnerV1"));
     auto reset=reinterpret_cast<Reset>(GetProcAddress(module,"GameControl_RestoreControlV1"));
+    auto saveOne=route && reset ? reinterpret_cast<SaveOne>(GetProcAddress(module,"GameControl_SaveControlsV1")) : nullptr;
     const int restore=RestoreControl(panel);
     for(int j=0;j<int(panel.count);++j) {
       if(j==restore) continue;
       auto source=module;
+      std::string contributor;
       if(route && reset) {
-        if(const char* name=route(j)) source=GetModuleHandleA((std::string(name)+".dll").c_str());
+        if(const char* name=route(j)) {
+          contributor=name;
+          source=GetModuleHandleA((contributor+".dll").c_str());
+        }
       }
       auto title=source?reinterpret_cast<Title>(GetProcAddress(source,"GameControl_PageV1")):nullptr;
       std::wstring name=title?title():panel.title;
@@ -671,8 +803,8 @@ void DiscoverPanels() {
       auto& target=found==pages.end()?pages.emplace_back(Page{category,name}):*found;
       for(auto& binding:owners[i].bindings) if(binding.control==panel.controls+j) binding.page=target.title;
       const int start=int(target.controls.size());
-      if(target.sections.empty() || target.sections.back().owner!=i)
-        target.sections.push_back({i,start,start,false,{},reset});
+      if(target.sections.empty() || target.sections.back().owner!=i || target.sections.back().contributor!=contributor)
+        target.sections.push_back({i,start,start,false,{},reset,contributor,Words(contributor),contributor.empty()?nullptr:saveOne});
       target.controls.push_back(panel.controls+j);
       ++target.sections.back().end;
     }
@@ -681,7 +813,17 @@ void DiscoverPanels() {
     return a.category!=b.category?a.category<b.category:a.title<b.title;
   });
 }
+void CreateFonts() {
+  const auto font=[](int weight,const wchar_t* family,int size) {
+    return CreateFontW(-size,0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,family);
+  };
+  regular=font(FW_NORMAL,L"Segoe UI",13);bold=font(FW_SEMIBOLD,L"Segoe UI",13);mono=font(FW_NORMAL,L"Consolas",13);
+  heading=font(FW_SEMIBOLD,L"Segoe UI",22);caption=font(FW_BOLD,L"Segoe UI",11);
+  icons=font(FW_NORMAL,L"Segoe MDL2 Assets",20);iconsSmall=font(FW_NORMAL,L"Segoe MDL2 Assets",14);
+  iconsTiny=font(FW_NORMAL,L"Segoe MDL2 Assets",10);
+}
 void Toggle(HWND owner) {
+  Refresh();
   if(visible) {Hide();return;}
   if(!palette) {
     WNDCLASSW cls={};cls.lpfnWndProc=PaletteProc;cls.lpszClassName=L"RoGameControlPanel";
@@ -696,22 +838,19 @@ void Toggle(HWND owner) {
     const int y=std::clamp<int>(r.top+Px(60),work.top,work.bottom-Px(height));
     palette=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,cls.lpszClassName,L"GameControl",WS_POPUP,x,y,Px(width),Px(height),owner,nullptr,cls.hInstance,nullptr);
     if(!palette) {hostApi->Log("%s: panel creation failed (%lu)",kName,GetLastError());return;}
-    const auto font=[](int weight,const wchar_t* family,int size) {
-      return CreateFontW(-size,0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,family);
-    };
-    regular=font(FW_NORMAL,L"Segoe UI",13);bold=font(FW_SEMIBOLD,L"Segoe UI",13);mono=font(FW_NORMAL,L"Consolas",13);
-    heading=font(FW_SEMIBOLD,L"Segoe UI",22);caption=font(FW_BOLD,L"Segoe UI",11);
-    icons=font(FW_NORMAL,L"Segoe MDL2 Assets",20);iconsSmall=font(FW_NORMAL,L"Segoe MDL2 Assets",14);
-    iconsTiny=font(FW_NORMAL,L"Segoe MDL2 Assets",10);
+    CreateFonts();
     snapshot.reserve(capacity);
     DiscoverPanels();
   }
   visible=true;refresh=0;
   CaptureLog();ShowWindow(palette,SW_SHOWNOACTIVATE);Redraw();
 }
+bool PanelKey(UINT msg,WPARAM key) {
+  return key==VK_PAUSE && (msg==WM_KEYDOWN || msg==WM_KEYUP) &&
+         !((GetKeyState(VK_CONTROL)|GetKeyState(VK_SHIFT)|GetKeyState(VK_MENU))&0x8000);
+}
 LRESULT CALLBACK Intercept(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
-  if(window==hWnd && wp==VK_PAUSE && (msg==WM_KEYDOWN || msg==WM_KEYUP) &&
-     !((GetKeyState(VK_CONTROL)|GetKeyState(VK_SHIFT)|GetKeyState(VK_MENU))&0x8000)) {
+  if(window==hWnd && PanelKey(msg,wp)) {
     if(msg==WM_KEYDOWN && !(lp&(1L<<30))) Toggle(window);
     return 0;
   }
@@ -719,9 +858,22 @@ LRESULT CALLBACK Intercept(HWND window,UINT msg,WPARAM wp,LPARAM lp) {
 }
 } // namespace
 
-bool InstallPanel(const RoHostApi* host) {
+bool InstallPanel(const RoHostApi* host,bool preview) {
   hostApi=host;
-  return ro::Hook(host,&WindowProc,&Intercept,nextProc,kName);
+  embedded=preview;
+  // The folder of GameControl.dll, with its trailing backslash: every plugin DLL is loaded from there.
+  const DWORD length=GetModuleFileNameW(GetModuleHandleW(L"GameControl.dll"),pluginFolder,MAX_PATH);
+  const wchar_t* slash=wcsrchr(pluginFolder,L'\\');
+  using Notify=VOID (CALLBACK*)(ULONG,const DllNotification*,void*);
+  using Register=LONG (NTAPI*)(ULONG,Notify,void*,void**);
+  const auto watch=reinterpret_cast<Register>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"),"LdrRegisterDllNotification"));
+  void* cookie=nullptr;
+  if(!length || length==MAX_PATH || !slash || !watch || watch(0,&DllChanged,nullptr,&cookie)<0) {
+    host->Log("%s: cannot watch plugin DLLs being loaded and unloaded",kName);
+    return false;
+  }
+  folderLength=unsigned(slash-pluginFolder)+1;
+  return embedded || ro::Hook(host,&WindowProc,&Intercept,nextProc,kName);
 }
 void LogAction(const char* tool,bool failed,ULONGLONG elapsed) {
   SYSTEMTIME now;GetLocalTime(&now);
@@ -731,13 +883,15 @@ void LogAction(const char* tool,bool failed,ULONGLONG elapsed) {
   ReleaseSRWLockExclusive(&logLock);
 }
 extern "C" GAMECONTROL_API bool GameControl_PanelVisible(const ExtensionPanel* p) {
+  Refresh();
   if(!visible || page<0) return false;
   for(const auto& section:pages[page].sections)
     if(!section.folded && panels[section.owner]==p) return true;
   return false;
 }
 extern "C" GAMECONTROL_API bool GameControl_ShowPanel(const ExtensionPanel* p) {
-  if(!hostApi || !hWnd) return false;
+  if(!hostApi || !hWnd || embedded) return false;
+  Refresh();
   DiscoverPanels();
   for(int i=0;i<int(pages.size());++i) {
     for(auto& section:pages[i].sections) {
@@ -754,21 +908,16 @@ extern "C" GAMECONTROL_API bool GameControl_ShowPanel(const ExtensionPanel* p) {
   return false;
 }
 extern "C" GAMECONTROL_API bool GameControl_RegisterPanel(const ExtensionPanel* p) {
-  if(!p || !p->title || !p->description || (p->count && !p->controls)) return false;
-  for(auto existing:panels) if(!wcscmp(existing->title,p->title)) return false;
-  for(unsigned i=0;i<p->count;++i) {
-    const auto& c=p->controls[i];
-    if(!c.label || !c.apply || (c.kind!=ControlKind::Action && !c.read) || c.minimum>c.maximum) return false;
-    if(c.kind==ControlKind::Toggle && c.choices && (!c.choices[0] || !c.choices[1])) return false;
-    if(c.kind==ControlKind::Range && c.minimum==c.maximum) return false;
-    if(c.kind==ControlKind::Time && (c.minimum!=0 || c.maximum!=1439)) return false;
-    if(c.kind==ControlKind::Choice) {
-      if(!c.choices || c.minimum!=0 || c.maximum>20) return false;
-      for(int j=0;j<=c.maximum;++j) if(!c.choices[j]) return false;
-    }
-  }
-  // Registered directly (MapDebug's model): no plugin settings to keep.
-  panels.push_back(p);owners.push_back({});return true;
+  if(!Valid(p)) return false;
+  for(const auto& entry:registered) if(!wcscmp(entry.panel->title,p->title)) return false;
+  registered.push_back({p,Caller(_ReturnAddress())});
+  stale=true;
+  return true;
+}
+extern "C" GAMECONTROL_API void GameControl_RemoveAll() {
+  const HMODULE owner=Caller(_ReturnAddress());
+  std::erase_if(registered,[owner](const Registered& entry){return entry.owner==owner;});
+  stale=true;
 }
 namespace {
 // Game thread. Takes the panel's current values from its owner and writes them.
@@ -782,11 +931,13 @@ std::string Save(unsigned index) {
 }
 }
 const std::vector<Provider>& Providers() {
+  Refresh();
   DiscoverPanels();
   return owners;
 }
 std::string SaveProvider(const Provider& provider) { return Save(unsigned(&provider-owners.data())); }
 void UpdatePanel(CGameMode* game,ULONGLONG now) {
+  Refresh();
   UpdateExplorer(game);
   if(!visible && pending.empty() && saveRequested<0) return;
   if(game) for(const auto& change:pending) {
@@ -794,12 +945,23 @@ void UpdatePanel(CGameMode* game,ULONGLONG now) {
     else change.control->apply(*game,change.value);
   }
   if(!pending.empty()) {pending.clear();refresh=0;}
+  // A preview runs from the player's client folder: never write to its settings.
+  if(saveRequested>=0 && embedded) {saveRequested=-1;notice=L"Settings are not saved in the preview";noticeUntil=now+2500;Redraw();}
   if(saveRequested>=0 && !game) {saveRequested=-1;notice=L"Enter a map to save";noticeUntil=now+2500;Redraw();}
   if(saveRequested>=0) {
     const int id=saveRequested;
     saveRequested=-1;
-    try { const std::string done=Save(unsigned(id)); notice=std::wstring(done.begin(),done.end()); }
-    catch(const std::exception& error) { hostApi->Log("%s: save failed: %s",kName,error.what()); notice=L"Save failed; see RoPluginHost.log"; }
+    if(page>=0 && id<int(pages[page].sections.size())) {
+      const auto& section=pages[page].sections[id];
+      if(section.saveOne) {
+        const bool saved=section.saveOne(section.contributor.c_str());
+        if(!saved) hostApi->Log("%s: save failed for %s",kName,section.contributor.c_str());
+        notice=saved?L"Settings saved":L"Save failed; see RoPluginHost.log";
+      } else {
+        try { const std::string done=Save(section.owner); notice=std::wstring(done.begin(),done.end()); }
+        catch(const std::exception& error) { hostApi->Log("%s: save failed: %s",kName,error.what()); notice=L"Save failed; see RoPluginHost.log"; }
+      }
+    }
     noticeUntil=now+2500;refresh=0;Redraw();
   }
   if(!visible || now<refresh) return;
@@ -821,11 +983,87 @@ void UpdatePanel(CGameMode* game,ULONGLONG now) {
       }
       const auto& panel=*panels[section.owner];
       wchar_t text[256]={};
-      if(section.restoreOne) wcscpy_s(text,L"Session preview. Use /graphics to save changes.");
+      if(section.saveOne) wcscpy_s(text,L"Live preview. Save settings keeps it.");
+      else if(section.restoreOne) wcscpy_s(text,L"Session preview. Use /graphics to save changes.");
       else if(panel.status) panel.status(*game,text,static_cast<unsigned>(std::size(text)));
       if(section.status!=text) {section.status=text;changed=true;}
     }
   }
   if(changed) Redraw();
 }
+namespace {
+POINT embeddedAt;
+// The palette where Toggle puts it over the game, without a window or the server. It shows each page in turn until
+// the user takes over.
+bool EmbeddedPalette(int viewportWidth,int viewportHeight,preview::Overlay& out) {
+  static HDC dc;
+  static HBITMAP image;
+  static std::uint32_t* pixels;
+  static int shownDpi;
+  static unsigned drawn;
+  static ULONGLONG turn;
+  Refresh();
+  const int fit=std::min({96,96*viewportWidth/width,96*viewportHeight/height});
+  if(embeddedHidden || fit<=0) return false;
+  if(!regular) {CreateFonts();snapshot.reserve(capacity);}
+  if(fit!=shownDpi) {
+    if(!dc) dc=CreateCompatibleDC(nullptr);
+    dpi=fit;
+    BITMAPINFO info={};
+    info.bmiHeader={sizeof(BITMAPINFOHEADER),Px(width),-Px(height),1,32};
+    std::uint32_t* bits=nullptr;
+    HBITMAP created=CreateDIBSection(dc,&info,DIB_RGB_COLORS,reinterpret_cast<void**>(&bits),nullptr,0);
+    if(!created) return false;
+    SelectObject(dc,created);
+    if(image) DeleteObject(image);
+    image=created;pixels=bits;shownDpi=fit;dirty=true;
+  }
+  DiscoverPanels();
+  const ULONGLONG now=GetTickCount64();
+  if(!embeddedTouched && now>=turn) {
+    turn=now+5000;
+    const int next=page+1<int(pages.size())?page+1:pages.empty()?-1:0;
+    if(next>=0) expandedCategories.insert(pages[next].category);
+    Activate({{},Action::Page,next,0});
+  }
+  // Only while updating: plugins asking whether their panel is open must not act on a preview.
+  visible=true;
+  UpdatePanel(g_modeMgr.GetGameMode(),now);
+  visible=false;
+  if(dirty) {
+    dirty=false;
+    PaintScaled(dc);
+    GdiFlush();
+    for(int i=0;i<Px(width)*Px(height);++i) pixels[i]|=0xFF000000;
+    ++drawn;
+  }
+  embeddedAt={std::max(0,viewportWidth-Px(width+24)),std::clamp(Px(60),0,viewportHeight-Px(height))};
+  out={embeddedAt.x,embeddedAt.y,Px(width),Px(height),pixels,Px(width),drawn};
+  return true;
+}
+bool EmbeddedInput(int index,UINT msg,WPARAM wp,int x,int y) {
+  if(index<0) {
+    if(!PanelKey(msg,wp)) return false;
+    if(msg==WM_KEYDOWN && !(x&(1L<<30))) {
+      embeddedTouched=true;
+      if(embeddedHidden) {embeddedHidden=false;refresh=0;Redraw();} else Hide();
+    }
+    return true;
+  }
+  Refresh();
+  if(msg==WM_LBUTTONDOWN || msg==WM_MOUSEWHEEL) embeddedTouched=true;
+  Pointer(msg,wp,{Logical(x-embeddedAt.x),Logical(y-embeddedAt.y)});
+  if(msg==WM_LBUTTONUP) dragging=-1;
+  return true;
+}
+}
 } // namespace gamecontrol
+
+extern "C" __declspec(dllexport) bool PreviewOverlayV1(int index,int viewportWidth,int viewportHeight,preview::Overlay* out) {
+  using namespace gamecontrol;
+  return embedded && index==0 && EmbeddedPalette(viewportWidth,viewportHeight,*out);
+}
+extern "C" __declspec(dllexport) bool PreviewOverlayInputV1(int index,unsigned message,std::uintptr_t wParam,int x,int y) {
+  using namespace gamecontrol;
+  return embedded && EmbeddedInput(index,message,wParam,x,y);
+}

@@ -8,6 +8,7 @@
 //   second != 0 for every service type, as the patched jmp to the stores does, and returns g_serviceType like the
 //   original.
 // All three are exported, out-of-line functions with only direct calls (1, 24 and 3), so no call site is missed.
+// Restart-only: LoadExternalSettings runs once at startup and the service flags are stored at login, so a live load would silently not apply them.
 #include "RoPlugin.h"
 
 #include "Client/Session/Session.h"

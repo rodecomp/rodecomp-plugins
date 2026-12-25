@@ -43,5 +43,9 @@ RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Camera"; }
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  freeCamera = true;
   return ro::Hook(host, &CSession::IsIndoorMapName, &SessionHook::IsIndoorMapNameDetour, g_isIndoorMapName, kName);
 }
+
+// Only the hook, which the host removes. The camera mode it chose is the game's to reset on the next map.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}

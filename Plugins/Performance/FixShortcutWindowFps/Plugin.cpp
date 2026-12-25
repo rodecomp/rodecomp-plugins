@@ -247,7 +247,15 @@ namespace {
   };
 }
 
+// Only the hooks remain: without them the game invalidates both bars every frame again. The signatures are forgotten.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_main = Painted{};
+  g_quick = Painted{};
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_main = Painted{};
+  g_quick = Painted{};
   return ro::HookVirtual<&UIShortCutWnd::OnProcess>(host, &ShortcutHook::OnProcessDetour, g_onProcess, kName) &&
          ro::HookVirtual<&UIShortCutWnd::Paint>(host, &ShortcutHook::PaintDetour, g_paint, kName) &&
          ro::HookVirtual<&UIQuickSlotWnd::OnProcess>(host, &QuickSlotHook::OnProcessDetour, g_quickOnProcess, kName) &&

@@ -1,8 +1,13 @@
 name = "FixCameraShakeFps"
 category = "Performance"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Keeps camera shake at a consistent speed as your frame rate changes. Respects the game's screen shake setting. Use /optimize off to compare."
 libs = ["winmm.lib"]
+
+[[preview]]
+type = "live"
+scene = "torch"
 
 [dependencies]
 OptimizeSwitch = "^2.0.0"

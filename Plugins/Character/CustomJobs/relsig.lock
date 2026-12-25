@@ -13,7 +13,7 @@ _lua_tointeger 3f3c19caa5127eda
 _lua_tolstring f73b14ff9a8775aa
 _lua_tonumber 7e29dc9defc247d5
 _lua_type b3019664bd51d904
-# source 7da897ee149b688a
+# source c59657e8dae8ad15
 @ ??$?0$$QAI$$Z$$V@?$pair@$$CBIPBD@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAI@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$_Tree_node@HPAX@std@@@std@@V?$_Tree_val@U?$_Tree_simple_types@H@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z bc64e68c235b440f
@@ -480,18 +480,19 @@ _lua_type b3019664bd51d904
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 2187c594361b3dab
+@ _RoPlugin_Init e33397611879e350
+@ _RoPlugin_Shutdown 2a0dc4f2b3043a38
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$ForEach@V<lambda_1>@?1??FillNames@?A@@YAXPAUlua_State@@PBDAAV?$map@IPBDU?$less@I@std@@V?$allocator@U?$pair@$$CBIPBD@std@@@2@@std@@@Z@@?A@@YAXPAUlua_State@@PBDV<lambda_1>@?1??FillNames@0@YAX01AAV?$map@IPBDU?$less@I@std@@V?$allocator@U?$pair@$$CBIPBD@std@@@2@@std@@@Z@@Z 00222cbd2fbe42b3
 @ static:??$ForEach@V<lambda_1>@?1??FillSprites@?A@@YAXPAUlua_State@@PBDAAV?$vector@PBDV?$allocator@PBD@std@@@std@@PAV56@@Z@@?A@@YAXPAUlua_State@@PBDV<lambda_1>@?1??FillSprites@0@YAX01AAV?$vector@PBDV?$allocator@PBD@std@@@std@@PAV45@@Z@@Z 524638b5f4ba799b
 @ static:??$ForEach@V<lambda_1>@?1??InitJobNameTable@SessionHook@?A@@QAEXXZ@@?A@@YAXPAUlua_State@@PBDV<lambda_1>@?1??InitJobNameTable@SessionHook@0@QAEXXZ@@Z 1ac5f0d5c0f22355
 @ static:??$ForEach@V<lambda_2>@?1??InitJobNameTable@SessionHook@?A@@QAEXXZ@@?A@@YAXPAUlua_State@@PBDV<lambda_2>@?1??InitJobNameTable@SessionHook@0@QAEXXZ@@Z a11df72cb8c811c9
 @ static:??$ForEach@V<lambda_3>@?1??InitJobNameTable@SessionHook@?A@@QAEXXZ@@?A@@YAXPAUlua_State@@PBDV<lambda_3>@?1??InitJobNameTable@SessionHook@0@QAEXXZ@@Z ece8cb3265898aaf
-@ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@BEMH@ZP8SessionHook@?A@@BEMH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEMH@ZP8SessionHook@?A@@BEMH@ZAAP82@BEMH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@BE_NH@ZP8SessionHook@?A@@BE_NH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BE_NH@ZP8SessionHook@?A@@BE_NH@ZAAP82@BE_NH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CSession@@BE_NH_J@ZP8SessionHook@?A@@BE_NH0@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BE_NH_J@ZP8SessionHook@?A@@BE_NH1@ZAAP82@BE_NH1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8ResourceFailures@@AEXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@ZP8FailuresHook@?A@@AEX00@Z@ro@@YA_NPBURoHostApi@@P8ResourceFailures@@AEXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@1@ZP8FailuresHook@?A@@AEX11@ZAAP82@AEX11@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@BEMH@ZP8SessionHook@?A@@BEMH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEMH@ZP8SessionHook@?A@@BEMH@ZAAP82@BEMH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@BE_NH@ZP8SessionHook@?A@@BE_NH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BE_NH@ZP8SessionHook@?A@@BE_NH@ZAAP82@BE_NH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSession@@BE_NH_J@ZP8SessionHook@?A@@BE_NH0@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BE_NH_J@ZP8SessionHook@?A@@BE_NH1@ZAAP82@BE_NH1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8ResourceFailures@@AEXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@0@ZP8FailuresHook@?A@@AEX00@Z@ro@@YA_NPBURoHostApi@@P8ResourceFailures@@AEXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@1@ZP8FailuresHook@?A@@AEX11@ZAAP82@AEX11@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??0<lambda_1>@?1??FillNames@?A@@YAXPAUlua_State@@PBDAAV?$map@IPBDU?$less@I@std@@V?$allocator@U?$pair@$$CBIPBD@std@@@2@@std@@@Z@QAE@AAPAU3@2@Z bd32e9d837d43420
 @ static:??0<lambda_1>@?1??FillSprites@?A@@YAXPAUlua_State@@PBDAAV?$vector@PBDV?$allocator@PBD@std@@@std@@PAV45@@Z@QAE@AAPAU3@2AAPAV45@@Z 472f5359cc847f70
 @ static:??0<lambda_1>@?1??InitJobNameTable@SessionHook@?A@@QAEXXZ@QAE@AAV?$vector@PBDV?$allocator@PBD@std@@@std@@AAPAUlua_State@@@Z bd32e9d837d43420

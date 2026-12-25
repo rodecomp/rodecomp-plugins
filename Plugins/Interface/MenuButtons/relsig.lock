@@ -14,7 +14,7 @@
 ?SetBitmap@UIBitmapButton@@QAE_NPBDHE@Z 4a03e8b4eedfd93a
 ?SetSize@UIWindow@@QAEXHH@Z 70127c9b5401140a
 ?ToggleWindow@UIMenuIconWnd@@QAE_NH@Z dac5223d36f2765a
-# source 2c5e46a587f1471f
+# source 7c12bed2589ee68a
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHPAVUIButton@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABH$$Z$$V@?$pair@$$CBHPAVUIButton@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@ABH@1@V?$tuple@$$V@1@@Z d5d9a958c60b9a03
@@ -274,6 +274,7 @@
 @ ?capacity@?$vector@HV?$allocator@H@std@@@std@@QBEIXZ ed5631eee1d2f18a
 @ ?category@error_code@std@@QBEABVerror_category@2@XZ 78e4fbf1d9d96d3d
 @ ?category@error_condition@std@@QBEABVerror_category@2@XZ 78e4fbf1d9d96d3d
+@ ?clear@?$vector@HV?$allocator@H@std@@@std@@QAEXXZ c0a7b330d911b8c9
 @ ?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ b6c007cc5d7c60f3
 @ ?copy@?$_Char_traits@DH@std@@SAPADQADQBDI@Z 2f26f7fb0496d803
 @ ?deallocate@?$_Default_allocator_traits@V?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@std@@@std@@SAXAAV?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@2@QAU?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@2@I@Z bd10f4d1fded86ec
@@ -310,10 +311,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 640fd4a057aad1ac
+@ _RoPlugin_Init d9d141ee5e8fcbca
+@ _RoPlugin_Shutdown 127ffc933696c83e
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$HookVirtual@$MP8UIMenuIconWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8MenuHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8MenuHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIMenuIconWnd@@AEH1HHHHH@ZPBD@Z 7ca48d95c56ad059
-@ static:??$HookVirtual@$MP8UIMenuIconWnd@@AEXHH@Z1??_91@$BDM@AEP8MenuHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8MenuHook@?A@@AEXHH@ZAAP8UIMenuIconWnd@@AEXHH@ZPBD@Z 6202d3aff6c1690f
+@ static:??$HookVirtual@$MP8UIMenuIconWnd@@AEHPAVUIWindow@@HHHHH@Z1??_91@$BJE@AEP8MenuHook@?A@@AEH0HHHHH@Z@ro@@YA_NPBURoHostApi@@P8MenuHook@?A@@AEHPAVUIWindow@@HHHHH@ZAAP8UIMenuIconWnd@@AEH1HHHHH@ZPBD@Z 6069d49753e125ea
+@ static:??$HookVirtual@$MP8UIMenuIconWnd@@AEXHH@Z1??_91@$BDM@AEP8MenuHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8MenuHook@?A@@AEXHH@ZAAP8UIMenuIconWnd@@AEXHH@ZPBD@Z da4eb170d0b92e29
 @ static:??$_Destroy_range@V?$allocator@UCustom@?A@@@std@@@std@@YAXPAUCustom@?A@@QAU12@AAV?$allocator@UCustom@?A@@@0@@Z 562ee9fb0afd1b22
 @ static:??$_Emplace_back@UCustom@?A@@@?$_Uninitialized_backout_al@V?$allocator@UCustom@?A@@@std@@@std@@QAEX$$QAUCustom@?A@@@Z 71199207d8b19555
 @ static:??$_Emplace_back_with_unused_capacity@UCustom@?A@@@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@AAE?A_T$$QAUCustom@?A@@@Z e27a5d1da8a3e35d
@@ -365,6 +367,7 @@
 @ static:?_Xlength@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@CAXXZ c78d1c8577f87c55
 @ static:?allocate@?$allocator@UCustom@?A@@@std@@QAEPAUCustom@?A@@I@Z 4265e1126db25731
 @ static:?capacity@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@QBEIXZ 37c913f865c289a4
+@ static:?clear@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@QAEXXZ d72565150794f379
 @ static:?deallocate@?$allocator@UCustom@?A@@@std@@QAEXQAUCustom@?A@@I@Z ed7d1d3aa94e9a50
 @ static:?empty@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@QBE_NXZ f646931cca4daa52
 @ static:?max_size@?$_Default_allocator_traits@V?$allocator@UCustom@?A@@@std@@@std@@SAIABV?$allocator@UCustom@?A@@@2@@Z 120f5e3965395ae7
@@ -428,11 +431,13 @@
 @ static:__ehhandler$?_Tidy@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@AAEXXZ 77545734d5aeeb2c
 @ static:__ehhandler$?_Tidy_deallocate@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 2a69b55f23d4da86
 @ static:__ehhandler$?_Tidy_init@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 181c3af07ec6dfac
+@ static:__ehhandler$?clear@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@QAEXXZ 77545734d5aeeb2c
 @ static:__ehhandler$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ 7c89924b3103d654
 @ static:__ehhandler$?message@conv_error_category_impl@detail@jsoncons@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z 32bae3fe61cd8606
 @ static:__ehhandler$?push_back@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@QAEX$$QAUCustom@?A@@@Z c049d860f203cc6c
 @ static:__ehhandler$?substr@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBE?AV12@II@Z 5266eeabeb365501
 @ static:__ehhandler$_RoPlugin_Init d9f0d0153011be5c
+@ static:__ehhandler$_RoPlugin_Shutdown 5913dbd9ea0e39dc
 @ static:__unwindfunclet$??$?0ABUpiecewise_construct_t@std@@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@?$_Tree_temp_node@V?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@1@PAU?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@1@ABUpiecewise_construct_t@1@$$QAV?$tuple@$$QAH@1@$$QAV?$tuple@$$V@1@@Z$0 4212dd0ca7f085e2
 @ static:__unwindfunclet$??$?0ABUpiecewise_construct_t@std@@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@?$_Tree_temp_node@V?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@1@PAU?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@1@ABUpiecewise_construct_t@1@$$QAV?$tuple@$$QAH@1@$$QAV?$tuple@$$V@1@@Z$1 4212dd0ca7f085e2
 @ static:__unwindfunclet$??$?0ABUpiecewise_construct_t@std@@V?$tuple@ABH@1@V?$tuple@$$V@1@@?$_Tree_temp_node@V?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@std@@@1@PAU?$_Tree_node@U?$pair@$$CBHPAVUIButton@@@std@@PAX@1@ABUpiecewise_construct_t@1@$$QAV?$tuple@ABH@1@$$QAV?$tuple@$$V@1@@Z$0 4212dd0ca7f085e2
@@ -512,6 +517,7 @@
 @ static:__unwindfunclet$?_Change_array@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@AAEXQAUCustom@?A@@II@Z$0 d91c0f65a0413a41
 @ static:__unwindfunclet$?_Destroy@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@AAEXPAUCustom@?A@@0@Z$0 a9424b4aca017671
 @ static:__unwindfunclet$?_Tidy@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@AAEXXZ$0 77545734d5aeeb2c
+@ static:__unwindfunclet$?clear@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@QAEXXZ$0 77545734d5aeeb2c
 @ static:__unwindfunclet$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ$0 7c89924b3103d654
 @ static:__unwindfunclet$?message@conv_error_category_impl@detail@jsoncons@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z$0 32bae3fe61cd8606
 @ static:__unwindfunclet$?push_back@?$vector@UCustom@?A@@V?$allocator@UCustom@?A@@@std@@@std@@QAEX$$QAUCustom@?A@@@Z$1 c049d860f203cc6c
@@ -524,3 +530,4 @@
 @ static:__unwindfunclet$_RoPlugin_Init$4 d9f0d0153011be5c
 @ static:__unwindfunclet$_RoPlugin_Init$5 d9f0d0153011be5c
 @ static:__unwindfunclet$_RoPlugin_Init$6 d9f0d0153011be5c
+@ static:__unwindfunclet$_RoPlugin_Shutdown$0 5913dbd9ea0e39dc

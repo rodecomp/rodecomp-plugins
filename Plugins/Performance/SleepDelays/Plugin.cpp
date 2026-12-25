@@ -4,6 +4,8 @@
 // itself and maps those two values for callers inside the exe only; every other caller and value passes through.
 // Installed only when a delay differs from the game's (0 and 1); the defaults (0 and 0) do.
 // SleepDelays_SetActive(false) gives the game's own delays back until it is set true again.
+// Restart-only: the game's own threads (the Themida watch thread, sound fades) are always sleeping inside its
+// kernel32!Sleep detour, so the DLL can never be freed under them.
 #include "RoPlugin.h"
 #include "SleepDelaysApi.h"
 

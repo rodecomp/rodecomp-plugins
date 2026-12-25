@@ -1,0 +1,36 @@
+name = "CombatImpact"
+category = "Graphics"
+version = "1.1.0"
+unload = "live"
+description = "Adds sparks and ripples to hits and shimmering air around spells. All effects are on by default."
+
+[[preview]]
+type = "live"
+scene = "combat"
+
+[dependencies]
+RenderLayer = "^0.8.12"
+GraphicsCore = "^1.10.0"
+
+[vendor]
+includes = ["ThirdParty/reshade/include"]
+
+[settings.Sparks]
+type = "bool"
+label = "Hit sparks"
+default = true
+
+[settings.Critical]
+type = "bool"
+label = "Gold flash on critical hits"
+default = true
+
+[settings.Shockwaves]
+type = "bool"
+label = "Expanding ripples on impact"
+default = true
+
+[settings.SpellDistortion]
+type = "bool"
+label = "Heat haze and magic shimmer"
+default = true

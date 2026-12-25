@@ -7,7 +7,7 @@
 ?LoadAliases@ResourceMgr@@QAEXH@Z 0347fcc1f4b9cd26
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?UnloadAll@ResourceMgr@@QAEXXZ 149c841c8b320ac6
-# source 4e49220323dcef4c
+# source d15f1769e8444660
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAPAVCRes@@$0A@@?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVCRes@@@std@@QAE@AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@AAPAVCRes@@@Z 2a7c348393d2dded
 @ ??$?0AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAPAVCRes@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVCRes@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVCRes@@@std@@PAX@std@@@1@AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@AAPAVCRes@@@Z 26187398da087908
@@ -285,14 +285,15 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 4f3024d93511d50f
+@ _RoPlugin_Init f49cbacda344d47b
+@ _RoPlugin_Shutdown 0ec1fca8cd3b4878
 @ _ceilf 3f7ca043c092eda6
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8ResourceMgr@@AEPAVCRes@@PBD@ZP80?A@@AEPAV2@0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8Hook@?A@@AEPAV3@1@ZAAP82@AEPAV3@1@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8ResourceMgr@@AEXH@ZP80?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXH@ZP8Hook@?A@@AEXH@ZAAP82@AEXH@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8ResourceMgr@@AEXPAVCRes@@@ZP80?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXPAVCRes@@@ZP8Hook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8ResourceMgr@@AEXPBD@ZP80?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXPBD@ZP8Hook@?A@@AEX1@ZAAP82@AEX1@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8ResourceMgr@@AEXXZP80?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXXZP8Hook@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8ResourceMgr@@AEPAVCRes@@PBD@ZP80?A@@AEPAV2@0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEPAVCRes@@PBD@ZP8Hook@?A@@AEPAV3@1@ZAAP82@AEPAV3@1@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8ResourceMgr@@AEXH@ZP80?A@@AEXH@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXH@ZP8Hook@?A@@AEXH@ZAAP82@AEXH@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8ResourceMgr@@AEXPAVCRes@@@ZP80?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXPAVCRes@@@ZP8Hook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8ResourceMgr@@AEXPBD@ZP80?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXPBD@ZP8Hook@?A@@AEX1@ZAAP82@AEX1@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8ResourceMgr@@AEXXZP80?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8ResourceMgr@@AEXXZP8Hook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:??__Eg_found@?A@@YAXXZ f26a018f77f8d5a1
 @ static:??__Eg_key@?A@@YAXXZ 86dff6108c88c04f
@@ -306,6 +307,7 @@
 @ static:?LoadDetour@Hook@?A@@QAEPAVCRes@@PBD@Z 5520245a8ba4ca62
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?RemoveDetour@Hook@?A@@QAEXPAVCRes@@@Z 7a8cf2c0b6be1c70
+@ static:?ResetCache@?A@@YAXXZ 0ec1fca8cd3b4878
 @ static:?UnloadAllDetour@Hook@?A@@QAEXXZ aa1f1b3bcc51b612
 @ static:__ehhandler$??$?0AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAPAVCRes@@$0A@@?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVCRes@@@std@@QAE@AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@AAPAVCRes@@@Z d3c49b5b96b89c15
 @ static:__ehhandler$??$?0AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAPAVCRes@@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVCRes@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVCRes@@@std@@PAX@std@@@1@AAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@AAPAVCRes@@@Z 1e97d81422a16358

@@ -5,16 +5,16 @@
 ??0RenderTriangleVertex@@QAE@XZ 580340342cb81ab8
 ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 ?LaunchEffectPrim@CRagEffect@@QAEPAUCEffectPrim@@HUvector3d@@@Z 14ed3246da442a56
-# source 210ceff5d6a76d25
+# source 0228a38f79774290
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6GXPAXII0@Z@ro@@YAPAXP6GXPAXII0@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CRagEffect@@AEPAU1@XZ@ro@@YAPAXP8CRagEffect@@AEPAU1@XZ@Z 93e56a5b52f24625
 @ ??$Address@P8CRagEffect@@AEPAUCEffectPrim@@HUvector3d@@@Z@ro@@YAPAXP8CRagEffect@@AEPAUCEffectPrim@@HUvector3d@@@Z@Z 93e56a5b52f24625
-@ ??$HookNamed@P6GXPAXII0@ZP6GX0II0@Z@ro@@YA_NPBURoHostApi@@PBDP6GXPAXII2@ZAAP6GX2II2@Z1@Z 8e91c3d762e32e15
-@ ??$HookSystem@P6AIPAX@Z@ro@@YA_NPBURoHostApi@@PBD1P6AIPAX@ZAAP6AI2@Z1@Z ed9e1f6c71a7d4e0
-@ ??$HookSystem@P6APAXI@Z@ro@@YA_NPBURoHostApi@@PBD1P6APAXI@ZAAP6APAXI@Z1@Z ed9e1f6c71a7d4e0
-@ ??$HookSystem@P6APAXPAXI@Z@ro@@YA_NPBURoHostApi@@PBD1P6APAXPAXI@ZAAP6APAX2I@Z1@Z ed9e1f6c71a7d4e0
-@ ??$HookSystem@P6AXPAX@Z@ro@@YA_NPBURoHostApi@@PBD1P6AXPAX@ZAAP6AX2@Z1@Z ed9e1f6c71a7d4e0
+@ ??$HookNamed@P6GXPAXII0@ZP6GX0II0@Z@ro@@YA_NPBURoHostApi@@PBDP6GXPAXII2@ZAAP6GX2II2@Z1@Z d263a105de40af88
+@ ??$HookSystem@P6AIPAX@Z@ro@@YA_NPBURoHostApi@@PBD1P6AIPAX@ZAAP6AI2@Z1@Z b5a9ade5dc7d39bd
+@ ??$HookSystem@P6APAXI@Z@ro@@YA_NPBURoHostApi@@PBD1P6APAXI@ZAAP6APAXI@Z1@Z b5a9ade5dc7d39bd
+@ ??$HookSystem@P6APAXPAXI@Z@ro@@YA_NPBURoHostApi@@PBD1P6APAXPAXI@ZAAP6APAX2I@Z1@Z b5a9ade5dc7d39bd
+@ ??$HookSystem@P6AXPAX@Z@ro@@YA_NPBURoHostApi@@PBD1P6AXPAX@ZAAP6AX2@Z1@Z b5a9ade5dc7d39bd
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -120,10 +120,10 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 14ba676a056b07e7
+@ _RoPlugin_Init f7dc17a0f174c46d
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CRagEffect@@AEPAUCEffectPrim@@HUvector3d@@@ZP8LaunchHook@?A@@AEPAU2@H0@Z@ro@@YA_NPBURoHostApi@@P8CRagEffect@@AEPAUCEffectPrim@@HUvector3d@@@ZP8LaunchHook@?A@@AEPAU3@H1@ZAAP82@AEPAU3@H1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookNamed@P8CRagEffect@@AEPAU1@XZP8RagEffectHook@?A@@AEPAU1@XZ@ro@@YA_NPBURoHostApi@@PBDP8RagEffectHook@?A@@AEPAUCRagEffect@@XZAAP84@AEPAU4@XZ1@Z 8e91c3d762e32e15
+@ static:??$Hook@P8CRagEffect@@AEPAUCEffectPrim@@HUvector3d@@@ZP8LaunchHook@?A@@AEPAU2@H0@Z@ro@@YA_NPBURoHostApi@@P8CRagEffect@@AEPAUCEffectPrim@@HUvector3d@@@ZP8LaunchHook@?A@@AEPAU3@H1@ZAAP82@AEPAU3@H1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookNamed@P8CRagEffect@@AEPAU1@XZP8RagEffectHook@?A@@AEPAU1@XZ@ro@@YA_NPBURoHostApi@@PBDP8RagEffectHook@?A@@AEPAUCRagEffect@@XZAAP84@AEPAU4@XZ1@Z d263a105de40af88
 @ static:??0VertexTemplate@?A@@QAE@XZ c2d837c973127d37
 @ static:??R<lambda_1>@?1??CtorDetour@RagEffectHook@?A@@QAEPAUCRagEffect@@XZ@QBE@XZ dccb7fbfcff426af
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221

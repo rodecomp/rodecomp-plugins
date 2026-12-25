@@ -57,6 +57,8 @@ namespace perf {
     std::vector<Range> g_code;  // the loaded modules, sorted; the monitor thread's own
     std::atomic<int> g_configuredRate;  // the setting, or what the GameControl panel chose since
     std::atomic<int> g_rate;
+    std::atomic<int> g_renderRate{0};
+    std::atomic<int> g_workerRate{0};
     std::atomic<std::uint64_t> g_rateUntil;  // ticks; 0: the setting is in use
     std::atomic<int> g_rateFloor;
     std::atomic<int> g_achieved;
@@ -225,7 +227,7 @@ namespace perf {
     }
 
     // Returns the main-thread samples taken (0 or 1).
-    int SampleThreads(bool others) {
+    int SampleThreads(bool others, bool render, bool customRender, bool worker, bool customWorker) {
       struct Capture {
         DWORD id;
         int count;
@@ -239,7 +241,9 @@ namespace perf {
         if (captured == MaxSampled) {
           break;
         }
-        if (!Sampled(thread) || (!others && thread.id != g_recorder.mainThread)) {
+        const bool isWorker = customWorker && !std::strcmp(thread.name, "RendererDX12 worker");
+        const bool selected = isWorker || (customRender && !std::strcmp(thread.name, "RendererDX12 render"));
+        if (selected ? !(isWorker ? worker : render) || !thread.tib : !Sampled(thread) || (!others && thread.id != g_recorder.mainThread)) {
           continue;
         }
         Capture& capture = captures[captured];
@@ -519,7 +523,7 @@ namespace perf {
       std::uint32_t random = 0x9E3779B9u ^ GetCurrentThreadId();
       int samplesThisSecond = 0;
       int rate = -1;
-      std::uint64_t nextSample = 0, lastOthers = 0;
+      std::uint64_t nextSample = 0, lastOthers = 0, nextRender = 0, nextWorker = 0;
       for (;;) {
         std::uint64_t now = __rdtsc();
         const std::uint64_t until = g_rateUntil.load(std::memory_order_acquire);
@@ -527,6 +531,8 @@ namespace perf {
           std::uint64_t expected = until;
           if (g_rateUntil.compare_exchange_strong(expected, 0)) {
             g_rate.store(g_configuredRate.load(std::memory_order_acquire), std::memory_order_release);
+            g_renderRate.store(0);
+            g_workerRate.store(0);
           }
         }
         const int wanted = SampleRate();
@@ -557,7 +563,16 @@ namespace perf {
             if (others) {
               lastOthers = now;
             }
-            samplesThisSecond += SampleThreads(others);
+            const int renderHz = std::min(rate, RenderSampleRate());
+            const bool render = renderHz && now >= nextRender;
+            if (render) {
+              const auto period = TicksOfMicroseconds(1e6 / renderHz);
+              nextRender = std::max(nextRender + period, now);
+            }
+            const int workerHz = std::min(rate, WorkerSampleRate());
+            const bool worker = workerHz && now >= nextWorker;
+            if (worker) nextWorker = std::max(nextWorker + TicksOfMicroseconds(1e6 / workerHz), now);
+            samplesThisSecond += SampleThreads(others, render, renderHz != 0, worker, workerHz != 0);
             // Between half and one and a half periods, so that samples never lock onto anything periodic. The next
             // one is due from when this one was, not from now: the time a capture takes doesn't lower the rate. A
             // sampler that fell behind (the machine was busy) starts again from now rather than catching up.
@@ -608,6 +623,11 @@ namespace perf {
       CloseHandle(thread);
     }
   }
+
+  int RenderSampleRate() { return g_renderRate.load(std::memory_order_relaxed); }
+  int WorkerSampleRate() { return g_workerRate.load(std::memory_order_relaxed); }
+  void SetWorkerSampleRate(int hz) { g_workerRate.store(hz, std::memory_order_relaxed); }
+  void SetRenderSampleRate(int hz) { g_renderRate.store(hz, std::memory_order_relaxed); }
 
   int SampleRate() {
     return std::max(g_rate.load(std::memory_order_acquire), g_rateFloor.load(std::memory_order_acquire));

@@ -38,11 +38,14 @@ namespace trees {
   };
 
   bool InstallTrees(const RoHostApi* host);
+  // RoPlugin_Shutdown, after RenderLayer_RemoveAll: the leaves and crowns gathered are dropped.
+  void UninstallTrees();
   // Trees_Crowns (TreesApi.h).
   unsigned CrownsNow(TreesCrown* out, unsigned most);
 
   // LeafEffect.cpp. False: the draw is left to the game.
   void PrepareLeafEffect();
+  void DrawLeafEdges(const RenderLayerFrame& target, const LeafFrame& frame);
   bool DrawLeaves(const RenderLayerDraw& draw, const LeafFrame& frame, const LeafLook& look);
   void ReleaseLeafEffect(reshade::api::device* device);
 }

@@ -32,6 +32,19 @@ namespace {
   int (UIItemWnd::*g_sendMsg)(UIWindow*, int, std::intptr_t, std::intptr_t, std::intptr_t, std::intptr_t);
   void (CGameMode::*g_receiveSlots)(const unsigned char*);
 
+  // g_session.extraInventorySlots as the game left it before the plugin's last write of a value above 100, and that
+  // value (-1 while the field holds the game's own value).
+  int g_gameSlots;
+  int g_writtenSlots = -1;
+
+  void StoreSlots(int value) {
+    if (g_writtenSlots < 0 || g_session.extraInventorySlots != g_writtenSlots) {
+      g_gameSlots = g_session.extraInventorySlots;
+    }
+    g_session.extraInventorySlots = value;
+    g_writtenSlots = value;
+  }
+
   struct ItemWndHook : UIItemWnd {
     int SendMsgDetour(UIWindow* sender, int message, std::intptr_t a, std::intptr_t b, std::intptr_t c, std::intptr_t d) {
       if (message != UM_RESIZE || a != 7) {
@@ -83,7 +96,7 @@ namespace {
     void ReceiveSlotsDetour(const unsigned char* data) {
       const std::int16_t value = *reinterpret_cast<const std::int16_t*>(data + 2);
       if (value > 100 && value <= g_expandLimit) {
-        g_session.extraInventorySlots = value;
+        StoreSlots(value);
         if (g_windowMgr.itemWnd) {
           static_cast<UIWindow*>(g_windowMgr.itemWnd)->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
         }
@@ -118,11 +131,21 @@ namespace {
       (this->*g_pollNetworkStatus)();
       g_polling = false;
       if (g_loginSlots >= 0) {
-        g_session.extraInventorySlots = static_cast<std::int16_t>(g_loginSlots);
+        StoreSlots(g_loginSlots);
         g_loginSlots = -1;
       }
     }
   };
+}
+
+// The hooks are removed by the host; the inventory window they resized belongs to the game mode. A slot count above 100
+// that the plugin stored and nothing has replaced since goes back to the value the game had kept (it ignores those).
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_writtenSlots >= 0 && g_session.extraInventorySlots == g_writtenSlots) {
+    g_session.extraInventorySlots = g_gameSlots;
+  }
+  g_writtenSlots = -1;
+  g_loginSlots = -1;
 }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

@@ -56,8 +56,11 @@ namespace enhanced {
   void BuildLut(Lut which, const Settings& settings, std::uint32_t* texels) {
     if (which == Lut::Weather) {
       lut::Fill(texels, settings.weatherStrength, [weather = settings.weather](lut::Color c) { return WeatherLook(c, weather); });
+    } else if (const GradeLutBuilder build = g_buildGrade) {
+      build(settings.grade, settings.gradeStrength, texels);
     } else {
-      g_buildGrade(settings.grade, settings.gradeStrength, texels);
+      // The provider has left (GraphicsCore_RemoveAll) while the grade fades out.
+      lut::Fill(texels, 0.0f, [](lut::Color c) { return c; });
     }
   }
 }

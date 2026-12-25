@@ -45,11 +45,14 @@
 // - EmoteCoin: CCashEmotionMgr::Initialize creates g_cashEmotionMgr, whose purchaseItemId (ITEMID_NYANGVINE_FRUIT,
 //   6909) is the item an emote pack costs: UICashEmotionWnd checks the inventory count of it and sends it in
 //   CZ_REQ_BUY_EMOTION_EXPANSION. After Initialize the detour sets it to the setting (NEMO ChangeEmoteCoin).
+// Loaded into a running game, EmoteCoin applies at once and unloading puts the game's item back; the settings that change
+// a window as it is created (AgencyLevels, EnglishArrows) apply to windows opened from then on.
 #include "RoPlugin.h"
 #include "Contents/Actors/GameActor.h"
 #include "Contents/CashEmotion/CashEmotionMgr.h"
 #include "Contents/Items/ItemId.h"
 
+#include "Client/Application/ApplicationWindow.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMessage.h"
 #include "Client/Mode/ModeMgr.h"
@@ -510,14 +513,28 @@ namespace {
 
 namespace {
   int g_emoteCoin;
+  int g_gameEmoteCoin;  // the game's own item; 0 until it is replaced
   bool (*g_initializeEmotions)();
+
+  void SetEmoteCoin() {
+    if (g_cashEmotionMgr != nullptr) {
+      g_gameEmoteCoin = g_cashEmotionMgr->purchaseItemId;
+      g_cashEmotionMgr->purchaseItemId = g_emoteCoin;
+    }
+  }
 
   bool InitializeEmotionsDetour() {
     const bool created = g_initializeEmotions();
-    if (g_cashEmotionMgr != nullptr) {
-      g_cashEmotionMgr->purchaseItemId = g_emoteCoin;
+    if (created) {
+      SetEmoteCoin();
     }
     return created;
+  }
+}
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_gameEmoteCoin != 0 && g_cashEmotionMgr != nullptr) {
+    g_cashEmotionMgr->purchaseItemId = g_gameEmoteCoin;
   }
 }
 
@@ -545,7 +562,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_emoteCoin = static_cast<int>(host->SettingInt(kName, "EmoteCoin"));
   const bool emoteCoin = g_emoteCoin > 0 && g_emoteCoin != ITEMID_NYANGVINE_FRUIT;
 
-  return (g_rodexTax == kClientRodexTax ||
+  const bool hooked =
+         (g_rodexTax == kClientRodexTax ||
           ro::HookVirtual<&UIRodexComposeWnd::Paint>(host, &RodexHook::PaintDetour, g_rodexPaint, kName)) &&
          (g_guildExpLimit == kClientGuildExpLimit ||
           ro::HookVirtual<&UIGuildPositionManageWnd::SendMsg>(host, &GuildPositionHook::SendMsgDetour, g_guildSendMsg, kName)) &&
@@ -575,4 +593,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
            ro::HookVirtual<&CGameActor::SendMsg>(host, &SkillShoutActorHook::SendMsgDetour,
                            g_actorSendMsg, kName))) &&
          (!emoteCoin || ro::Hook(host, &CCashEmotionMgr::Initialize, &InitializeEmotionsDetour, g_initializeEmotions, kName));
+  if (hooked && emoteCoin && hWnd) {  // the game is running: its emotes are loaded
+    SetEmoteCoin();
+  }
+  return hooked;
 }

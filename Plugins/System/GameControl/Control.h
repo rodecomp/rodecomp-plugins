@@ -58,7 +58,11 @@ namespace gamecontrol {
   // Actions.cpp (game thread), for game_wait.
   bool WindowShown(const Json& window);
   unsigned CountActors(CGameMode& game, const std::string& name, const std::string& kind);
-  bool InstallPanel(const RoHostApi* host);
+  // preview: no palette window or Pause/Break key; the manager's preview draws the panel (PreviewOverlayV1).
+  bool InstallPanel(const RoHostApi* host, bool preview);
+  // Loader notification (under the loader lock): a DLL of the plugins folder was loaded or unloaded. `name` is its
+  // file name, `length` characters long.
+  void ClockImageChanged(bool loaded, const wchar_t* name, std::size_t length, const void* base, std::uint32_t size);
   void UpdatePanel(CGameMode* game, ULONGLONG now);
   void LogAction(const char* tool, bool failed, ULONGLONG elapsed);
   // Validate every key against plugins\<plugin>.toml, then replace the file once.

@@ -437,6 +437,8 @@ mod tests {
                     category: "T".to_owned(),
                     version: Version::parse(version).unwrap(),
                     description: String::new(),
+                    previews: Vec::new(),
+                    live: false,
                     depends,
                     conflicts: Vec::new(),
                     settings: Vec::new(),

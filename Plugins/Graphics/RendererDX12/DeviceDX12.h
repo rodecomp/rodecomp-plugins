@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 
 #include "PsoCacheDX12.h"
+#include "FrameProfile.h"
 #include "RendererDX12Api.h"
 #include "../RendererCore/RenderDevice.h"
 #include "../RendererCore/FastDraw.h"
@@ -59,6 +60,7 @@ public:
   // nullptr: the scene (the game's back buffer, with depth); otherwise a render-target texture, without depth.
   RENDERERDX12_API void SetRenderTarget(GpuResource* target);
   void Clear(bool color, bool depth, DWORD argb);
+  bool OpaqueCache(unsigned long long revision, unsigned mode, bool store);
 
   // DrawPrimitiveUP / DrawIndexedPrimitiveUP with the current state.
   RENDERERDX12_API void Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride,
@@ -131,6 +133,11 @@ public:
   bool Stats(RendererDX12Stats& out);
   // The last full second of RendererDX12_GetTelemetry (always counted); writes at most out.size bytes.
   bool Telemetry(RendererDX12Telemetry& out);
+  unsigned ReadProfiles(DxFrameProfile* out, unsigned count);
+  void NoteShadow(bool hit);
+  using Restore = bool (*)(const RendererDX12WorldContext&, SIZE_T, SIZE_T);
+  Restore restoreOpaque = nullptr;
+  SIZE_T ExchangeScene(RendererDX12WorldContext& context);
   bool Counting() const { return m_counts != nullptr; }
   // A depth sort of `entries` that took `ticks` (QueryPerformanceCounter), for the statistics.
   void CountSort(std::size_t entries, LONGLONG ticks) {
@@ -187,7 +194,7 @@ private:
   // The index of `texture` in the bindless table: its persistent shader-visible descriptor, written with its view.
   UINT FrameSlot(const DX12Texture& texture);
   // Records `constants` as root parameter 0 unless they are what is bound already.
-  void BindConstants(const DrawConstants& constants);
+  void BindConstants(const DrawConstants& constants, unsigned filter);
   bool m_fastReady = false;
   // fastEnabled, RENDERERDX12_FAST is not 0 and resource binding tier 2 or better: the root signature then has the
   // draw's texture indices (parameter 2) and the bindless table (parameter 3), shared with the device's own draws.
@@ -248,7 +255,7 @@ private:
     UINT frames;
   };
   struct GpuTimer {
-    static constexpr UINT maxMarks = 48;  // optional effects plus the reserved end timestamp
+    static constexpr UINT maxMarks = DxFrameProfile::maxMarks;
     ComPtr<ID3D12QueryHeap> heap;
     ComPtr<ID3D12Resource> readback;  // FrameCount * maxMarks timestamps
     const char* names[FrameCount][maxMarks] = {};
@@ -265,6 +272,21 @@ private:
     double createMs = 0;  // CPU time creating new textures
   };
   std::unique_ptr<GpuTimer> m_gpuTimer;
+  struct ProfileHistory {
+    DxFrameProfile pending[FrameCount]{};
+    UINT64 gpuOrigin = 0, cpuOrigin = 0;
+    LARGE_INTEGER hz{};
+    double ticksPerGpu = 0;
+    LARGE_INTEGER dequeued{};
+    unsigned executions = 0, chunks = 0;
+    LONGLONG replayTicks = 0, executeTicks = 0;
+    LARGE_INTEGER published[4]{};  // packet queue bounds producer lead to two frames
+    bool replay[4]{};
+    DxFrameProfile frames[DxFrameProfile::capacity]{};
+    unsigned next = 0, used = 0;
+    SRWLOCK lock = SRWLOCK_INIT;
+  };
+  std::unique_ptr<ProfileHistory> m_profiles;
   void CollectGpuTimes(UINT frame);
   // The frame's last timestamp, in the slot Mark leaves free for it.
   void MarkFrameEnd(const char* point);
@@ -316,6 +338,25 @@ public:
 
 private:
   DrawConstants m_boundConstants = {};
+  unsigned m_magnification = 0;
+  SpriteScaler m_spriteScaler = SpriteScaler::Sharp;
+  struct ScaledPage {
+    DX12Texture image;
+    UINT64 lastFrame = 0;
+    bool dirty = true;
+  };
+  std::unordered_map<UINT, ScaledPage> m_scaledPages;
+  UINT64 m_scaledBytes = 0, m_scaleFrame = 0;
+  DX12Texture m_scaleWork[3];
+  enum ScalePass { Corners, Xbr, Metric, Strength, Junctions, Tags, Output, PassCount };
+  ComPtr<ID3D12PipelineState> m_scalePso[PassCount];
+  bool m_scaleFailed = false;
+  bool PrepareScaler();
+  void BeginScaling();
+  void InvalidateScale(const DX12Texture& source);
+  DX12Texture* ScaledSprite(DX12Texture& source);
+  void ScaleDraw(ScalePass pass, DX12Texture& input, DX12Texture& aux, DX12Texture& output, UINT w, UINT h);
+  unsigned m_boundFilter = 0;
   bool m_constantsBound = false;
   std::uint32_t m_lastPipelineKey = ~0u;
   ID3D12PipelineState* m_lastPipeline = nullptr;
@@ -360,7 +401,6 @@ private:
     Replay,  // replay `chunk` into `list`
     Begin,   // reset `list` on `allocator`
     Close,   // close `list` and queue it for the frame's execution
-    Append,  // queue `list`, closed on the main thread, for the frame's execution
     Submit,  // close `list` (if any), execute the queued lists, signal `fence`, and present with `present`
   };
   struct Job {
@@ -370,24 +410,29 @@ private:
     ID3D12CommandAllocator* allocator;
     UINT64 fence;
     bool present;
+    DxFrameProfile* profile = nullptr;
+    bool groupable = false;
+    bool deferSignal = false;
+    ID3D12GraphicsCommandList* callback = nullptr;  // already closed, precedes Begin or Submit
   };
   void PublishJob(const Job& job);
   // A closed list from `pool` (made on m_spareAllocator when the pool is short), counting it in `used`.
   ID3D12GraphicsCommandList* NextList(std::vector<ComPtr<ID3D12GraphicsCommandList>>& pool, UINT& used);
-  void BeginGameList();
+  void BeginGameList(ID3D12GraphicsCommandList* callback);
   void OpenCallbackList();
-  void CloseCallbackList();
+  ID3D12GraphicsCommandList* CloseCallbackList();
   ComPtr<ID3D12CommandAllocator> m_spareAllocator;  // only lists are created on it, closed at once
   void ExecutePending(ID3D12CommandList* list);
-  bool m_callbackOpen = false;  // m_list is a callback list: nothing of the game's was recorded since the callback
+  bool m_callbackOpen = false;  // m_list belongs to the callback allocator
   class DirectScope;
   template <class Op>
   void Record(const Op& op);
   OpChunk* TakeChunk();
+  OpChunk* DetachChunk();
   void Publish();
   void WaitIdle();
   void Drain();
-  void RunJob(const Job& job);
+  void RunJob(const Job& job, DxFrameProfile* previous);
   // A failure the worker met (closing, signalling, presenting) reported as a device loss, on the main thread.
   bool CheckWorker();
   struct Packet {
@@ -401,12 +446,14 @@ private:
   unsigned m_packetHead = 0;
   // Auto-reset events SyncCall waits on, reused (under m_packetLock); several threads may SyncCall at once.
   std::vector<HANDLE> m_syncEvents;
-  UINT m_inFlight = 0;                   // handed over and not finished (under m_packetLock)
+  UINT m_inFlight = 0;  // under m_packetLock
   unsigned m_drawnFrames = 0;            // frames drawn: sequences below it are finished (under m_packetLock)
   bool m_renderStop = false;             // (under m_packetLock)
   SRWLOCK m_packetLock = SRWLOCK_INIT;
   CONDITION_VARIABLE m_packetWake = CONDITION_VARIABLE_INIT;  // a packet was handed over, or stop
   CONDITION_VARIABLE m_packetDone = CONDITION_VARIABLE_INIT;  // m_inFlight went down
+  CONDITION_VARIABLE m_drawDone = CONDITION_VARIABLE_INIT;    // m_drawnFrames advanced
+  unsigned m_drawWaiters = 0;
   HANDLE m_renderThread = nullptr;
   DWORD m_renderThreadId = 0;
   // The CTexture -> GPU side map ResolveTexture reads with the render thread: kept on the recording thread always, so
@@ -415,6 +462,7 @@ private:
   static DWORD WINAPI RenderThreadMain(void* self);
   void RenderLoop();
   void FlushPending();
+  void ExecuteLists(UINT count, ID3D12CommandList** lists);
   volatile bool m_earlySubmit = true;
   int m_earlySubmitForced = -1;
   // Per-frame driver counters for RendererCore_ReportDriver (RendererCore/FrameStats.h), found by GetProcAddress.
@@ -454,15 +502,24 @@ private:
   SRWLOCK m_queueLock = SRWLOCK_INIT;
   CONDITION_VARIABLE m_queueWake = CONDITION_VARIABLE_INIT;  // a chunk was published, or stop
   CONDITION_VARIABLE m_idleWake = CONDITION_VARIABLE_INIT;   // m_outstanding reached 0
-  UINT m_outstanding = 0;              // published chunks the worker has not finished (under m_queueLock)
+  UINT m_outstanding = 0;  // under m_queueLock
+  bool m_workerSleeping = false;  // protected by m_queueLock
+  UINT m_submissionWaiters = 0, m_idleWaiters = 0;  // protected by m_queueLock
   UINT64 m_submittedFence = 0;         // the last fence value the worker signalled on the queue (under m_queueLock)
-  void WaitSubmitted(UINT64 value);
+  bool WaitSubmitted(UINT64 value);
   bool m_stop = false;                 // (under m_queueLock)
   HRESULT m_workerError = S_OK;        // the first failure of the worker (under m_queueLock); it then runs nothing more
   const char* m_workerWhere = nullptr;
   volatile LONGLONG m_presentTicks = 0;  // CPU time inside the swap chain's Present, on the worker
   UINT m_backBuffer = 0;               // the swap chain's back buffer the next Present shows
   HANDLE m_worker = nullptr;
+  HANDLE m_presenter = nullptr;
+  UINT64 m_lastFlip = 0;
+  CONDITION_VARIABLE m_presentWake = CONDITION_VARIABLE_INIT;
+  UINT64 m_presentFence = 0; // nonzero until Present returns, protected by m_queueLock
+  bool m_stopPresenter = false;
+  static DWORD WINAPI PresenterMain(void* self);
+  HRESULT PresentBuffer(UINT64 fence);
   bool m_direct = false;               // the main thread owns m_list: ops are recorded at once
 
   ComPtr<IDXGIFactory4> m_factory;
@@ -478,6 +535,7 @@ private:
 
   DX12Texture m_backBuffers[FrameCount];
   DX12Texture m_scene;
+  DX12Texture m_postScene;
   // Direct swapchain rendering (RENDERERDX12_DIRECT=0 turns it off): a frame without callbacks that read the scene draws
   // straight into the current back buffer, which has an RTV of its own, and Present skips the scene copy. Decided per
   // frame (BeginSceneFrame); a request that needs the scene texture mid-frame demotes it (DemoteDirect).
@@ -495,6 +553,23 @@ private:
   // drawn into the back buffer so far is copied into m_scene first (not needed when m_scene is overwritten whole).
   void DemoteDirect(bool preserve = true);
   DX12Texture m_depth;
+  struct OpaqueSnapshot {
+    DX12Texture colour, depth;
+    unsigned long long revision = 0;
+    unsigned mode = 0, clear = 0;
+    DWORD fog[6] = {};
+    bool unavailable = false;
+    unsigned long long observed = 0;
+    unsigned modeKey = 0, trials = 0, eligible = 0;
+    double challenger = 0;
+    UINT64 baseline = 0, nextTrial = 0;
+    ULONGLONG started = 0;
+    double incumbent = 0;
+    bool preferRestore = true, restore = true;
+  } m_opaque;
+  UINT64 m_retiredFrames = 0;
+  bool m_sceneCleared = false, m_storeOpaque = false;
+  DWORD m_clearColour = 0;
   DX12Texture m_white;
   DX12Texture* m_target = nullptr;
 

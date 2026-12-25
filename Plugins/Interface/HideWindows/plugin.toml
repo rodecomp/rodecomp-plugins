@@ -1,7 +1,12 @@
 name = "HideWindows"
 category = "Interface"
-version = "1.0.0"
+version = "1.1.0"
+unload = "live"
 description = "Never creates chosen in-game windows: the World View map and any window by ID."
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.HideWorldView]
 type = "bool"

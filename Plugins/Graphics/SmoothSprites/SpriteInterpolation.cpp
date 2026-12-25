@@ -25,6 +25,11 @@
 // stances) keeps the game's frame. Whether the body has an in-between is asked once per character, not per layer.
 // In-betweens are kept per sprite and action until either is unloaded (CSprRes::Unload, CActRes::Unload, hooked): a
 // new resource at a freed address never shows an old one's images.
+// The game's sprite atlas caches a texture per image address (SpriteAtlas::Find, an entry kept until its page goes
+// g_resourceReuseDelay without use). A released in-between's memory must not hold a new in-between while the atlas
+// can still find the old address, or the new one is drawn with the old texture: another frame, so the animation jumps.
+// The atlas has no per-image removal a plugin can call, so released pairs wait (Retire) until the atlas has expired
+// every entry that could point at them, and only then are freed.
 #include "SpriteInterpolation.h"
 
 #include "GraphicsCoreApi.h"
@@ -42,6 +47,7 @@
 #include "Contents/Sprites/SpriteLayerDrawing.h"
 #include "Contents/Sprites/SpriteLayerOrder.h"
 #include "Render/Renderer.h"
+#include "Resource/ResourceMgr.h"
 #include "Resource/Sprites/ActionResource.h"
 #include "Resource/Sprites/SpriteResource.h"
 
@@ -89,6 +95,31 @@ namespace enhanced {
     };
 
     std::unordered_map<Key, std::unique_ptr<Pair>, KeyHash> g_pairs;
+
+    // Released pairs, with the time they were last drawable: freed once the atlas has had time to expire them.
+    struct Retired {
+      std::unique_ptr<Pair> pair;
+      DWORD since;
+    };
+    std::vector<Retired> g_retired;
+
+    // Frees retired pairs the atlas can no longer find: a page whose image went unused for g_resourceReuseDelay is
+    // expired by the next SpriteAtlas::ClearExpired, so twice that is safely past it.
+    void FreeRetired() {
+      const DWORD now = timeGetTime();
+      std::erase_if(g_retired, [now](const Retired& retired) { return now - retired.since > 2 * g_resourceReuseDelay; });
+    }
+
+    // Releases the pairs `doomed` selects: no longer shown, but kept in memory until FreeRetired.
+    template <class Doomed>
+    void Retire(Doomed doomed) {
+      const DWORD now = timeGetTime();
+      for (auto it = g_pairs.begin(); it != g_pairs.end();) {
+        if (!doomed(it->first)) { ++it; continue; }
+        if (it->second->valid) g_retired.push_back({std::move(it->second), now});
+        it = g_pairs.erase(it);
+      }
+    }
 
     unsigned g_frame;
     int g_builtThisFrame;
@@ -173,6 +204,7 @@ namespace enhanced {
           g_builtThisFrame = 0;
         }
         if (g_builtThisFrame >= kBuildsPerFrame) return nullptr;
+        if (g_builtThisFrame == 0) FreeRetired();
         ++g_builtThisFrame;
         found = g_pairs.emplace(key, Build(sprite, *from, *to)).first;
       }
@@ -245,15 +277,22 @@ namespace enhanced {
       // the clock: checked first, as the clock's frame can match it by chance and would give a wrong fraction.
       float position = -1.0f;
       int whole = -1;
-      if (r.motionType == MT_LOOP && r.state == ST_MOVE && actor->isNeverAnimation == 0) {
+      const bool walking = r.motionType == MT_LOOP && r.state == ST_MOVE && actor->isNeverAnimation == 0;
+      if (walking) {
         position = actor->dist * 0.37f * 4.0f / r.speed;
         whole = static_cast<int>(position);
       }
       if (!(position >= 0.0f) || whole % count != r.curMotion) {
         position = static_cast<float>(static_cast<double>(timeGetTime() - r.motionStartTime) / 24.0) / r.speed;
         whole = static_cast<int>(position);
-        // Neither: the frame was set some other way, or the clock moved on since; nothing to add.
-        if (!(position >= 0.0f) || whole % count != r.curMotion) return -1;
+        if (!(position >= 0.0f)) return -1;
+        if (whole % count != r.curMotion) {
+          // The clock passed into the next frame after ProcessMotion chose this one: stay on the last in-between.
+          // Showing the frame itself would step the animation back for one image.
+          if (walking || whole == 0 || (whole - 1) % count != r.curMotion) return -1;  // set some other way
+          position = std::nextafter(static_cast<float>(whole), 0.0f);
+          --whole;
+        }
       }
       fraction = position - static_cast<float>(whole);
       if (r.curMotion + 1 < count) return r.curMotion + 1;
@@ -456,9 +495,7 @@ namespace enhanced {
       // The sprite's images are about to be deleted: an in-between left in the game's atlas would be looked up by
       // an address that can be reused, so its pairs go with it (the atlas entry expires unused, as any frame's).
       void UnloadDetour() {
-        for (auto it = g_pairs.begin(); it != g_pairs.end();) {
-          it = it->first.sprite == this ? g_pairs.erase(it) : std::next(it);
-        }
+        Retire([this](const Key& key) { return key.sprite == this; });
         (this->*g_unload)();
       }
     };
@@ -467,16 +504,23 @@ namespace enhanced {
       // Same for an action: pairs are keyed by its address and its frames' cells, which a new action there would not
       // share.
       void UnloadDetour() {
-        for (auto it = g_pairs.begin(); it != g_pairs.end();) {
-          it = it->first.action == this ? g_pairs.erase(it) : std::next(it);
-        }
+        Retire([this](const Key& key) { return key.action == this; });
         (this->*g_unloadAction)();
       }
     };
   }
 
+  // Leaving a map (GraphicsCore cleanup): the pairs are retired.
   void ForgetSpriteInterpolation() {
+    Retire([](const Key&) { return true; });
+  }
+
+  // The plugin is unloaded: nothing can wait, so the atlas is emptied, as the game does at every mode change
+  // (CGameMode / CLoginMode), and every in-between freed. Its textures are made again from the game's own images.
+  void ReleaseSpriteInterpolation() {
+    if (g_renderer) g_renderer->atlas.Clear();
     g_pairs.clear();
+    g_retired.clear();
   }
 
   bool InstallSpriteInterpolation(const RoHostApi* host) {

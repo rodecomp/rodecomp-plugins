@@ -2,6 +2,9 @@
 
 #include "GraphicsCoreApi.h"
 
+#include <intrin.h>
+#include <windows.h>
+
 struct RoHostApi;
 
 namespace enhanced {
@@ -65,5 +68,17 @@ namespace enhanced {
   float PersistentSetting(int index);
   void SetSetting(int index, float value);
   bool DefaultSettings();
-  bool SaveSettings();
+  // Writes every changed persistent value, or only `plugin`'s, to its manifest.
+  bool SaveSettings(const char* plugin = nullptr);
+
+  // The DLL holding `address`: register functions pass _ReturnAddress() and remember the registering plugin's module.
+  HMODULE Caller(void* address);
+  // GraphicsCore_RemoveAll, one per file that keeps registrations: drop what `owner` registered.
+  void RemoveSettings(HMODULE owner);    // settings, the gray provider and the weather it set
+  void RemoveWorldFrame(HMODULE owner);  // cleanups, weather and shadows
+  void RemoveWorldSubmit(HMODULE owner);
+  void RemoveSky(HMODULE owner);
+  void RemoveSpells(HMODULE owner);
+  void RemoveWindows(HMODULE owner);     // windows and light pool users
+  void RemovePost(HMODULE owner);
 }

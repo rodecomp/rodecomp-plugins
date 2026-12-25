@@ -1,4 +1,9 @@
 name = "AllowSkillSpam"
 category = "Character"
-version = "1.1.0"
+version = "1.2.0"
+unload = "live"
 description = "Holding down a skill hotkey keeps using the skill, instead of having to press the key again for each use."
+
+[[preview]]
+type = "live"
+scene = "combat"

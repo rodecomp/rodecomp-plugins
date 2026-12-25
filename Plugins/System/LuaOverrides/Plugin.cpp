@@ -41,3 +41,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   Read(host, "LoadAfter", LuaFiles_LoadAfter);
   return true;
 }
+
+// Only LuaFiles rules: remove them. Files already loaded stay in their Lua state until the client reloads it.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { LuaFiles_RemoveAll(); }

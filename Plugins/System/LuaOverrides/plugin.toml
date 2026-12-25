@@ -1,10 +1,14 @@
 name = "LuaOverrides"
 category = "System"
-version = "2.0.0"
+version = "2.1.0"
+unload = "live"
 description = "Loads llchrisll's Lua override files (or your own): replaces some of the client's Lua files and loads others right after the originals they extend. The files themselves are not included."
 
+[[preview]]
+type = "runtime"
+
 [dependencies]
-LuaFiles = "^1.2.0"
+LuaFiles = "^1.3.0"
 
 [settings.Replace]
 type = "list"

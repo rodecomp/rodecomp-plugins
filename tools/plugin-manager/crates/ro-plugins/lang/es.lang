@@ -4,6 +4,98 @@
 # Todos los archivos de idioma tienen las mismas claves (las pruebas lo comprueban); una clave ausente usa en.lang.
 
 # ---- compartidos ----
+preview.title=Vista previa
+preview.image=Imagen
+preview.comparison=Antes / Después
+preview.gallery=Galería
+preview.variants=Variantes
+preview.before=Antes
+preview.after=Después
+preview.previous=Anterior
+preview.next=Siguiente
+preview.close=Cerrar
+preview.reset=Restablecer vista
+preview.pixels=Píxeles reales
+preview.zoom_in=Acercar
+preview.zoom_out=Alejar
+preview.loading=Cargando imagen…
+preview.error=No se pudo cargar {file}: {error}
+preview.mismatch=Las imágenes deben tener las mismas dimensiones.
+preview.missing=No hay imagen para este valor.
+preview.retry=Reintentar
+preview.compare_hint=Arrastra el divisor, haz doble clic para restablecerlo o mantén pulsada Mayús para ver el original.
+
+preview.video=Vídeo
+preview.animated=Comparación animada
+preview.audio=Audio
+preview.benchmark=Rendimiento
+preview.hardware=Equipo
+preview.conditions=Condiciones de prueba
+preview.metric=Métrica
+preview.invalid_benchmark=Datos de rendimiento no válidos (máximo 64 KiB).
+preview.play_original=Reproducir original
+preview.play_modified=Reproducir modificado
+preview.stop=Detener
+preview.play=Reproducir
+preview.pause=Pausar
+preview.loop=Repetir
+preview.video_decoder=Instala FFmpeg (ffmpeg y ffprobe) en PATH y vuelve a intentarlo.
+preview.video_invalid=No se puede decodificar este MP4. Usa un vídeo válido de hasta 1920 × 1920 y 2 073 600 píxeles como máximo.
+
+preview.restart=Reiniciar
+
+preview.rotation=Rotación
+preview.distance=Distancia
+preview.tilt=Inclinación
+
+preview.temporary=Solo vista previa. Los cambios no se guardan.
+preview.refresh=Reiniciar para aplicar
+preview.discard=Descartar cambios
+preview.login=Vista previa del inicio de sesión
+preview.stopping=Deteniendo
+preview.ready=En vivo
+preview.runtime=Última sesión de juego
+preview.settings_read=Ajustes leídos al iniciar
+preview.init=Inicialización
+preview.hooks=Interceptaciones
+preview.replacements=Sustituciones
+preview.runtime_hint=Datos registrados al iniciar el juego. No incluyen cambios sin guardar.
+preview.starting=Iniciando
+
+preview.defaults=Comparar valores predeterminados
+preview.restore=Restaurar cambios
+
+preview.unknown_scene=Escena desconocida: {scene}
+preview.start_error=No se pudo iniciar la vista previa: {error}
+preview.missing_plugin=Complemento de vista previa no válido o ausente: {name}
+preview.control_timeout=Los controles no responden.
+preview.protocol=Comando rechazado. Actualiza el cliente y el gestor a la vez.
+preview.no_log=No hay información de diagnóstico.
+preview.exit=Vista previa detenida ({status}). {reason}
+preview.window_timeout=No hay ventana de juego. Comprueba la instalación de PreviewScene.
+preview.switch_failed=La vista previa no pudo cambiar de plugins sin reiniciarse. Reiniciándola.
+preview.scene_timeout=La escena tardó demasiado en cargar.
+preview.unsupported=Las vistas en vivo requieren Windows y los complementos correspondientes.
+preview.input=No se pudieron activar los controles.
+preview.selection=Selección de complementos no válida.
+preview.path=Selecciona el ejecutable del juego con una ruta absoluta.
+
+preview.lab=Estudio
+preview.meadow=Hierba
+preview.pool=Estanque
+preview.torch=Antorcha
+preview.combat=Combate
+
+preview.scene=Escena
+preview.adjust=Ajustes
+preview.camera=Controles de cámara
+preview.gestures=Arrastra para girar · Botón derecho para mover · Rueda para acercar
+preview.game_controls=Haz clic en la escena para usar el ratón y las teclas del juego
+preview.look_controls=Haz clic para mirar alrededor · Esc para soltar el ratón
+
+preview.prewarm=Vistas previas automáticas en vivo
+preview.prewarm_hint=Muestra el complemento seleccionado en el cliente tras una breve pausa. Desactiva esta opción para ver solo contenido estático.
+
 common.cancel=Cancelar
 common.close_game_first=Cierra el juego primero
 common.close_game_first_long=Cierra el juego primero: los plugins no se pueden cambiar mientras está abierto.

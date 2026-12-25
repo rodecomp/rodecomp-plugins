@@ -42,9 +42,13 @@
 // its flag (or zero shift) first and calls straight through at the game's default. NoGMSprite / RestoreGMWeaponTrail
 // (sprites loaded at actor creation), OfficialPal (name tables built at startup), ShowBGEmblem and NpcSitDead (actor
 // entry) only act when something is created, so they stay plugin.toml settings.
+// Loaded into a running game, OfficialPal builds the palette names both ways with the game's own function and changes the
+// entries that differ (a job another plugin added stays). Unloading changes them back, gives the faded models their saved
+// opacity and removes the battleground emblem windows. Sprites and NPC poses apply to actors that appear while loaded.
 #include "RoPlugin.h"
 #include "../../System/GameControl/GameControlApi.h"
 
+#include "Client/Application/ApplicationWindow.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMessage.h"
 #include "Client/Mode/ModeMgr.h"
@@ -72,12 +76,15 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 extern int g_hoverActorGid;
 extern int g_followUpdateTick;
@@ -91,6 +98,12 @@ namespace {
   int g_emblemScope, g_emblemPaintScope;  // >0 while an emblem caller runs
   int g_resMode;  // 0 default, 1 hide, 2 always
   unsigned g_swapShift, g_walkShift, g_followShift, g_lostShift;
+
+  // What ModelCulling changed on each model it enabled occlusion for.
+  struct ModelState {
+    unsigned char enabled, occluded, alpha;
+  };
+  std::unordered_map<C3dActor*, ModelState> g_culled;
 
   // Runs `call` with `value` replaced, then restores it.
   template <class T, class F>
@@ -449,13 +462,14 @@ namespace {
     int FriendDifferent(const char*) { return 0; }
     int GuildDifferent(const char*) { return 0; }
     void InitResourceNameTables() {
-      With(g_serviceType, static_cast<int>(ServiceKorea), [&] { (this->*g_initResourceNameTables)(); });
+      With(g_serviceType, g_officialPal ? static_cast<int>(ServiceKorea) : g_serviceType, [&] { (this->*g_initResourceNameTables)(); });
     }
   };
 
   struct ModelHook : C3dActor {
     void MarkOccludedDetour(const float* ray) {
-      if (g_culling) {
+      if (g_culling && this->occlusionEnabled != 1) {
+        g_culled[this] = {this->occlusionEnabled, this->occluded, this->alpha};
         this->occlusionEnabled = 1;
       }
       (this->*g_markOccluded)(ray);
@@ -586,6 +600,68 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
   return text;
 }
 
+namespace {
+  // The palette names CSession::InitResourceNameTables builds for `service`. The tables it fills are put back.
+  std::vector<const char*> PaletteNames(int service) {
+    CSession& s = g_session;
+    std::vector<const char*>* const tables[] = {
+      &s.m_bodyJobNames,        &s.m_imfNames,           &s.m_sexNames,         &s.m_humanMaleHeadNames, &s.m_humanFemaleHeadNames,
+      &s.m_doramMaleHeadNames,  &s.m_doramFemaleHeadNames, &s.m_accessoryNames, &s.m_shieldJobNames,     &s.m_femaleSuffixNames,
+      &s.m_weaponNames,         &s.m_robeNames,          &s.m_jobKeyNames,      &s.m_palJobNames};
+    std::vector<const char*> saved[std::size(tables)];
+    for (std::size_t index = 0; index < std::size(tables); ++index) {
+      saved[index].swap(*tables[index]);  // empty: the function only fills entries it adds
+    }
+    With(g_serviceType, service, [&] { s.InitResourceNameTables(); });
+    std::vector<const char*> names = s.m_palJobNames;
+    for (std::size_t index = 0; index < std::size(tables); ++index) {
+      saved[index].swap(*tables[index]);
+    }
+    return names;
+  }
+
+  void ChangePaletteNames(int from, int to) {
+    if (from == to) {
+      return;
+    }
+    const std::vector<const char*> old = PaletteNames(from), next = PaletteNames(to);
+    std::vector<const char*>& names = g_session.m_palJobNames;
+    const std::size_t count = std::min({names.size(), old.size(), next.size()});
+    for (std::size_t index = 0; index < count; ++index) {
+      if (std::strcmp(old[index], next[index]) != 0 && std::strcmp(names[index], old[index]) == 0) {
+        names[index] = next[index];
+      }
+    }
+  }
+}
+
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  if (g_officialPal) {
+    g_officialPal = false;
+    ChangePaletteNames(ServiceKorea, g_serviceType);
+  }
+  CGameMode* mode = g_modeMgr.GetGameMode();
+  if (mode == nullptr || mode->scene == nullptr) {
+    return;
+  }
+  for (C3dActor* model : mode->scene->models) {
+    if (const auto found = g_culled.find(model); found != g_culled.end()) {
+      model->occlusionEnabled = found->second.enabled;
+      model->occluded = found->second.occluded;
+      model->alpha = found->second.alpha;
+    }
+  }
+  // ClearSiegeNameWindow is still hooked, so it also answers for battlegrounds.
+  if (g_getSiegeMode != nullptr && !(g_session.*g_getSiegeMode)()) {
+    for (CGameActor* actor : mode->scene->actors) {
+      actor->ClearSiegeNameWindow();
+    }
+    if (mode->scene->player != nullptr) {
+      mode->scene->player->ClearSiegeNameWindow();
+    }
+  }
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
@@ -649,6 +725,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   if (g_officialPal) {
     ok = ok && ro::Hook(host, &CSession::InitResourceNameTables, &SessionHook::InitResourceNameTables, g_initResourceNameTables, kName);
+  }
+  if (ok && g_officialPal && hWnd) {  // the game is running: its tables are built
+    ChangePaletteNames(g_serviceType, ServiceKorea);
   }
   if (npcSitDead) {
     ok = ok && ro::HookVirtual<&CCharacterNpc::SendMsg>(host, &CharacterNpcHook::SendMsgDetour,

@@ -97,7 +97,11 @@ float3 Down13(float2 uv, bool karis) {
 float4 PSBloomPrefilter(VSOut i) : SV_Target { float2 uv = i.uv;
   float3 c = ToHdr(Down13(uv, true));
   float bright = max(c.r, max(c.g, c.b));
-  const float threshold = 2.0, knee = 1.0;
+  // Pale stone and snow occupy broad neutral areas. Give them a higher threshold
+  // than saturated glints, without suppressing a white-hot spell centre.
+  float chroma = bright - min(c.r, min(c.g, c.b));
+  float threshold = 2.0 + 0.55 * (1.0 - smoothstep(0.15, 1.25, chroma)) * (1.0 - smoothstep(2.6, 4.0, bright));
+  const float knee = 1.0;
   float soft = clamp(bright - threshold + knee, 0.0, 2.0 * knee);
   soft = soft * soft / (4.0 * knee + 0.00001);
   float keep = max(soft, bright - threshold) / max(bright, 0.00001);
@@ -161,8 +165,10 @@ float4 PSFinal(VSOut i) : SV_Target { float2 uv = i.uv;
       float d = ViewDepth(at);
       if (d < depth0) reach = max(reach, Confusion(at, d));
     }
-    if (reach > 0.5) {
-      float3 sum = scene;
+    // Fixed-depth labels and damage numbers never receive foreground blur, either.
+    if (reach > 0.5 && depth0 >= k[8].w * 2.0) {
+      // Average in approximately linear light so small highlights stay luminous.
+      float3 sum = scene * scene;
       float weight = 1.0;
       [unroll] for (int j = 0; j < 20; ++j) {
         float angle = j * 2.39996323;
@@ -174,10 +180,11 @@ float4 PSFinal(VSOut i) : SV_Target { float2 uv = i.uv;
         if (d > depth0) coc = min(coc, coc0 * 2.0);
         // A tap counts when its own blur reaches this pixel: what is in focus never leaks into the blur around it.
         float w = saturate(coc - r + 1.0);
-        sum += S0(tap).rgb * w;
+        float3 sampleColour = S0(tap).rgb;
+        sum += sampleColour * sampleColour * w;
         weight += w;
       }
-      scene = sum / weight;
+      scene = lerp(scene, sqrt(sum / weight), smoothstep(0.5, 1.5, reach));
     }
     soft = saturate(coc0 * 0.5);
   }
@@ -389,6 +396,7 @@ technique Post {
       device* owner = nullptr;
       bool failed = false;
       RenderLayerProgram* program = nullptr;
+      bool windowLighting = false;  // the program reads the window and light pool textures (HasWindowLighting)
       int constants = -1;
       int textures[kTextures] = {};
       std::vector<unsigned char> uniforms;
@@ -489,7 +497,9 @@ technique Post {
     }
 
     bool Prepare(const RenderLayerFrame& frame, const PostFrame& post, bool bloom) {
-      if (g_state.owner != frame.device) {
+      // A window or light pool user loaded after the program was built without their textures. One that leaves needs
+      // nothing: the program then runs as when no pool was drawn this frame.
+      if (g_state.owner != frame.device || (g_state.program && !g_state.windowLighting && HasWindowLighting())) {
         ReleaseAll(g_state.owner);
         g_state.owner = frame.device;
       }
@@ -497,7 +507,8 @@ technique Post {
       const bool updateLuts = !g_state.program || g_state.revision != post.settingsRevision;
       if (!g_state.program) {
         std::string errors;
-        const char* source = HasWindowLighting() ? kSource : std::strchr(kSource, '\n');
+        g_state.windowLighting = HasWindowLighting();
+        const char* source = g_state.windowLighting ? kSource : std::strchr(kSource, '\n');
         g_state.program = RenderLayer_CreateProgram(frame.device, frame.format, source, kInputs, 1, errors);
         if (!g_state.program) {
           g_host->Log("%s: post-processing shader: %s", kName, errors.c_str());
@@ -565,7 +576,13 @@ technique Post {
       const resource_view depth =
         post.settings.tiltShift > 0.0f || glass != 0 || pool != 0 || torch != 0 ? RenderLayer_ReadDepth(frame) : resource_view{0};
       RenderLayer_MarkGpu(frame, "before post-processing");
-      if (!RenderLayer_CopyTarget(frame, g_state.copy)) return;
+      // The final pass covers every pixel: read the finished picture in place
+      // where the renderer can swap scene targets, else from a copy.
+      resource_view picture = RenderLayer_ExchangeScene(frame);
+      if (picture == 0) {
+        if (!RenderLayer_CopyTarget(frame, g_state.copy)) return;
+        picture = g_state.copyView;
+      }
 
       Constants constants;
       if (bloom) {
@@ -573,7 +590,7 @@ technique Post {
         RenderLayerTarget** up = g_state.up;
         // Each pass renders one level from the previous ones: a level is a render target while written, read after.
         unsigned w = frame.width, h = frame.height;
-        resource_view from = g_state.copyView;
+        resource_view from = picture;
         for (unsigned i = 0; i < BloomLevels; ++i) {
           FillPassConstants(constants, BloomLevelSize(frame.width, i), BloomLevelSize(frame.height, i), 1.0f / w, 1.0f / h);
           SetConstants(constants);
@@ -602,9 +619,10 @@ technique Post {
         constants.k[9][3] = post.view.depthDecode[1];
       }
       SetConstants(constants);
-      Run(frame, kFinal, nullptr, g_state.copyView, bloom ? RenderLayer_TargetTexture(frame, g_state.up[0]) : resource_view{0}, depth, glass, pool,
+      Run(frame, kFinal, nullptr, picture, bloom ? RenderLayer_TargetTexture(frame, g_state.up[0]) : resource_view{0}, depth, glass, pool,
           torch);
       RenderLayer_MarkGpu(frame, "post-processing");
+      RenderLayer_ReportWorldPass(frame, post.settings.grade == Grade::Noir ? "Runtime:Noir" : "Runtime:PostProcessing");
     }
 
     void Release(device* d, void*) {

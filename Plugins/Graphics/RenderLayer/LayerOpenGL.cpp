@@ -47,6 +47,7 @@ namespace renderlayer {
     std::unique_ptr<reshade::opengl::device_impl> g_device;
     std::unique_ptr<reshade::opengl::device_context_impl> g_list;
     HGLRC g_context = nullptr;
+    HDC g_dc = nullptr;  // the context was attached with
     bool g_unsupported;  // the context lacks what ReShade needs: logged once, nothing drawn
     HGLRC g_unsupportedContext = nullptr;
 
@@ -123,6 +124,7 @@ namespace renderlayer {
         g_device = std::make_unique<reshade::opengl::device_impl>(hdc, hglrc, gl);
         g_list = std::make_unique<reshade::opengl::device_context_impl>(g_device.get(), hglrc);
         g_context = hglrc;
+        g_dc = hdc;
         if (!CreateNull()) {
           g_host->Log("%s: cannot set up the OpenGL layer on RendererOpenGL's context; no effects", kName);
           ReleaseAll();
@@ -225,7 +227,9 @@ namespace renderlayer {
       return true;
     }
 
-    bool CopyTarget(const RenderLayerFrame& frame, resource destination) { return CopyTargetCommon(frame, destination); }
+    bool CopyTarget(const RenderLayerFrame& frame, resource destination, const subresource_box* box) {
+      return CopyTargetCommon(frame, destination, box);
+    }
 
     void Clear(const RenderLayerFrame& frame, RenderLayerTarget& target, const float color[4], float depth) {
       // GL's clears obey the write masks and the scissor test the last pipeline left.
@@ -295,6 +299,16 @@ namespace renderlayer {
     }
 
     const void* Original(const void* command) { return command; }
+  }
+
+  // RendererOpenGL draws on the game's thread; GL deletes wait for the GPU themselves. With the context current.
+  void QuiesceOpenGL(DeviceVisit visit, void* user) {
+    if (!g_device) return;
+    const HGLRC current = wglGetCurrentContext();
+    const HDC currentDc = wglGetCurrentDC();
+    if (current != g_context && !wglMakeCurrent(g_dc, g_context)) return;
+    visit(g_device.get(), user);
+    if (current != g_context) wglMakeCurrent(currentDc, current);
   }
 
   bool RegisterLayerOpenGL(const RoHostApi* host) {

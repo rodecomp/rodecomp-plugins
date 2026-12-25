@@ -4,6 +4,7 @@
 #include "RoPlugin.h"
 #include "FoliageApi.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
@@ -50,6 +51,7 @@ namespace {
   // Under the open sky, by the map's name: fields and towns, and green open maps whose names read like rooms.
   bool Outdoors(const std::string& map) {
     if (map.empty()) return false;
+    if (map == "ro_lab_grass" || map == "ro_lab_wind" || map == "ro_lab_water" || map == "ro_lab") return true;  // outdoor preview habitats
     if (map == "new_zone02") return false;  // the novice academy's hall
     if (map == "comodo") return false;      // the town lies in a cave
     static const char* const kOpenPrefixes[] = {"mjolnir_", "new_zone0"};
@@ -192,6 +194,18 @@ namespace {
 RO_PLUGIN_EXPORT const wchar_t* GameControl_PageV1() { return L"Vegetation"; }
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return &panel; }
+
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  // "Wind strength" is a session control of the panel, not a stored setting.
+  static constexpr const char* keys[] = {"Wind", "WindStrength"};
+  return preview::Apply(keys, controls, game, key, value, reset);
+}
+
+// Registers with no base: only the panel's wind strength and the map name cache are reset for a later load.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_windScale = 100;
+  g_map.clear();
+}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) return false;

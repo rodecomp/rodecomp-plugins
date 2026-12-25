@@ -86,6 +86,13 @@ namespace {
 
 RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() { return g_startShift ? &panel : nullptr; }
 
+// Only the hooks remain, which the host removes; the startup value is cleared so a later load without a shrink shows
+// no panel.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  g_startShift = 0;
+  g_pending.active = false;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);

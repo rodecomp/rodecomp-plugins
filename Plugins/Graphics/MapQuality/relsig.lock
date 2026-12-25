@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-4f775cfb8364
 ?Build@GroundLightmapSet@@QAEXAAVCGndRes@@@Z 026f2b30b437dbdb
 ?Upload@TextureCache@@QAEPAVCTexture@@HHPBIHH_N11@Z 67b20febe4a359ea
-# source 90ec263034a19463
+# source 9905f941167e1aa4
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8GroundLightmapSet@@AEXAAVCGndRes@@@Z@ro@@YAPAXP8GroundLightmapSet@@AEXAAVCGndRes@@@Z@Z 93e56a5b52f24625
 @ ??$Address@P8TextureCache@@AEPAVCTexture@@HHPBIHH_N11@Z@ro@@YAPAXP8TextureCache@@AEPAVCTexture@@HHPBIHH_N11@Z@Z 93e56a5b52f24625
@@ -107,10 +107,11 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 292e707884ad3b8e
+@ _RoPlugin_Init 0a3b82f2671d10e2
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8GroundLightmapSet@@AEXAAVCGndRes@@@ZP8LightmapHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8GroundLightmapSet@@AEXAAVCGndRes@@@ZP8LightmapHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8TextureCache@@AEPAVCTexture@@HHPBIHH_N11@ZP8TextureCacheHook@?A@@AEPAV2@HH0HH111@Z@ro@@YA_NPBURoHostApi@@P8TextureCache@@AEPAVCTexture@@HHPBIHH_N22@ZP8TextureCacheHook@?A@@AEPAV3@HH1HH222@ZAAP82@AEPAV3@HH1HH222@ZPBD@Z bf1e15ab2fb76d08
+@ static:??$Hook@P8GroundLightmapSet@@AEXAAVCGndRes@@@ZP8LightmapHook@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8GroundLightmapSet@@AEXAAVCGndRes@@@ZP8LightmapHook@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8TextureCache@@AEPAVCTexture@@HHPBIHH_N11@ZP8TextureCacheHook@?A@@AEPAV2@HH0HH111@Z@ro@@YA_NPBURoHostApi@@P8TextureCache@@AEPAVCTexture@@HHPBIHH_N22@ZP8TextureCacheHook@?A@@AEPAV3@HH1HH222@ZAAP82@AEPAV3@HH1HH222@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?BuildDetour@LightmapHook@?A@@QAEXAAVCGndRes@@@Z f7e04b50665907a3
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7

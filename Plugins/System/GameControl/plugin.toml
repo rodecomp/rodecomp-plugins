@@ -1,8 +1,13 @@
 name = "GameControl"
 category = "System"
-version = "2.3.3"
+version = "2.5.4"
+unload = "restart"
 description = "Development tool for automated testing. Lets local tools control the game without clicking or typing. Off by default."
 libs = ["ws2_32.lib", "crypt32.lib", "winmm.lib", "user32.lib", "gdi32.lib", "comctl32.lib", "dwmapi.lib"]
+
+[[preview]]
+type = "live"
+scene = "interface"
 
 [settings.Enabled]
 type = "bool"

@@ -43,29 +43,51 @@ namespace {
            module == GetModuleHandleA(nullptr);
   }
 
-  int WINAPI MessageBoxDetour(HWND window, LPCSTR text, LPCSTR caption, UINT type) {
-    if (!CalledByExe(_ReturnAddress())) {
-      return g_original(window, text, caption, type);
-    }
+  bool ShouldDisplay(UINT& type) {
     switch (g_mode) {
     case Mode::Beep:
       MessageBeep(g_value);
-      return IDOK;
+      return false;
     case Mode::None:
-      return IDOK;
+      return false;
     case Mode::Icon:
-      return g_original(window, text, caption, (type & ~MB_ICONMASK) | g_value);
+      type = (type & ~MB_ICONMASK) | g_value;
+      break;
     default:
-      return g_original(window, text, caption, type);
+      break;
     }
+    return true;
+  }
+
+  int WINAPI MessageBoxDetour(HWND window, LPCSTR text, LPCSTR caption, UINT type) {
+    if (CalledByExe(_ReturnAddress()) && !ShouldDisplay(type)) return IDOK;
+    return g_original(window, text, caption, type);
   }
 }
+
+// Exercise the same policy without letting a native modal dialog block the embedded client.
+RO_PLUGIN_EXPORT const char* PreviewMessageBoxV1() {
+  UINT type = MB_OK | MB_ICONWARNING;
+  if (!ShouldDisplay(type)) return g_mode == Mode::Beep ? "Warning replaced by a beep." : "Warning suppressed.";
+  switch (type & MB_ICONMASK) {
+  case MB_ICONHAND: return "A client warning would use the error icon.";
+  case MB_ICONQUESTION: return "A client warning would use the question icon.";
+  case MB_ICONEXCLAMATION: return "A client warning would use the warning icon.";
+  case MB_ICONASTERISK: return "A client warning would use the information icon.";
+  default: return "A client warning would have no icon.";
+  }
+}
+
+// Only a HookSystem detour, which the host removes; nothing else to put back.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
+  g_mode = Mode::Default;
+  g_value = MB_OK;
   const char* mode = host->SettingString(kName, "Mode");
   if (std::strcmp(mode, "Beep") == 0) {
     g_mode = Mode::Beep;

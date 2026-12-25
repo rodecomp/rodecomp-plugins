@@ -12,7 +12,7 @@
 ?Paint@UIMileageWnd@@UAEXXZ 7b59cc504e08727b
 ?Resolve@@YAPBDPBD@Z 0d3e4fb1b9fb0a4b
 ?TextWidth@UIWindow@@QAEHPBDIHHEE@Z ae0fcdd4ba883a60
-# source 22ae0f225a91278f
+# source 9febe2c149ddd81c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8UIMileageWnd@@AEXHH@Z@ro@@YAPAXP8UIMileageWnd@@AEXHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIMileageWnd@@AEXXZ@ro@@YAPAXP8UIMileageWnd@@AEXXZ@Z 93e56a5b52f24625
@@ -134,11 +134,12 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 918b8ebf4e9c3f29
+@ _RoPlugin_Init 567d4bdbd39bd1b7
+@ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$HookVirtual@$MP8UIMileageWnd@@AEXHH@Z1??_91@$BDM@AEP8MileageHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8MileageHook@?A@@AEXHH@ZAAP8UIMileageWnd@@AEXHH@ZPBD@Z 71f6013ac9cbd15d
-@ static:??$HookVirtual@$MP8UIMileageWnd@@AEXXZ1??_91@$BEM@AEP8MileageHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8MileageHook@?A@@AEXXZAAP8UIMileageWnd@@AEXXZPBD@Z 867cae30e4635067
-@ static:??$HookVirtual@$MP8UIMileageWnd@@AEXXZ1??_91@$BFA@AEP8MileageHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8MileageHook@?A@@AEXXZAAP8UIMileageWnd@@AEXXZPBD@Z a08bbd0c09b6e3a1
+@ static:??$HookVirtual@$MP8UIMileageWnd@@AEXHH@Z1??_91@$BDM@AEP8MileageHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8MileageHook@?A@@AEXHH@ZAAP8UIMileageWnd@@AEXHH@ZPBD@Z efdf2e66b1d9720d
+@ static:??$HookVirtual@$MP8UIMileageWnd@@AEXXZ1??_91@$BEM@AEP8MileageHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8MileageHook@?A@@AEXXZAAP8UIMileageWnd@@AEXXZPBD@Z 214093ed3887ad4c
+@ static:??$HookVirtual@$MP8UIMileageWnd@@AEXXZ1??_91@$BFA@AEP8MileageHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8MileageHook@?A@@AEXXZAAP8UIMileageWnd@@AEXXZPBD@Z 2bde6ac4946727a7
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?OnCreateDetour@MileageHook@?A@@QAEXHH@Z 984ccbe271deaffa

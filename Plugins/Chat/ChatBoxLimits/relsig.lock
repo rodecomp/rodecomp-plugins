@@ -8,7 +8,7 @@
 ?OnCreate@UINpcTextEditDialogWnd@@UAEXHH@Z 0e839d062d7a7aa2
 ?OnCreate@UIWhisperWnd@@UAEXHH@Z 452c5e12a01ca780
 ?ReadPacket@CConnection@@QAE_NPAXPAG@Z f5e19a21924e121a
-# source cdbda9410bf0dfcd
+# source bdc95f91bcd9e278
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CConnection@@AE_NPAXPAG@Z@ro@@YAPAXP8CConnection@@AE_NPAXPAG@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIChatRoomWnd@@AEXHH@Z@ro@@YAPAXP8UIChatRoomWnd@@AEXHH@Z@Z 93e56a5b52f24625
@@ -31,6 +31,7 @@
 @ ??$_Voidify_iter@PAD@std@@YAPAXPAD@Z 93e56a5b52f24625
 @ ??$_Voidify_iter@PAPAD@std@@YAPAXPAPAD@Z 93e56a5b52f24625
 @ ??$addressof@PAD@std@@YAPAPADAAPAD@Z 93e56a5b52f24625
+@ ??$addressof@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@@std@@YAPAV?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@0@AAV10@@Z 93e56a5b52f24625
 @ ??$construct_at@DABDX@std@@YAPADQADABD@Z 43497c97a4a07aa1
 @ ??$construct_at@PADABQADX@std@@YAPAPADQAPADABQAD@Z 074ae1766f7197f8
 @ ??$forward@ABD@std@@YAABDABD@Z 93e56a5b52f24625
@@ -38,6 +39,8 @@
 @ ??$max@I@std@@YAABIABI0@Z 2142e41753cfc293
 @ ??$min@I@std@@YAABIABI0@Z 7f549c6b1d8a1903
 @ ??0?$_String_val@U?$_Simple_types@D@std@@@std@@QAE@XZ 1f04288bc2f6f591
+@ ??0?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@U_Iterator_base0@2@@std@@QAE@PAU?$_Tree_node@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@PAX@1@PBV?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@1@@Z c0d23861e141edd4
+@ ??0?$_Tree_unchecked_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@@std@@QAE@PAU?$_Tree_node@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@PAX@1@PBV?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@1@@Z c0d23861e141edd4
 @ ??0?$allocator@D@std@@QAE@XZ 03ca90960a9ca28f
 @ ??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@QBD@Z 1c31e5629375f555
 @ ??0_Bxty@?$_String_val@U?$_Simple_types@D@std@@@std@@QAE@XZ ef505ec2e91129c0
@@ -61,8 +64,13 @@
 @ ??1error_category@std@@UAE@XZ a1e928dac7d269cb
 @ ??1exception@std@@UAE@XZ e397ffeb5ce3ad89
 @ ??2@YAPAXIPAX@Z 6df3a864d1e4c451
+@ ??8?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@U_Iterator_base0@2@@std@@QBE_NU_Default_sentinel@1@@Z 15dd74121f3b8024
 @ ??8error_category@std@@QBE_NABV01@@Z 086f96e3d09afec1
 @ ??8std@@YA_NABVerror_condition@0@0@Z 6787011dd4c1eb9c
+@ ??D?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@U_Iterator_base0@2@@std@@QBEABU?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@1@XZ d157fada3e00319b
+@ ??D?$_Tree_unchecked_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@@std@@QBEAAU?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@1@XZ d157fada3e00319b
+@ ??E?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@U_Iterator_base0@2@@std@@QAEAAV01@XZ 0b31536b1257e4e5
+@ ??E?$_Tree_unchecked_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@@std@@QAEAAV01@XZ 0b31536b1257e4e5
 @ ??R<lambda_1>@?1??assign@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEAAV23@QBDI@Z@QBE@QADI0@Z 7527b0a8c6925fce
 @ ??_Gbad_alloc@std@@UAEPAXI@Z 0f31b4cb32c9057c
 @ ??_Gbad_array_new_length@std@@UAEPAXI@Z 1ee445ef054cfccb
@@ -71,21 +79,26 @@
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
+@ ?_Adopt@_Iterator_base0@std@@QAEXPBX@Z 6d2a7422bc832ab4
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEII@Z bc12d0ab4d696750
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@CAIIII@Z c9d1f49aa5b7e415
 @ ?_Get_first@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAEAAV?$allocator@D@2@XZ 03ca90960a9ca28f
 @ ?_Get_first@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QBEABV?$allocator@D@2@XZ 03ca90960a9ca28f
+@ ?_Get_scary@?$_Tree@V?$_Tmap_traits@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@2@$0A@@std@@@std@@IAEPAV?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@2@XZ 03ca90960a9ca28f
 @ ?_Getal@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEAAV?$allocator@D@2@XZ 03ca90960a9ca28f
 @ ?_Getal@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEABV?$allocator@D@2@XZ 03ca90960a9ca28f
 @ ?_Large_string_engaged@?$_String_val@U?$_Simple_types@D@std@@@std@@QBE_NXZ 9cdcb05990d4fec7
 @ ?_Maklocwcs@std@@YAPA_WPB_W@Z 6120cc16d44e6130
+@ ?_Min@?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@SAPAU?$_Tree_node@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@PAX@2@PAU32@@Z a5baac1045673d4c
 @ ?_Myptr@?$_String_val@U?$_Simple_types@D@std@@@std@@QAEPADXZ d1573a3edfcb1490
 @ ?_Orphan_all@_Container_base0@std@@QAEXXZ a1e928dac7d269cb
 @ ?_Release@_Fake_proxy_ptr_impl@std@@QAEXXZ a1e928dac7d269cb
 @ ?_Throw_bad_array_new_length@std@@YAXXZ b502460e2902656f
 @ ?_Tidy_deallocate@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 6f95119d4cb709d8
 @ ?_Tidy_init@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 30cef2349a404a1d
+@ ?_Unchecked_begin@?$_Tree@V?$_Tmap_traits@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@2@$0A@@std@@@std@@QAE?AV?$_Tree_unchecked_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@std@@@std@@@2@XZ 38f29948623c8e74
+@ ?_Unchecked_end@?$_Tree@V?$_Tmap_traits@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PAVUIWindow@@@std@@@2@$0A@@std@@@std@@QBE?AU_Default_sentinel@2@XZ 4313f167e25c090d
 @ ?_Xlen_string@std@@YAXXZ d4f96b6931b0c976
 @ ?__empty_global_delete@@YAXPAX@Z a1e928dac7d269cb
 @ ?__empty_global_delete@@YAXPAXI@Z a1e928dac7d269cb
@@ -116,16 +129,17 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 3768e267ef9090e9
+@ _RoPlugin_Init af52727bc3973126
+@ _RoPlugin_Shutdown 98925a0be0c64c3d
 @ ___local_stdio_printf_options a431d737766799e3
 @ _snprintf bd99a23f286c7c7d
 @ _vsnprintf 20570089cdf569ff
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8UIChatRoomWnd@@AEXHH@Z1??_91@$BDM@AEP8ChatRoomHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8ChatRoomHook@?A@@AEXHH@ZAAP8UIChatRoomWnd@@AEXHH@ZPBD@Z ed0849716541c3b9
-@ static:??$HookVirtual@$MP8UINewChatWnd@@AEXHH@Z1??_91@$BDM@AEP8NewChatHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8NewChatHook@?A@@AEXHH@ZAAP8UINewChatWnd@@AEXHH@ZPBD@Z 8c6718e4d81273de
-@ static:??$HookVirtual@$MP8UINpcTextEditDialogWnd@@AEXHH@Z1??_91@$BDM@AEP8NpcInputHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8NpcInputHook@?A@@AEXHH@ZAAP8UINpcTextEditDialogWnd@@AEXHH@ZPBD@Z ca3789a890db33c0
-@ static:??$HookVirtual@$MP8UIWhisperWnd@@AEXHH@Z1??_91@$BDM@AEP8WhisperHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8WhisperHook@?A@@AEXHH@ZAAP8UIWhisperWnd@@AEXHH@ZPBD@Z ec4fec1cb75263fb
+@ static:??$Hook@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N01@Z@ro@@YA_NPBURoHostApi@@P8CConnection@@AE_NPAXPAG@ZP8ConnectionHook@?A@@AE_N12@ZAAP82@AE_N12@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8UIChatRoomWnd@@AEXHH@Z1??_91@$BDM@AEP8ChatRoomHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8ChatRoomHook@?A@@AEXHH@ZAAP8UIChatRoomWnd@@AEXHH@ZPBD@Z 516886e6118652e2
+@ static:??$HookVirtual@$MP8UINewChatWnd@@AEXHH@Z1??_91@$BDM@AEP8NewChatHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8NewChatHook@?A@@AEXHH@ZAAP8UINewChatWnd@@AEXHH@ZPBD@Z 3eb6f39d8678547c
+@ static:??$HookVirtual@$MP8UINpcTextEditDialogWnd@@AEXHH@Z1??_91@$BDM@AEP8NpcInputHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8NpcInputHook@?A@@AEXHH@ZAAP8UINpcTextEditDialogWnd@@AEXHH@ZPBD@Z 2d8166a2ace3fd38
+@ static:??$HookVirtual@$MP8UIWhisperWnd@@AEXHH@Z1??_91@$BDM@AEP8WhisperHook@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8WhisperHook@?A@@AEXHH@ZAAP8UIWhisperWnd@@AEXHH@ZPBD@Z b01d5ed5a3bc5ad3
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?OnCreateDetour@ChatRoomHook@?A@@QAEXHH@Z 1fb40b333b3b4bfd

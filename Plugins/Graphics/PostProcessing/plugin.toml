@@ -1,10 +1,15 @@
 name = "PostProcessing"
 category = "Graphics"
-version = "1.0.0"
+version = "1.2.1"
+unload = "live"
 description = "Adjust sharpening, bloom, vignette, tilt-shift and colour grading without changing the interface. A balanced look is on by default."
 
+[[preview]]
+type = "live"
+scene = "village"
+
 [dependencies]
-GraphicsCore = "^1.0.0"
+GraphicsCore = "^1.10.0"
 
 [settings.Sharpen]
 type = "float"

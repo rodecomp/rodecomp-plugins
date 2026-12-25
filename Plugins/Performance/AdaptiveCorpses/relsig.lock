@@ -3,7 +3,7 @@
 ?Clear@CWorld@@QAEXXZ bde1218aba642f12
 ?OnProcess@CCorpse@@UAE_NXZ 4ba186424b67ff51
 ?SpawnCorpse@CGameMode@@QAEPAVCCorpse@@MMMPBD0HHM@Z e3c9b3d2419d0db0
-# source a924bdd19c83bd7d
+# source 1450e3b9afb5f23b
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CCorpse@@AE_NXZ@ro@@YAPAXP8CCorpse@@AE_NXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CGameMode@@AEPAVCCorpse@@MMMPBD0HHM@Z@ro@@YAPAXP8CGameMode@@AEPAVCCorpse@@MMMPBD0HHM@Z@Z 93e56a5b52f24625
@@ -111,11 +111,12 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 4711ae002576f6e1
+@ _RoPlugin_Init 6f1a6622684c7da9
+@ _RoPlugin_Shutdown fcbd973fe77ec510
 @ _wmemcpy 5bcc5c06d718b520
-@ static:??$Hook@P8CGameMode@@AEPAVCCorpse@@MMMPBD0HHM@ZP8Mode@?A@@AEPAV2@MMM00HHM@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEPAVCCorpse@@MMMPBD1HHM@ZP8Mode@?A@@AEPAV3@MMM11HHM@ZAAP82@AEPAV3@MMM11HHM@Z1@Z bf1e15ab2fb76d08
-@ static:??$Hook@P8CWorld@@AEXXZP8World@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CWorld@@AEXXZP8World@?A@@AEXXZAAP82@AEXXZPBD@Z bf1e15ab2fb76d08
-@ static:??$HookVirtual@$MP8CCorpse@@AE_NXZ1??_91@$B3AEP8Corpse@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8Corpse@?A@@AE_NXZAAP8CCorpse@@AE_NXZPBD@Z f8fe6613aebc1ec6
+@ static:??$Hook@P8CGameMode@@AEPAVCCorpse@@MMMPBD0HHM@ZP8Mode@?A@@AEPAV2@MMM00HHM@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEPAVCCorpse@@MMMPBD1HHM@ZP8Mode@?A@@AEPAV3@MMM11HHM@ZAAP82@AEPAV3@MMM11HHM@Z1@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CWorld@@AEXXZP8World@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CWorld@@AEXXZP8World@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$HookVirtual@$MP8CCorpse@@AE_NXZ1??_91@$B3AEP8Corpse@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8Corpse@?A@@AE_NXZAAP8CCorpse@@AE_NXZPBD@Z 72a979988462e1c3
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?ClearDetour@World@?A@@QAEXXZ e869656c794d803a
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
