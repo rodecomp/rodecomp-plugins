@@ -98,7 +98,7 @@ namespace {
   struct GameModeHook : CGameMode {
     void ReceiveTypedItemListDetour(const unsigned char* data) {
       const auto* packet = reinterpret_cast<const PreviewTypedItemList*>(data);
-      if (g_launchPassCommandLine) {
+      if (g_session.m_launchPassCommandLine) {
         return;
       }
       for (int i = 0; i < packet->count; ++i) {
@@ -151,8 +151,8 @@ namespace {
         item.location = entry.location;
         g_session.AddShopItem(item, 0);
       }
-      g_session.m_pendingAid = packet->cashPoints;
-      g_session.m_pendingGid = packet->kafraPoints;
+      g_session.m_cashPoints = packet->cashPoints;
+      g_session.m_kafraPoints = packet->kafraPoints;
       this->isOnQuest = 1;
 
       UIWindow* window = g_windowMgr.EnsureWindow(WID_ITEMSHOPWND);
@@ -209,6 +209,7 @@ namespace {
         }
         this->parent->SendMsg(this, UM_SET_CASHSHOP_TOTAL_PRICE, price, 0, 0, 0);
       }
+      this->Invalidate();
       return 0;
     }
   };

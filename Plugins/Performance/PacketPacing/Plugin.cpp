@@ -5,7 +5,7 @@
 // of packets in one frame: spawns, skill casts with their effects, vanishes. That one frame then takes hundreds of
 // milliseconds.
 //
-// While ProcessIncomingPackets runs (the game's own loop over CConnection::ReadPacket), the detour on ReadPacket stops
+// While ProcessIncomingPackets runs (the game's own loop over CRagConnection::ReadPacket), the detour on ReadPacket stops
 // handing out packets once the frame has spent kBudgetMs in that loop: it answers "nothing waiting", the game leaves
 // its loop as it does when the queue is empty, and the rest stays in the connection's queue, in order, for the next
 // frame. Nothing is dropped or reordered, and at least one packet is handled per frame. The game's ping and its own
@@ -29,7 +29,7 @@ namespace {
   constexpr double kBudgetMs = 4.0;
 
   void (CGameMode::*g_processIncomingPackets)();
-  bool (CConnection::*g_readPacket)(void*, unsigned short*);
+  bool (CRagConnection::*g_readPacket)(void*, unsigned short*);
 
   LARGE_INTEGER g_frequency;
   LONGLONG g_start;
@@ -51,7 +51,7 @@ namespace {
     }
   };
 
-  struct ConnectionHook : CConnection {
+  struct ConnectionHook : CRagConnection {
     bool ReadPacketDetour(void* output, unsigned short* bytes) {
       if (!g_inLoop || !OptimizeSwitch_Enabled()) return (this->*g_readPacket)(output, bytes);
       if (!g_unlimited && !g_first) {
@@ -82,6 +82,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   QueryPerformanceFrequency(&g_frequency);
   return ro::Hook(host, &CGameMode::ProcessIncomingPackets, &GameModeHook::ProcessIncomingPacketsDetour,
                   g_processIncomingPackets, kName) &&
-         ro::Hook(host, static_cast<bool (CConnection::*)(void*, unsigned short*)>(&CConnection::ReadPacket),
+         ro::Hook(host, static_cast<bool (CRagConnection::*)(void*, unsigned short*)>(&CRagConnection::ReadPacket),
                   &ConnectionHook::ReadPacketDetour, g_readPacket, kName);
 }

@@ -77,7 +77,7 @@ namespace {
     SeekPartyRegister() : ControlsWindow(WID_SEEKPARTYMBWND, "seekpartyregister", "Recruit party members", 420) {}
     std::uint64_t Stamp(UIWindow& window) const override {
       auto& w = static_cast<UISeekPartyMBWnd&>(window);
-      Hash h; HashCombo(h, *w.m_typeCombo); HashCombo(h, *w.m_subTypeCombo); HashCombo(h, *w.m_jobCategoryCombo); h.Add(w.m_jobCategory);
+      Hash h; HashCombo(h, *w.m_regionCombo); HashCombo(h, *w.m_mapCombo); HashCombo(h, *w.m_jobCategoryCombo); h.Add(w.m_jobCategory);
       if (unsigned(w.m_jobCategory) < 9) for (const auto& [job, box] : w.m_jobChecks[w.m_jobCategory]) h.Add(box->geometry.state);
       return h.value;
     }
@@ -88,8 +88,8 @@ namespace {
         Command(ID_OK)(win);
       };
       c.Field("level", "Your level", ToUtf8(w.m_levelEdit->Text()), w.m_levelEdit->maximum, FieldType::Number, submit);
-      Combo(c, "Purpose", *w.m_typeCombo, nullptr, COMBO(UISeekPartyMBWnd, m_typeCombo));
-      Combo(c, "Place", *w.m_subTypeCombo, nullptr, COMBO(UISeekPartyMBWnd, m_subTypeCombo));
+      Combo(c, "Region", *w.m_regionCombo, nullptr, COMBO(UISeekPartyMBWnd, m_regionCombo));
+      Combo(c, "Map", *w.m_mapCombo, nullptr, COMBO(UISeekPartyMBWnd, m_mapCombo));
       Combo(c, "Wanted jobs", *w.m_jobCategoryCombo, nullptr, COMBO(UISeekPartyMBWnd, m_jobCategoryCombo));
       if (unsigned(w.m_jobCategory) < 9) {
         for (const auto& [job, box] : w.m_jobChecks[w.m_jobCategory]) {
@@ -255,7 +255,7 @@ namespace {
         c.Image(ResourceSource(path));
       }
       c.Label("Clan: " + ToUtf8(k.m_clanName.c_str()));
-      c.Label("Level: " + std::to_string(k.allyClanCount));
+      c.Label("Level: " + std::to_string(k.m_clanLevel));
       c.Label("Master: " + ToUtf8(k.m_masterName.c_str()));
       c.Label("Members online: " + std::to_string(k.m_connectedMembers) + " / " + std::to_string(k.m_totalMembers));
       if (!k.m_mapName.empty()) c.Label("Territory: " + ToUtf8(g_session.GetMapDisplayName(k.m_mapName.c_str())));
@@ -275,7 +275,10 @@ namespace {
     std::uint64_t Stamp(UIWindow& window) const override {
       auto& w = static_cast<UIGuild_Storage_Log&>(window);
       Hash h; h.Add(w.m_category); h.Add(w.m_page);
-      for (int i = 0; i < 10; ++i) { h.Add(w.m_dateTexts[i]->GetText()); h.Add(w.m_itemTexts[i]->GetText()); h.Add(w.m_countTexts[i]->GetText()); }
+      for (int i = 0; i < 10; ++i) {
+        h.Add(w.m_timeTexts[i]->GetText()); h.Add(w.m_userTexts[i]->GetText());
+        h.Add(w.m_itemTexts[i]->GetText()); h.Add(w.m_countTexts[i]->GetText());
+      }
       return h.value;
     }
     void Build(Controls& c, UIWindow& window) override {
@@ -288,10 +291,11 @@ namespace {
       c.BeginList();
       bool any = false;
       for (int i = 0; i < 10; ++i) {
-        const auto date = w.m_dateTexts[i]->GetText();
-        if (date.empty()) continue;
+        const auto item = w.m_itemTexts[i]->GetText();
+        if (item.empty()) continue;
         any = true;
-        c.Row(ToUtf8((date + "  " + w.m_nameTexts[i]->GetText() + "  " + w.m_itemTexts[i]->GetText() + "  \xC3\x97" "" + w.m_countTexts[i]->GetText()).c_str()), false, {});
+        c.Row(ToUtf8((w.m_timeTexts[i]->GetText() + "  " + w.m_userTexts[i]->GetText() + "  " + item).c_str()) + "  \xC3\x97" +
+              ToUtf8(w.m_countTexts[i]->GetText().c_str()), false, {});
       }
       c.EndList();
       if (!any) c.Label("No entries.");

@@ -42,6 +42,7 @@
 #include <string>
 #include <algorithm>
 #include <memory>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
@@ -283,8 +284,8 @@ namespace {
           return false;
         }
         NSyncObject lock(&this->m_criticalSection);
-        return this->m_auxiliary.Extract(std::string_view(entry->name.m_name), sealed.data(), size, this->m_scratch, buffer,
-                                         entry->originalSize, false);
+        return this->m_auxiliary.Extract(std::string_view(entry->name.m_name), std::span<const std::uint8_t>(sealed.data(), size),
+                                         this->m_scratch, buffer, entry->originalSize, false);
       }
       if (kafra_read(archive, path.data(), path.size(), buffer, entry->originalSize, &size, error, sizeof(error))) {
         return true;

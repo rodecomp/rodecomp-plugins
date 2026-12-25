@@ -210,7 +210,7 @@ J Query(CGameMode& game,std::string_view name,const J& args) {
         {"animation",m->animation},{"speed",m->animationSpeed},{"flag",m->flag}}));
     } else if(name=="sounds") {
       for(const auto* s:res->sounds) rows.push_back(J(obj,{{"file",Name(s->file)},{"name",Name(s->name)},
-        {"xyz",Array(s->position)},{"volume",s->volume},{"range",s->range},{"cycle",s->cycle},{"width",s->width},{"height",s->height}}));
+        {"xyz",Vec(s->position)},{"volume",s->volume},{"range",s->range},{"cycle",s->cycle},{"width",s->width},{"height",s->height}}));
     } else {
       for(const auto* e:res->effects) rows.push_back(J(obj,{{"name",Name(e->name)},{"id",e->id},
         {"xyz",Vec(e->position)},{"delay",e->delay},{"parameters",Array(e->parameters)}}));

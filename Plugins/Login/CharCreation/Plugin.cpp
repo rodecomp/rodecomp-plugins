@@ -377,13 +377,13 @@ namespace {
         }
 
         if (this->m_noRace) {
-          if (this->m_createTime + 60 <= timeGetTime()) {
+          if (this->m_frameTick + 60 <= timeGetTime()) {
             int next = this->m_frameIndex + 1;
             if (next >= static_cast<int>(act->FrameCount(action))) {
               next = 0;
             }
             this->m_frameIndex = next;
-            this->m_createTime = timeGetTime();
+            this->m_frameTick = timeGetTime();
           }
           frame = this->m_frameIndex;
         }
@@ -415,7 +415,7 @@ namespace {
             texture = g_renderer->atlas.Insert(image, palette, record);
           }
         } else {
-          texture = static_cast<CTexture*>(const_cast<void*>(image->surface));
+          texture = image->surface;
         }
 
         this->geometry.surface->DrawSurface(cell.x + point.x + 60, cell.y + point.y + 140, texture,

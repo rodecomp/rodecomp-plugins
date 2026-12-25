@@ -1,12 +1,12 @@
 // Data limits and loading rules; each setting installs its own hooks, only when it changes something:
-// - EmblemMaxSize: CGuildMgr::Create sets m_timeout, the emblem size limit that CEmblemRes::Load (decompression buffer,
+// - EmblemMaxSize: CGuildMgr::Create sets m_maxEmblemSize, the limit that CEmblemRes::Load (decompression buffer,
 //   1.2x) and the emblem upload check read.
 // - ViewIdLimit: CSession::InitResourceNameTables sizes the headgear name table to 3000; the detour grows it and asks
 //   ReqAccName for the ids from 3000 up, as the original does below 3000.
 // - No3DBoneLimit: C3dGrannyModelRes::PlayAnimation gives up for 3D monster ids above 9. For those ids (up to the
 //   library's 100) the detour loads model\3dmob_bone\<id>_<action>.gr2 for every action, as the original does for
 //   actions 1 to 4 below 10, and the "too many vertex granny model!" error box is dropped.
-// - EffectToolAllMaps: EffectLists::LoadMapEffectScript returns before loading Lua Files\EffectTool\<map> when the map
+// - EffectToolAllMaps: CEffectMgr::LoadMapEffectScript returns before loading Lua Files\EffectTool\<map> when the map
 //   has no emitter effect; the detour runs the rest of the function on those maps.
 // - StateIconsFromLub: CSession::GetEFSTImgFileName returns only what stateiconimginfo's GetEFSTImgFileName gives, never
 //   its built-in icons (nullptr when the Lua function returns nothing).
@@ -77,7 +77,7 @@ namespace {
   constexpr unsigned kLibraryJobs = 100;
 
   std::map<int, ITEM_DESC>* g_descriptions;
-  int g_emblemMaxSize;
+  std::uint32_t g_emblemMaxSize;
   int g_viewIdLimit;
   uLongf g_captchaSize;
 
@@ -87,7 +87,7 @@ namespace {
   bool GuildMgrCreateDetour() {
     const bool created = g_guildMgrCreate();
     if (created) {
-      g_guildMgr->m_timeout = g_emblemMaxSize;
+      g_guildMgr->m_maxEmblemSize = g_emblemMaxSize;
     }
     return created;
   }
@@ -149,9 +149,9 @@ namespace {
   }
 
   // ---- EffectToolAllMaps ----
-  void (EffectLists::*g_loadMapEffectScript)(bool);
+  void (CEffectMgr::*g_loadMapEffectScript)(bool);
 
-  struct EffectListsHook : EffectLists {
+  struct EffectListsHook : CEffectMgr {
     void LoadMapEffectScriptDetour(bool reload) {
       if (!this->indexed.empty()) {
         (this->*g_loadMapEffectScript)(reload);
@@ -381,7 +381,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;
   }
-  g_emblemMaxSize = static_cast<int>(host->SettingInt(kName, "EmblemMaxSize"));
+  g_emblemMaxSize = static_cast<std::uint32_t>(host->SettingInt(kName, "EmblemMaxSize"));
   g_viewIdLimit = static_cast<int>(host->SettingInt(kName, "ViewIdLimit"));
   const bool boneLimit = host->SettingBool(kName, "No3DBoneLimit");
   const bool effectTool = host->SettingBool(kName, "EffectToolAllMaps");
@@ -401,7 +401,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
           (ro::Hook(host, &C3dGrannyModelRes::PlayAnimation, &GrannyHook::PlayAnimationDetour, g_playAnimation, kName) &&
            ro::Hook(host, showErrorDialog, &ShowErrorDialogDetour, g_showErrorDialog, kName))) &&
          (!effectTool ||
-          ro::Hook(host, &EffectLists::LoadMapEffectScript, &EffectListsHook::LoadMapEffectScriptDetour, g_loadMapEffectScript, kName)) &&
+          ro::Hook(host, &CEffectMgr::LoadMapEffectScript, &EffectListsHook::LoadMapEffectScriptDetour, g_loadMapEffectScript, kName)) &&
          (!stateIcons ||
           ro::Hook(host, &CSession::GetEFSTImgFileName, &SessionHook::GetEFSTImgFileNameDetour, g_getEFSTImgFileName, kName)) &&
          (!itemInfoPerServer ||

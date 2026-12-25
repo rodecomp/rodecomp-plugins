@@ -1,7 +1,7 @@
 // The emote list (WID_CASHEMOTIONLISTWND) and pet evolution (WID_PETEVOLUTIONWND) as documents.
 // Emotes: the packs of g_cashEmotionMgr in the game's tabs (basic, purchased, not purchased). A click plays the
 // emote with the game's CCashEmotionAction_Play (dice and yut roll there, MM_REQ_EMOTION); "Use in macro" writes its
-// name into the emotion macro or chat box with CCashEmotionAction_Register, as the game's basic list does. Buying a
+// name into the emotion macro or chat box, as the game's basic list does (CCashEmotionAction_Register). Buying a
 // pack selects it (UM_TOGGLEPUSH) and runs the window's own ID_CASHEMOTION_BUY (Basic Skill, price, confirmation).
 // Pet evolution: the materials g_petEvolutionMgr lists for the pair UM_SET_PET_EVOLUTION_MATERIALS set; evolve is the
 // window's own ID_OK (material and accessory checks, packet).
@@ -15,7 +15,9 @@
 #include "Contents/Tables/MessageTable.h"
 #include "Resource/MSGSTRINGID.h"
 #include "UI/CashEmotion/UICashEmotionListWnd.h"
+#include "UI/Chat/UINewChatWnd.h"
 #include "UI/Edit/UIEditCtrl.h"
+#include "UI/Emotion/UIEmotionWnd.h"
 #include "UI/Status/UIPetEvolutionWnd.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
@@ -110,14 +112,21 @@ namespace {
       }
       c.EndRow();
       if (!playable) return;
-      // CCashEmotionAction_Register: the emote's name into the hovered macro field or the chat box.
+      // CCashEmotionAction_Register::Execute (the exe has no destructor to use the class with): the emote's name into
+      // the hovered macro field or the chat box.
       c.Rich("<span class='cui-muted'>Use in macro or chat:</span>");
       c.BeginRow();
       for (const int emotion : emotions) {
         const char* name = g_cashEmotionMgr->GetEmotionName(pack, emotion);
         c.Button(name ? ToUtf8(name) : to_string(emotion), [pack, emotion](UIWindow&) {
-          CCashEmotionAction_Register registerName;
-          registerName.Execute(pack, emotion);
+          const char* text = g_cashEmotionMgr->GetEmotionName(pack, emotion);
+          if (!text) return;
+          if (auto* macros = g_windowMgr.emotionWnd) {
+            macros->SetMacroText(text, -1);
+          } else if (auto* chat = ChatWindow(); chat && chat->m_chatEdit) {
+            chat->m_chatEdit->SetText(text);
+            chat->m_chatEdit->Invalidate();
+          }
         });
       }
       c.EndRow();

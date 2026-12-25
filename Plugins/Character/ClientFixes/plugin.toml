@@ -1,6 +1,6 @@
 name = "ClientFixes"
 category = "Character"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Fixes for small client bugs: item descriptions with an unclosed bracket and the Tetra Vortex black screen."
 

@@ -61,8 +61,8 @@ namespace {
 
   void Fill(unsigned index, const WorldSpatialTree* tree, int depth) {
     FlatNode& node = g_nodes[index];
-    std::memcpy(node.center, tree->center, sizeof(node.center));
-    std::memcpy(node.half, tree->halfSize, sizeof(node.half));
+    std::memcpy(node.center, &tree->center, sizeof(node.center));
+    std::memcpy(node.half, &tree->halfSize, sizeof(node.half));
     node.leafBegin = static_cast<unsigned>(g_leaves.size());
     node.first = 0;
     node.contains = false;

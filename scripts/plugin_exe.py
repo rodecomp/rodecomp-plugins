@@ -31,10 +31,12 @@ LOCAL_STATIC = re.compile(r"@\?(\d|[A-P]+@)\?\?")
 # Data that headers define in every module: std:: or template-scoped names. Only the name (before a global's `@@3`
 # type code) counts: a game global whose type is a std::vector (`?g_x@@3V?$vector@...@std@@A`) is the game's own.
 HEADER_DATA = re.compile(r"@std@@|@\?\$")
+# Singleton.h only declares this member, and its inline GetInstance reads it: plugins must share the exe's.
+SINGLETON = "?s_instance@?$Singleton@"
 
 
 def header_data(name: str) -> bool:
-    return HEADER_DATA.search(name.split("@@3", 1)[0] + "@@") is not None
+    return not name.startswith(SINGLETON) and HEADER_DATA.search(name.split("@@3", 1)[0] + "@@") is not None
 
 
 def map_symbols(map_path: Path) -> dict:

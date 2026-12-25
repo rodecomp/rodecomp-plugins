@@ -52,7 +52,7 @@ namespace enhanced {
     // RoPlugin_Shutdown can give them back. Emptied when the world is left (ForgetShore).
     struct Grown {
       WorldSpatialTree* node;
-      float minimum[3], maximum[3], halfSize[3];
+      vector3d minimum, maximum, halfSize;
     };
     std::vector<Grown> g_grown;
 
@@ -61,20 +61,14 @@ namespace enhanced {
     // cells that straddle a leaf boundary, without changing the cell ranges or terrain heights.
     bool IncludeWater(WorldSpatialTree& node, int depth) {
       bool changed = false;
-      const auto include = [&](int axis, float low, float high) {
+      const auto include = [&](float vector3d::*axis, float low, float high) {
         // ModelsAt uses the X/Z centres as split planes. Grow symmetrically around them.
-        const float radius = std::max(node.center[axis] - low, high - node.center[axis]);
-        if (radius <= node.halfSize[axis]) return;
-        if (!changed) {
-          Grown& saved = g_grown.emplace_back();
-          saved.node = &node;
-          std::copy_n(node.minimum, 3, saved.minimum);
-          std::copy_n(node.maximum, 3, saved.maximum);
-          std::copy_n(node.halfSize, 3, saved.halfSize);
-        }
-        node.halfSize[axis] = radius;
-        node.minimum[axis] = node.center[axis] - radius;
-        node.maximum[axis] = node.center[axis] + radius;
+        const float radius = std::max(node.center.*axis - low, high - node.center.*axis);
+        if (radius <= node.halfSize.*axis) return;
+        if (!changed) g_grown.push_back({&node, node.minimum, node.maximum, node.halfSize});
+        node.halfSize.*axis = radius;
+        node.minimum.*axis = node.center.*axis - radius;
+        node.maximum.*axis = node.center.*axis + radius;
         changed = true;
       };
       if (depth == 5) {
@@ -87,9 +81,9 @@ namespace enhanced {
             const float level = ground.WaterLevel(col, row);
             for (const auto& vertex : cell.top->vertices) {
               if (vertex.position[1] <= level) continue;
-              include(0, cell.corners[0][0], cell.corners[3][0]);
-              include(1, level, level);
-              include(2, cell.corners[0][2], cell.corners[3][2]);
+              include(&vector3d::x, cell.corners[0].x, cell.corners[3].x);
+              include(&vector3d::y, level, level);
+              include(&vector3d::z, cell.corners[0].z, cell.corners[3].z);
               break;
             }
           }
@@ -97,7 +91,7 @@ namespace enhanced {
       } else {
         for (auto* child : node.children) {
           if (!IncludeWater(*child, depth + 1)) continue;
-          for (int axis = 0; axis < 3; ++axis) include(axis, child->minimum[axis], child->maximum[axis]);
+          for (const auto axis : {&vector3d::x, &vector3d::y, &vector3d::z}) include(axis, child->minimum.*axis, child->maximum.*axis);
         }
       }
       return changed;
@@ -558,7 +552,10 @@ namespace enhanced {
       Corners corners;
       const int start = g_cell->row * g_cell->stride + g_cell->column;
       for (int i = 0; i < 4; ++i) {
-        std::copy_n(g_cell->cell->corners[i], 3, corners.world[i]);
+        const vector3d& corner = g_cell->cell->corners[i];
+        corners.world[i][0] = corner.x;
+        corners.world[i][1] = corner.y;
+        corners.world[i][2] = corner.z;
         corners.shore[i] = g_shore[start + (i & 1) + (i >> 1) * g_cell->stride];
       }
       g_building.quads[command] = corners;
@@ -586,9 +583,9 @@ namespace enhanced {
 
   void UninstallWater() {
     for (const Grown& grown : g_grown) {
-      std::copy_n(grown.minimum, 3, grown.node->minimum);
-      std::copy_n(grown.maximum, 3, grown.node->maximum);
-      std::copy_n(grown.halfSize, 3, grown.node->halfSize);
+      grown.node->minimum = grown.minimum;
+      grown.node->maximum = grown.maximum;
+      grown.node->halfSize = grown.halfSize;
     }
     g_grown.clear();
   }

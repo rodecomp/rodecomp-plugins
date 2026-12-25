@@ -1,6 +1,6 @@
 name = "ActorLookup"
 category = "Performance"
-version = "1.6.0"
+version = "1.6.1"
 unload = "live"
 description = "Keeps the game fast in crowds: finding a character or monster by its id no longer searches through everyone around you, and working out which sprite a character shows (mount, costume) takes one check instead of many. The game does both for everyone around you each frame. Nothing changes on screen."
 

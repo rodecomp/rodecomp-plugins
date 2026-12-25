@@ -127,7 +127,7 @@ namespace {
     if (game.scene->player->isRiding || game.scene->player->render.state == ST_SIT || game.IsMenuWindowOpen() ||
         g_windowMgr.chatRoomWnd || g_windowMgr.chatRoomMakeWnd || g_windowMgr.LookupWindow(WID_COLLECTIONSYSTEMWND))
       throw runtime_error("Cannot set up a shop in the current state.");
-    if (!buying && (g_session.m_sp < 30 || g_session.replayPacketMode <= 0)) throw runtime_error("Vending requires a cart and 30 SP.");
+    if (!buying && (g_session.m_sp < 30 || g_session.cartType <= 0)) throw runtime_error("Vending requires a cart and 30 SP.");
     if (!game.ignoreSkillInterval && !g_session.IsRequestReady(id)) throw runtime_error("Shop skill is on cooldown.");
     game.SendMsg(MM_USE_SKILL, id, static_cast<int>(g_session.m_aid), skill->level, 0);
     return Ok();
@@ -165,7 +165,7 @@ namespace {
           if (amount > 9999 - it->quantity) throw invalid_argument("Requested quantity plus inventory must not exceed 9999.");
         } else if (amount > it->quantity) throw invalid_argument("Amount exceeds available quantity.");
         if (opening && !buying && !it->identified) throw invalid_argument("Cannot vend an unidentified item.");
-        if (!opening && it->realPrice != static_cast<unsigned>(price)) throw runtime_error("Price changed; check the current listing.");
+        if (!opening && it->realPrice != price) throw runtime_error("Price changed; check the current listing.");
         if (!opening && buying) {
           const auto& offers = g_session.m_merchantMirrorItems;
           const auto offer = std::find_if(offers.begin(), offers.end(), [id](const ITEM_INFO& item) { return item.GetItemId() == id; });

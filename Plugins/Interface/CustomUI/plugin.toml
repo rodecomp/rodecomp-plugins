@@ -1,6 +1,6 @@
 name = "CustomUI"
 category = "Interface"
-version = "0.10.0"
+version = "0.10.1"
 unload = "live"
 description = "Replaces the game's windows with a modern interface you can restyle and rearrange: drag windows anywhere (their positions are kept), choose a theme and size, and edit the look or layout of any window with the CustomUI folder's style and markup files. Windows not replaced yet show the game's own."
 conflicts = ["ExpBars"]

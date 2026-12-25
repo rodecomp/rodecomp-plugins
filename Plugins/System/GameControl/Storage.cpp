@@ -28,12 +28,12 @@ namespace {
   }
 
   bool Writable() {
-    return !g_session.m_buyingStoreNoPermission && (!g_session.m_buyingStoreMode || g_session.m_buyingStoreDbNumber);
+    return !g_session.m_guildStorageInUse && (!g_session.m_guildStorageOpen || g_session.m_guildStoragePermission);
   }
 
   void RequireCart() {
     // This is the cart check used by UIBasicInfoWnd and the Change Cart skill.
-    if (g_session.replayPacketMode <= 0) throw runtime_error("No pushcart is equipped.");
+    if (g_session.cartType <= 0) throw runtime_error("No pushcart is equipped.");
   }
 
   UIItemWnd& InventoryWindow() {
@@ -112,13 +112,13 @@ namespace {
 Json StorageState(CGameMode& game, const Json&) {
   if (!Visible(g_windowMgr.itemStoreWnd)) return Json(jsoncons::json_object_arg, {{"open", false}});
   const auto& store = Store();
-  return Json(jsoncons::json_object_arg, {{"open", true}, {"guild", g_session.m_buyingStoreMode != 0},
+  return Json(jsoncons::json_object_arg, {{"open", true}, {"guild", g_session.m_guildStorageOpen != 0},
     {"writable", Writable()}, {"transfer_ready", game.inventoryChanged != 0}, {"count", store.m_itemCount},
     {"capacity", store.m_capacity}, {"items", Contents(g_session.m_cartItems)}});
 }
 
 Json CartState(CGameMode& game, const Json&) {
-  const bool equipped = g_session.replayPacketMode > 0;
+  const bool equipped = g_session.cartType > 0;
   Json result(jsoncons::json_object_arg, {{"equipped", equipped}, {"open", Visible(g_windowMgr.merchantItemWnd)},
     {"selection_open", Visible(g_windowMgr.selectCartWnd)}, {"choices", CartChoices()}});
   if (equipped) {

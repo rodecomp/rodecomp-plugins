@@ -53,6 +53,7 @@
 #include "Client/Mode/ModeMessage.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Session/Session.h"
+#include "Contents/Actors/ActorEntry.h"
 #include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/GameActor.h"
 #include "Contents/Actors/Npc.h"
@@ -65,6 +66,7 @@
 #include "Contents/Tables/MessageTable.h"
 #include "Contents/World/World.h"
 #include "Network/Connection/Connection.h"
+#include "Network/Packets/NoticeEnums.h"
 #include "Network/Packets/PacketId.h"
 #include "Resource/MSGSTRINGID.h"
 #include "UI/GameSettings/TalkType.h"
@@ -144,10 +146,6 @@ namespace {
   void (CCharacterNpc::*g_characterNpcSendMsg)(CGameObject*, std::int64_t, std::int64_t, std::int64_t, std::int64_t, std::int64_t,
                                                 std::int64_t, std::int64_t);
 
-  constexpr int kEntryStateOffset = 0x34;  // PcStandEntry::state (struct private to GameObject.cpp)
-  constexpr int kStateDead = 1;            // PCSTATE_DEAD
-  constexpr int kStateSit = 2;             // PCSTATE_SIT
-
   struct CharacterNpcHook : CCharacterNpc {
     void SendMsgDetour(CGameObject* sender, std::int64_t message, std::int64_t b, std::int64_t c, std::int64_t d, std::int64_t e,
                        std::int64_t f, std::int64_t g) {
@@ -155,13 +153,12 @@ namespace {
       if ((message != AM_INITSTANDENTRY && message != AM_STANDENTRY) || b == 0) {
         return;
       }
-      int state;
-      std::memcpy(&state, reinterpret_cast<const char*>(static_cast<std::intptr_t>(b)) + kEntryStateOffset, sizeof(state));
-      if (state == kStateSit) {
+      const int state = reinterpret_cast<const ActorStandEntry*>(static_cast<std::intptr_t>(b))->state;
+      if (state == PCSTATE_SIT) {
         this->render.state = ST_SIT;
         this->CGameActor::SetAction(SPRITE_ACTION_SIT, 4, 1);
         this->render.isMotionFinished = true;
-      } else if (state == kStateDead) {
+      } else if (state == PCSTATE_DEAD) {
         this->render.state = ST_DEAD;
         this->CGameActor::SetAction(SPRITE_ACTION_DEAD, 4, 0);
       }

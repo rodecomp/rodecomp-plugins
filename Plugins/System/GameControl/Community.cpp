@@ -17,6 +17,7 @@
 #include "UI/Edit/UIEditCtrl.h"
 #include "UI/GameSettings/TalkType.h"
 #include "UI/Lists/UIComboBoxDefWnd.h"
+#include "UI/Lists/UIMemberListBox.h"
 #include "UI/Party/UIAdvenPartyBoardWnd.h"
 #include "UI/Party/UIRequestJoinPartyWnd.h"
 #include "UI/Party/UISeekPartyMBWnd.h"
@@ -257,10 +258,10 @@ Json WhisperClose(CGameMode&, const Json& args) {
 }
 
 Json WhisperHistory(CGameMode&, const Json& args) {
-  const auto& log = Conversation(Line(args, "name", 24)).m_log;
+  const auto& log = Conversation(Line(args, "name", 24)).m_chatHistory->historyTexts;
   const std::size_t count = Has(args, "count") ? Int(args, "count", 1, 200) : 50;
   Json lines(jsoncons::json_array_arg);
-  for (auto i = log.size() > count ? log.size() - count : 0; i < log.size(); ++i) lines.push_back(Utf8(log[i].text));
+  for (auto i = log.size() > count ? log.size() - count : 0; i < log.size(); ++i) lines.push_back(Utf8(log[i]));
   return lines;
 }
 
@@ -433,7 +434,7 @@ Json PartySearch(CGameMode&, const Json& args) {
   auto* board = g_windowMgr.advenPartyBoardWnd;
   if (!board) throw runtime_error("Open the board with game_party_browse first.");
   const int page = Has(args, "page") ? Int(args, "page", 1, board->totalPages) : 1;
-  CAdvenPartyInfo filter(CAdvenPartyInfo::Default{});
+  CAdvenPartyInfo filter;
   ReadListing(args, filter, false);
   board->page = page;
   board->searching = true;
@@ -444,7 +445,7 @@ Json PartySearch(CGameMode&, const Json& args) {
 Json PartyRegister(CGameMode&, const Json& args) {
   RequireLeader();
   auto& agency = IdleAgency();
-  CAdvenPartyInfo listing(CAdvenPartyInfo::Default{});
+  CAdvenPartyInfo listing;
   ReadListing(args, listing, true);
   agency.RequestRegistration(listing);
   return Ok();
@@ -567,11 +568,11 @@ Json PartyBookingRegister(CGameMode&, const Json& args) {
   const auto jobs = BookingJobs(args);
   if (!g_windowMgr.EnsureWindow(WID_SEEKPARTYMBWND)) throw runtime_error("Booking registration is unavailable.");
   auto& window = *g_windowMgr.seekPartyMessageWnd;
-  const auto found = window.m_subTypes.find(region + 1);
-  if (found == window.m_subTypes.end() || map >= static_cast<int>(found->second.size())) throw invalid_argument("Unknown booking map.");
+  const auto found = window.m_regionMaps.find(region + 1);
+  if (found == window.m_regionMaps.end() || map >= static_cast<int>(found->second.size())) throw invalid_argument("Unknown booking map.");
   window.m_levelEdit->SetText(std::to_string(level).c_str());
-  SelectOption(window, window.m_typeCombo, region - 1);
-  SelectOption(window, window.m_subTypeCombo, map);
+  SelectOption(window, window.m_regionCombo, region - 1);
+  SelectOption(window, window.m_mapCombo, map);
   for (int category = 0; category < 8; ++category) {
     // Hidden categories disable SetChecked, so visit each changed category as the player would.
     for (const auto& [id, box] : window.m_jobChecks[category]) {

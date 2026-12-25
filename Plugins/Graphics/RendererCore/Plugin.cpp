@@ -127,8 +127,8 @@ namespace {
     RenderAdapter selected{};
     selected.backend = ResolveBackend(g_configuredRenderBackend);
     if (selected.backend == 1) {
-      std::memcpy(&selected.drawGuid, g_guidDriver, sizeof(GUID));
-      std::memcpy(&selected.renderGuid, g_guidDevice, sizeof(GUID));
+      selected.drawGuid = g_guidDriver;
+      selected.renderGuid = g_guidDevice;
     } else if (IsDX9Family(selected.backend)) {
       selected.deviceGuid = g_configuredDeviceGuid;
       selected.deviceName = g_configuredDeviceName;

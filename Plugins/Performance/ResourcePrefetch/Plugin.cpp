@@ -40,6 +40,7 @@
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -57,7 +58,7 @@ namespace {
   const RoHostApi* g_host;
   void* (PakRegistry::*g_readArchive)(const char*, std::uint32_t*);
   bool (PakRegistry::*g_add)(const char*);
-  void (PakRegistry::*g_applyAuxiliary)(const void*, std::uint32_t);
+  void (PakRegistry::*g_applyAuxiliary)(std::span<const std::uint8_t>);
   void (CModeMgr::*g_run)(int, const char*);
   void (CModeMgr::*g_switch)(int, const char*);
 
@@ -727,13 +728,13 @@ namespace {
       return (this->*g_add)(filename);
     }
 
-    void ApplyAuxiliaryDetour(const void* data, std::uint32_t size) {
+    void ApplyAuxiliaryDetour(std::span<const std::uint8_t> data) {
       Exclusive archives(&g_archiveLock);
       {
         Exclusive lock(&g_lock);
         FlushAll();
       }
-      (this->*g_applyAuxiliary)(data, size);
+      (this->*g_applyAuxiliary)(data);
     }
   };
 

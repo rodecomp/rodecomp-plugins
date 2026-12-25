@@ -46,14 +46,14 @@ namespace {
       auto& w = static_cast<UIItemIdentifyWnd&>(window);
       Hash h; h.Add(w.m_selected); h.Add(w.m_title);
       for (const auto& item : w.m_items) { h.Add(item.itemIndex); h.Add(item.itemId); h.Add(item.quantity); }
-      if (Id() == WID_ITEMCOMPOSITIONWND) h.Add(static_cast<UIItemCompositionWnd&>(w).m_compositionState);
+      if (Id() == WID_ITEMCOMPOSITIONWND) h.Add(static_cast<UIItemCompositionWnd&>(w).m_cardIndex);
       return h.value;
     }
     void Build(Controls& c, UIWindow& window) override {
       auto& w = static_cast<UIItemIdentifyWnd&>(window);
       if (!w.m_title.empty()) c.Rich(RichText(w.m_title.c_str()));
       if (Id() == WID_ITEMCOMPOSITIONWND) {
-        c.Item(g_session.LookupClientItemByIdentity(static_cast<UIItemCompositionWnd&>(w).m_compositionState));
+        c.Item(g_session.LookupClientItemByIdentity(static_cast<UIItemCompositionWnd&>(w).m_cardIndex));
         c.Label("Inserting the card permanently changes the selected equipment.");
       }
       int row = 0;
@@ -111,11 +111,11 @@ namespace {
       Hash h;
       if (Id() == WID_MAKETARGETPROCESSWND) {
         auto& w = static_cast<UIMakeTargetProcessWnd&>(window);
-        h.Add(w.makeType);
+        h.Add(w.itemId);
         for (const auto& item : w.materials) h.Add(item.itemIndex);
       } else {
         auto& w = static_cast<UIMakeTargetResultWnd&>(window);
-        h.Add(w.makeType); h.Add(w.succeeded);
+        h.Add(w.itemId); h.Add(w.succeeded);
       }
       return h.value;
     }
@@ -124,7 +124,7 @@ namespace {
       product.identified = 1;
       if (Id() == WID_MAKETARGETRESULTWND) {
         auto& w = static_cast<UIMakeTargetResultWnd&>(window);
-        product.SetItemId(w.makeType);
+        product.SetItemId(w.itemId);
         c.Label(w.succeeded ? "Crafting succeeded" : "Crafting failed");
         c.Item(product);
         c.BeginActions();
@@ -133,7 +133,7 @@ namespace {
         return;
       }
       auto& w = static_cast<UIMakeTargetProcessWnd&>(window);
-      product.SetItemId(w.makeType);
+      product.SetItemId(w.itemId);
       c.Item(product);
       c.Label("Drag optional materials here from Inventory.");
       for (const auto& item : w.materials) {

@@ -209,7 +209,7 @@ namespace {
       }
     }
     if (const std::string* homepage = ChildText(clientInfo, "viewhomepage")) {
-      sprintf_s(g_homepageUrl, sizeof(g_homepageUrl), "%s", homepage->c_str());
+      sprintf_s(g_windowMgr.homepageUrl, sizeof(g_windowMgr.homepageUrl), "%s", homepage->c_str());
     }
     g_clientInfoLoaded = true;
   }

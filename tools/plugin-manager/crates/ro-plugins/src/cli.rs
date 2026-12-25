@@ -62,6 +62,12 @@ pub enum Command {
         /// Once the scene is ready, flip the plugin's bool setting KEY live N times, then leave it on (testing).
         #[arg(long, requires = "plugin", value_name = "KEY:N")]
         toggle: Option<String>,
+        /// Once the scene is ready, edit the settings one after the other as the user would; VALUE is TOML (testing).
+        #[arg(long, requires = "plugin", value_name = "KEY=VALUE")]
+        edit: Vec<String>,
+        /// How long each --edit stays on screen, in milliseconds.
+        #[arg(long, requires = "edit", default_value_t = 3000)]
+        hold: u64,
     },
     /// Installed plugins with recorded and predicted state
     List,

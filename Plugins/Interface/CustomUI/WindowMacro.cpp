@@ -160,7 +160,7 @@ namespace {
       Hash h;
       h.Add(static_cast<std::uint64_t>(r.m_mode));
       h.Add(r.activeOnly);
-      h.Add(static_cast<std::uint64_t>(r.reportCount));
+      h.Add(static_cast<std::uint64_t>(r.radius));
       for (const auto& e : r.m_entries) {
         h.Add(e.id);
         h.Add(e.name);

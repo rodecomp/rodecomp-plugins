@@ -49,7 +49,6 @@ preview.distance=Distance
 preview.tilt=Tilt
 
 preview.temporary=Preview only. Changes are not saved.
-preview.refresh=Restart to apply
 preview.discard=Discard changes
 preview.login=Login preview
 preview.stopping=Stopping

@@ -113,7 +113,7 @@ namespace {
   public:
     using Element::Element;
     void OnRender() override {
-      UIRoMapWnd* w = g_windowMgr.modal;
+      UIRoMapWnd* w = g_windowMgr.roMapWnd;
       if (!w || static_cast<size_t>(g_worldViewMgr.currentWorld) >= g_worldViewMgr.worlds.size()) return;
       const auto& rect = w->geometry;
       const auto first = g_renderer->noDepthAlphaQueue.size();
@@ -193,7 +193,7 @@ namespace {
       const auto command = [&c](const char* name, int id) {
         c.BindEventCallback(name, [id](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
           cui::Defer([id] {
-            if (auto* w = g_windowMgr.modal) w->SendMsg(nullptr, UM_COMMAND, id, 0, 0, 0);
+            if (auto* w = g_windowMgr.roMapWnd) w->SendMsg(nullptr, UM_COMMAND, id, 0, 0, 0);
           });
         });
       };
@@ -211,7 +211,7 @@ namespace {
         if (args.empty()) return;
         const int index = args.front().Get<int>();
         cui::Defer([index] {
-          auto* w = g_windowMgr.modal;
+          auto* w = g_windowMgr.roMapWnd;
           if (!w || static_cast<size_t>(index) >= g_worldViewMgr.worlds.size()) return;
           w->OnMouseMove(-1, -1);
           w->m_worldCombo->Select(index);
@@ -222,14 +222,14 @@ namespace {
       c.BindEventCallback("pick", &WorldMap::Pick, this);
       c.BindEventCallback("leave", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
         cui::Defer([] {
-          if (auto* w = g_windowMgr.modal) w->OnMouseMove(-1, -1);
+          if (auto* w = g_windowMgr.roMapWnd) w->OnMouseMove(-1, -1);
         });
       });
       c.BindEventCallback("dismiss", [this](Rml::DataModelHandle h, Rml::Event& e, const Rml::VariantList&) {
         if (e.GetParameter<int>("button", 0) == 1) {
           HideMenu(h);
           cui::Defer([] {
-            if (auto* w = g_windowMgr.modal) w->OnRBtnUp(0, 0);
+            if (auto* w = g_windowMgr.roMapWnd) w->OnRBtnUp(0, 0);
           });
         }
       });
@@ -238,7 +238,7 @@ namespace {
         if (args.empty()) return;
         const int index = args.front().Get<int>();
         cui::Defer([index, world = m_world, mapIndex = m_mapIndex] {
-          auto* w = g_windowMgr.modal;
+          auto* w = g_windowMgr.roMapWnd;
           if (!w || g_worldViewMgr.currentWorld != world) return;
           const auto& maps = g_worldViewMgr.CurrentWorld()->maps;
           if (mapIndex >= maps.size() || static_cast<size_t>(index) >= maps[mapIndex]->fields.size()) return;
@@ -252,7 +252,7 @@ namespace {
     }
 
     void Update(Rml::DataModelHandle h) override {
-      auto* w = g_windowMgr.modal;
+      auto* w = g_windowMgr.roMapWnd;
       if (!w) return;
       DockNavigation();
       cui::Set(h, "labels", m_labels, w->m_showLabels != 0);
@@ -336,7 +336,7 @@ namespace {
       if (!m_canSearch || m_query.empty()) return;
       HideMenu(h);
       cui::Defer([this, h, query = cui::FromUtf8(m_query)] {
-        auto* w = g_windowMgr.modal;
+        auto* w = g_windowMgr.roMapWnd;
         if (!w || w->m_searchEdit->disabled || w->m_searchEdit->geometry.x < 0) return;
         g_navigationManager.selectedPath = g_navigationManager.selectedPathNode = -1;
         w->m_searchEdit->SetText(query.c_str());
@@ -353,7 +353,7 @@ namespace {
         return;
       }
       if (click && m_view.panned) return;
-      auto* w = g_windowMgr.modal;
+      auto* w = g_windowMgr.roMapWnd;
       if (!w || static_cast<size_t>(m_world) >= g_worldViewMgr.worlds.size()) return;
       const auto at = At(e);
       const Source src = Fit(*w, e.GetCurrentElement()->GetBox().GetSize());
@@ -379,7 +379,7 @@ namespace {
         }
       }
       cui::Defer([click, x, y, world = m_world] {
-        auto* window = g_windowMgr.modal;
+        auto* window = g_windowMgr.roMapWnd;
         if (!window || g_worldViewMgr.currentWorld != world) return;
         window->OnMouseMove(x, y);
         if (click) window->OnLBtnUp(x, y);

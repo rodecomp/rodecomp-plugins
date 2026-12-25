@@ -26,6 +26,7 @@
 #include "Client/Mode/ModeMgr.h"
 #include "Contents/Camera/Camera.h"
 #include "Contents/World/World.h"
+#include "Contents/Sound/SoundConfiguration.h"
 #include "Contents/Sound/SoundMgr.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
@@ -347,6 +348,17 @@ namespace {
     g_mouse.SetY(-100);
   }
 
+  // A live edit of another setting: the demo starts over with the events that show that one. List items arrive as
+  // "<Key>.<index>".
+  void FocusSetting(const char* key) {
+    char name[40], current[40] = "";
+    std::snprintf(name, sizeof(name), "%.*s", static_cast<int>(std::strcspn(key, ".")), key);
+    if (GetEnvironmentVariableA("RO_PREVIEW_SETTING", current, sizeof(current)) < sizeof(current) && !std::strcmp(name, current)) return;
+    SetEnvironmentVariableA("RO_PREVIEW_SETTING", name);
+    preview::InstallGraphicsDemo(g_host);
+    g_demoStart = GetTickCount64();
+  }
+
   void PumpPreview() {
     static bool drawn = true;
     if (!g_sceneReady) drawn = false;
@@ -455,6 +467,7 @@ namespace {
         bool applied = g_setting && g_setting(game, key, value, reset);
         if (g_graphicsSetting && (reset || !applied)) applied = g_graphicsSetting(g_provider, key, value, reset) || applied;
         if (!applied) error = 1;
+        else if (!reset) FocusSetting(key);
       }
     } else if (command == View) {
       // Tilt, with bit 30 for Reset view and bit 31 for the HUD.
@@ -735,7 +748,7 @@ namespace {
     DWORD clock = (DWORD(time.wHour) << 8) | (DWORD(time.wMinute) << 16) | (DWORD(time.wSecond) << 24);
     if (!replay.SetHeaderInfo(date, clock, character, map, 0, x, y, 0, g_serviceType, g_serviceMode, 0) ||
         list.Open(REPLAY_FILE_WRITE, 0, 0) != 1) return false;
-    g_session.m_accountName.clear();
+    g_session.m_worldName.clear();
     std::memset(g_session.m_equipViewName, 0, sizeof(g_session.m_equipViewName));
     g_session.hp = 75;
     g_session.maxHp = 100;
@@ -917,7 +930,6 @@ namespace {
   struct LoginPreview : CLoginMode {
     void InitializeDetour(const char* name) {
       // Start directly at the login form, not a service-specific warning or an automatic connection.
-      g_launchPassCommandLine = false;
       g_session.m_launchPassCommandLine = false;
       g_session.m_loginErrorText[0] = '\0';
       if (!IsDemo("LoginFlow") || (g_loginStartMode != LOGIN_STATE_WARNING && g_loginStartMode != LOGIN_STATE_LICENSE &&
@@ -968,6 +980,31 @@ namespace {
     if (name && std::strcmp(name, "MutexInit") == 0 && GetLastError() == ERROR_ALREADY_EXISTS) SetLastError(ERROR_SUCCESS);
     return mutex;
   }
+
+  // A worker is hidden while it starts and has no window of its own afterwards: a system message box would wait for an
+  // answer nobody can give. The log says what the game reported, and the game goes on as after a click on OK or No.
+  decltype(&::MessageBoxA) g_messageBox;
+  int WINAPI AnswerMessageBox(HWND, LPCSTR text, LPCSTR caption, UINT type) {
+    g_host->Log("%s: message box \"%s\": %s", kName, caption ? caption : "", text ? text : "");
+    switch (type & MB_TYPEMASK) {
+    case MB_OK: return IDOK;
+    case MB_YESNO: case MB_YESNOCANCEL: return IDNO;
+    case MB_ABORTRETRYIGNORE: return IDIGNORE;
+    default: return IDCANCEL;
+    }
+  }
+
+  // Without an audio output (a monitor's speakers go away while it sleeps) WinMain shows "Audio System Init Failed" and
+  // exits. A preview then runs silently: in this mode the game opens no device. The setting is never saved from here.
+  bool (CSoundMgr::*g_openSound)();
+  struct SilentStart : CSoundMgr {
+    bool InitializeDetour() {
+      if ((this->*g_openSound)()) return true;
+      g_host->Log("%s: no audio output, the preview runs without sound", kName);
+      g_soundConfiguration.mode = SOUND_MODE_DISABLED;
+      return (this->*g_openSound)();
+    }
+  };
 
   // WinMain saves these unconditionally after the mode loop. Preview geometry, cursor settings and device
   // selection must never replace a player's saved settings, even when stopping through WM_CLOSE.
@@ -1028,6 +1065,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
             ro::HookVirtual<&CLoginMode::Initialize>(host, &LoginPreview::InitializeDetour, g_initialize, kName) &&
             length < sizeof(g_recording) &&
             ro::HookSystem(host, "kernel32.dll", "CreateMutexA", &CreateInstanceMutex, g_createMutex, kName) &&
+            ro::HookSystem(host, "user32.dll", "MessageBoxA", &AnswerMessageBox, g_messageBox, kName) &&
+            ro::Hook(host, &CSoundMgr::Initialize, &SilentStart::InitializeDetour, g_openSound, kName) &&
             preview::InstallOverlay(host) &&
             (length || !*g_provider || preview::InstallLoginDemo(host)) &&
             ro::HookNamed(host, "??0CLoginMode@@QAE@XZ", &SceneStart::ConstructDetour, g_loginConstructor, kName) &&

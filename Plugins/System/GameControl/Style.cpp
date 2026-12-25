@@ -418,7 +418,7 @@ Json DressRoomState(CGameMode&, const Json&) {
       choices.push_back(Json(jsoncons::json_object_arg, {{"index", i}, {"name", Utf8(entries[i].name)}, {"value", entries[i].value}}));
     }
   }
-  return Json(jsoncons::json_object_arg, {{"open", true}, {"tab", room->m_tab}, {"direction", room->m_page},
+  return Json(jsoncons::json_object_arg, {{"open", true}, {"tab", room->m_tab}, {"direction", room->m_direction},
     {"selected", std::move(selected)}, {"choices", std::move(choices)}});
 }
 Json DressRoomTab(CGameMode&, const Json& args) {
@@ -442,7 +442,7 @@ Json DressRoomSelect(CGameMode&, const Json& args) {
 Json DressRoomRotate(CGameMode&, const Json& args) {
   auto& room = DressRoom();
   room.SendMsg(nullptr, UM_COMMAND, Left(args) ? ID_LEFT : ID_RIGHT, 0, 0, 0);
-  return Json(jsoncons::json_object_arg, {{"direction", room.m_page}});
+  return Json(jsoncons::json_object_arg, {{"direction", room.m_direction}});
 }
 Json DressRoomReset(CGameMode&, const Json&) {
   auto& room = DressRoom();

@@ -262,11 +262,12 @@ namespace {
     }
   };
 
-  // A destroyed surface's copies go: a new surface (and its window's new texture) may reuse both addresses.
-  void (CDCBitmap::*g_destroy)();
-  struct DestroyHook : CDCBitmap {
-    void DestroyDetour() {
-      if (GetCurrentThreadId() != g_thread) return (this->*g_destroy)();
+  // A new surface (and its window's new texture) may reuse the addresses of a destroyed one: its copies go first.
+  // Not at destruction, which the exe inlines.
+  CDCBitmap* (CDCBitmap::*g_construct)(int, int);
+  struct ConstructHook : CDCBitmap {
+    CDCBitmap* ConstructDetour(int width, int height) {
+      if (GetCurrentThreadId() != g_thread) return (this->*g_construct)(width, height);
       const auto cached = g_caches.copies.find(this);
       if (cached != g_caches.copies.end()) Forget(g_caches, cached);
       for (auto it = g_uploads.copies.begin(); it != g_uploads.copies.end();) {
@@ -278,7 +279,7 @@ namespace {
           ++it;
         }
       }
-      (this->*g_destroy)();
+      return (this->*g_construct)(width, height);
     }
   };
 
@@ -318,6 +319,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
             g_verify ? " (verify: uploads anyway, counters each second)" : "");
   return ro::Hook(host, &CDCBitmap::UploadTexture, &BitmapHook::UploadTextureDetour, g_uploadTexture, kName) &&
          ro::Hook(host, &CDCBitmap::UpdateCache, &BitmapHook::UpdateCacheDetour, g_updateCache, kName) &&
-         ro::HookNamed(host, "??1CDCBitmap@@UAE@XZ", &DestroyHook::DestroyDetour, g_destroy, kName) &&
+         ro::HookNamed(host, "??0CDCBitmap@@QAE@HH@Z", &ConstructHook::ConstructDetour, g_construct, kName) &&
          ro::Hook(host, &DeviceOwnerDX7::RestoreLostSurfaces, &DeviceHook::RestoreLostSurfacesDetour, g_restoreLost, kName);
 }

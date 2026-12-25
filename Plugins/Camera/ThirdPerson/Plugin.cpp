@@ -273,12 +273,11 @@ namespace {
   void BoxesOnTheWay(const WorldSpatialTree* node, int depth, const float from[3], const float to[3], std::vector<behind::Box>& out,
                      std::vector<C3dActor*>& seen, int& budget) {
     if (!node || --budget < 0) return;
-    behind::Box nb{};
-    for (int i = 0; i < 3; ++i) {
-      nb.centre[i] = node->center[i];
-      nb.axis[i][i] = 1.0f;
-      nb.half[i] = std::fabs(node->halfSize[i]) + (i == 1 ? 200.0f : 20.0f);
-    }
+    const vector3d& centre = node->center;
+    const vector3d& half = node->halfSize;
+    const behind::Box nb{{centre.x, centre.y, centre.z},
+                         {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}},
+                         {std::fabs(half.x) + 20.0f, std::fabs(half.y) + 200.0f, std::fabs(half.z) + 20.0f}};
     float t0 = 0.0f, t1 = 0.0f;
     if (!behind::SpanIn(nb, from, to, t0, t1)) return;
     if (depth >= 5) {
@@ -421,7 +420,7 @@ namespace {
   // ---- mouse ----------------------------------------------------------------------------------------------------
   void CollectPicks(const CActorPickNode& node, std::vector<behind::AimBox>& monsters) {
     for (const ActorPickInfo* info : node.pickInfos) {
-      if (info && behind::MonsterJob(info->job) && info->healthState == 0) {
+      if (info && behind::MonsterJob(info->job) && info->pkMode == 0) {
         monsters.push_back({info->accountId, info->corners[0].x, info->corners[0].y, info->corners[1].x, info->corners[1].y});
       }
     }
@@ -467,7 +466,7 @@ namespace {
     case behind::Press::AttackLocked:
       if (mode.IsOverWeight(true)) return true;
       mode.SendMsg(MM_SETLOCKONMOUSE, 1, 0, 0, 0);
-      mode.RequestPlayerAction(static_cast<int>(g.locked), 2);
+      mode.RequestPlayerAction(g.locked, 2);
       return true;
     case behind::Press::Game:
       break;

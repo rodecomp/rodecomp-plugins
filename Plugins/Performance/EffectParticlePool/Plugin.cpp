@@ -18,10 +18,10 @@
 //   reset on read) into a per-block bitmap, and fills each freed block's written pages again. The
 //   ??_H detour then skips constructing RenderTriangleVertex arrays at a pooled block's triangles, since they already
 //   hold exactly those values.
-// - Effects: CRagEffect's constructor builds scene.vertices (512 faces, 1536 RagEffectFaceVertex constructors through
+// - Effects: CRagEffect's constructor builds its vertices (512 faces, 1536 RagEffectFaceVertex constructors through
 //   ??_H, the only call with that constructor in the exe), then memsets those same 0xD800 bytes to zero. The ??_H
 //   detour skips those constructors: the memset leaves the same bytes. Every other ??_H call runs the original.
-//   EFFECTPOOL_VERIFY=1 (environment) hooks CRagEffect's constructor and checks every new effect's scene.vertices
+//   EFFECTPOOL_VERIFY=1 (environment) hooks CRagEffect's constructor and checks every new effect's vertices
 //   against what the original leaves (all zero), and checks every pooled particle triangle whose constructors are
 //   skipped against what they write; both logged once a second.
 // - The sweeper is woken once per low-stock episode and once per batch of freed blocks, not per particle: a burst
@@ -605,14 +605,14 @@ namespace {
   }
 
   void* g_faceVertexConstructor;  // the exe's RagEffectFaceVertex::RagEffectFaceVertex
-  bool g_verify;                   // EFFECTPOOL_VERIFY=1: check every new CRagEffect's scene.vertices
+  bool g_verify;                   // EFFECTPOOL_VERIFY=1: check every new CRagEffect's vertices
   CRagEffect* (CRagEffect::*g_ragEffectCtor)();
   std::uint32_t g_checkedEffects, g_effectMismatches;
   DWORD g_lastReport;
   std::uint32_t g_checkedTriangles, g_triangleMismatches;  // verify: skipped particle triangles
   DWORD g_lastTriangleReport;
 
-  // Verification: with the constructors skipped, the memset alone must leave scene.vertices all zero, which is what
+  // Verification: with the constructors skipped, the memset alone must leave the effect's vertices all zero, which is what
   // the original leaves (constructors, then the same memset).
   struct RagEffectHook : CRagEffect {
     CRagEffect* CtorDetour() {
@@ -623,7 +623,7 @@ namespace {
         return face;
       }();
       bool same = true;
-      for (const RagEffectFace& face : self->scene.vertices) {
+      for (const RagEffectFace& face : self->vertices) {
         if (std::memcmp(&face, &zero, sizeof(face)) != 0) {
           same = false;
           break;
@@ -634,7 +634,7 @@ namespace {
       const DWORD now = GetTickCount();
       if (now - g_lastReport >= 1000) {
         g_lastReport = now;
-        g_host->Log("%s: verify: %u effects checked, %u with scene vertices differing from the original", kName,
+        g_host->Log("%s: verify: %u effects checked, %u with vertices differing from the original", kName,
                     g_checkedEffects, g_effectMismatches);
         g_checkedEffects = g_effectMismatches = 0;
       }
@@ -645,7 +645,7 @@ namespace {
   // `vector constructor iterator`: constructs `count` elements of `size` bytes at `p` with `constructor`.
   void __stdcall VectorConstructDetour(void* p, unsigned size, unsigned count, void* constructor) {
     if (constructor == g_faceVertexConstructor && OptimizeSwitch_Enabled()) {
-      // CRagEffect's constructor is the only caller with this constructor (scene.vertices, 512 x 3), and it memsets
+      // CRagEffect's constructor is the only caller with this constructor (its vertices, 512 x 3), and it memsets
       // those 0xD800 bytes to zero right after: what the constructors write never survives.
       return;
     }
@@ -708,7 +708,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_verify = GetEnvironmentVariableA("EFFECTPOOL_VERIFY", flag, sizeof(flag)) && flag[0] == '1';
   if (g_verify) {
     if (!ro::HookNamed(host, "??0CRagEffect@@QAE@XZ", &RagEffectHook::CtorDetour, g_ragEffectCtor, kName)) return false;
-    host->Log("%s: verifying effect scene vertices against the original", kName);
+    host->Log("%s: verifying effect vertices against the original", kName);
   }
   if (!(ro::Hook(host, &CRagEffect::LaunchEffectPrim, &LaunchHook::LaunchDetour, g_launch, kName) &&
         ro::HookSystem(host, "ucrtbase.dll", "malloc", &MallocDetour, g_malloc, kName) &&

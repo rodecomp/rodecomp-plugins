@@ -2,7 +2,7 @@
 //   configured maximum (the rest of the body is rodecomp's).
 // - ExpandLimit: CGameMode::ReceiveExtraInventorySlots ignores a value above 100; values up to the limit are stored and
 //   the inventory refreshed. The login-mode copy of that packet's handler is inlined in CLoginMode::PollNetworkStatus
-//   with the same 100 cap: while it runs, CConnection::ReadPacket notes an 0xB18 above 100 and up to the limit, and
+//   with the same 100 cap: while it runs, CRagConnection::ReadPacket notes an 0xB18 above 100 and up to the limit, and
 //   the value is stored after the original (WARP CustomInventoryExpandingLimit patches both).
 #include "RoPlugin.h"
 
@@ -81,7 +81,7 @@ namespace {
       this->expandedHeight = this->geometry.height;
       g_windowMgr.StoreSnapRectangle(this);
       this->lockDropBox->Move(79, this->geometry.height - 16);
-      this->optionBox->Move(103, this->geometry.height - 17);
+      this->compareBox->Move(103, this->geometry.height - 17);
       this->countButton->Move(23, this->geometry.height - 17);
       this->dealLockButton->Move(124, this->geometry.height - 19);
       if (this->filterWindow) {
@@ -107,11 +107,11 @@ namespace {
   };
 
   void (CLoginMode::*g_pollNetworkStatus)();
-  bool (CConnection::*g_readPacket)(void*, unsigned short*);
+  bool (CRagConnection::*g_readPacket)(void*, unsigned short*);
   bool g_polling;
   int g_loginSlots = -1;
 
-  struct ConnectionHook : CConnection {
+  struct ConnectionHook : CRagConnection {
     bool ReadPacketDetour(void* output, unsigned short* bytes) {
       const bool read = (this->*g_readPacket)(output, bytes);
       if (read && g_polling) {
@@ -161,6 +161,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          (g_expandLimit == 100 ||
           (ro::Hook(host, &CGameMode::ReceiveExtraInventorySlots, &GameModeHook::ReceiveSlotsDetour, g_receiveSlots, kName) &&
            ro::Hook(host, &CLoginMode::PollNetworkStatus, &LoginModeHook::PollNetworkStatusDetour, g_pollNetworkStatus, kName) &&
-           ro::Hook(host, static_cast<bool (CConnection::*)(void*, unsigned short*)>(&CConnection::ReadPacket),
+           ro::Hook(host, static_cast<bool (CRagConnection::*)(void*, unsigned short*)>(&CRagConnection::ReadPacket),
                     &ConnectionHook::ReadPacketDetour, g_readPacket, kName)));
 }

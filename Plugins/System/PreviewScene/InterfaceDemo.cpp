@@ -398,8 +398,8 @@ namespace {
       auto& entry = market->entries.emplace_back();
       entry.name = std::to_string(501 + i);
       entry.value = 10;
-      entry.field_0 = TYPE_HEAL;
-      entry.field_8 = 12500 * (1 << (i * 3));
+      entry.itemType = TYPE_HEAL;
+      entry.price = 12500 * (1 << (i * 3));
       entry.chunks.push_back({512, 0, 3 + i, 0});
     }
     market->UpdateScrollBar();
@@ -836,7 +836,7 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
     if (g_windowMgr.basicInfoWnd) g_windowMgr.basicInfoWnd->Invalidate();
     next = elapsedMs + 100;
   } else if (Is(plugin, "ApBarAllJobs")) {
-    mode->SendMsg(mode->itemWindow ? MM_REFRESH_PLAYERGAGE : MM_TOGGLE_PLAYERGAGE, 0, 0, 0, 0);
+    mode->SendMsg(mode->playerGaugeWindow ? MM_REFRESH_PLAYERGAGE : MM_TOGGLE_PLAYERGAGE, 0, 0, 0, 0);
   } else if (Is(plugin, "MenuButtons")) {
     if (auto* menu = g_windowMgr.EnsureWindow(WID_MENUICONWND)) menu->Show(1);
   } else if (Is(plugin, "NumberFormats") && Edited("BarterZenySeparators")) {

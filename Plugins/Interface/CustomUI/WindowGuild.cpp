@@ -779,7 +779,7 @@ namespace {
           const bool changed = change != pending.end();
           const int rank = changed ? change->second.positionId : m.positionId;
           const auto& title = RankName(rank, m.positionName);
-          m_members.push_back({m.characterId, rank, m.level, m.exp, static_cast<int>(std::lround(m.expRatio)), m.online != 0, changed,
+          m_members.push_back({static_cast<int>(m.characterId), rank, m.level, m.exp, static_cast<int>(std::lround(m.expRatio)), m.online != 0, changed,
                                known ? DisplayName(name) : ToUtf8(LookupMessage(MSI_NAMELESS_USER)), ToUtf8(title.c_str()),
                                ToUtf8(g_session.GetJobName(m.job, m.sex)), m.job, m.sex, m.head, m.headPalette});
         }

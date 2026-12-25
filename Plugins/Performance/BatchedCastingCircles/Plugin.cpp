@@ -48,7 +48,6 @@
 #include "Client/Mode/CGameMode.h"
 #include "Contents/Camera/Camera.h"
 #include "Contents/Effects/Core/RagEffect.h"
-#include "Contents/Effects/Core/RagEffectState.h"
 #include "Contents/Effects/Primitives/EffectPrim.h"
 #include "Contents/Effects/Primitives/EffectPrimitiveState.h"
 #include "Render/Primitives/DepthAlpha.h"
@@ -649,7 +648,7 @@ namespace {
   void (CEffectPrim::*g_renderSizedSquare)(matrix&);
 
   // RenderTeiRect's colour: alpha (a short, as passed) and the master's colour override, else r g b.
-  std::uint32_t TeiColor(const RagEffectScene& master, short alpha, unsigned char r, unsigned char g, unsigned char b) {
+  std::uint32_t TeiColor(const CRagEffect& master, short alpha, unsigned char r, unsigned char g, unsigned char b) {
     const int red = master.colorChannels[0] != -1 ? static_cast<unsigned char>(master.colorChannels[0]) : r;
     const int green = master.colorChannels[1] != -1 ? static_cast<unsigned char>(master.colorChannels[1]) : g;
     const int blue = master.colorChannels[2] != -1 ? static_cast<unsigned char>(master.colorChannels[2]) : b;
@@ -693,7 +692,7 @@ namespace {
       } else {
         alpha = 50;
         if (y < g_effectHoverLowerY) {
-          alpha = static_cast<int>((y + g_effectIconRadius) * g_jupitelThunderStormHeightOffset + g_effectHoverBaseAlpha);
+          alpha = static_cast<int>((y + g_effectIconRadius) * 15.0f + g_effectHoverBaseAlpha);
         }
         if (g_effectHoverUpperY < y) alpha = static_cast<int>(y * g_effectHoverAlphaScale);
       }
@@ -703,7 +702,7 @@ namespace {
     // RenderGroundFog's RenderTeiRect calls for one position, as quads.
     void FogQuads(Quads& job, const EffectPrimitiveSlot& slot, int block, const vector3d& v1, const vector3d& v2,
                   const vector3d& v3, const vector3d& v4) {
-      const RagEffectScene& master = this->state.master->scene;
+      const CRagEffect& master = *this->state.master;
       const short alpha = static_cast<short>(FogAlpha(slot, block, v1.y));
       const char kind = slot.flag1[0];
       const auto add = [&](unsigned char r, unsigned char g, unsigned char b, int times) {
@@ -768,7 +767,7 @@ namespace {
     // squares (extra 1), which run the original.
     bool SizedSquareQuads(Quads& job, std::uint32_t& destBlend) {
       if (this->state.size == SIZED_SQUARE_FOREGROUND_BLUE || this->state.size == SIZED_SQUARE_FOREGROUND_RED) return false;
-      const RagEffectScene& master = this->state.master->scene;
+      const CRagEffect& master = *this->state.master;
       const bool alphaBlend =
           this->state.size == SIZED_SQUARE_WHITE_ALPHA_BLEND || this->state.size == SIZED_SQUARE_ROTATING_WHITE_ALPHA_BLEND;
       destBlend = static_cast<std::uint32_t>(master.colorChannels[3] != -1 ? master.colorChannels[3] : (alphaBlend ? 6 : 2));
@@ -860,7 +859,7 @@ namespace {
             return (this->*original)(wtm);
           }
         } else {
-          const std::int32_t override = this->state.master->scene.colorChannels[3];
+          const std::int32_t override = this->state.master->colorChannels[3];
           destBlend = static_cast<std::uint32_t>(override != -1 ? override : 2);
           this->GroundFogQuads(job);
         }
@@ -985,7 +984,7 @@ namespace {
       bool faintAlpha;
       this->Palette(blend, red, green, blue, faintAlpha, circle.textureV);
       circle.fog = CurrentFog();
-      const RagEffectScene& master = this->state.master->scene;
+      const CRagEffect& master = *this->state.master;
       const int finalRed = master.colorChannels[0] != -1 ? static_cast<unsigned char>(master.colorChannels[0]) : red;
       const int finalGreen = master.colorChannels[1] != -1 ? static_cast<unsigned char>(master.colorChannels[1]) : green;
       const int finalBlue = master.colorChannels[2] != -1 ? static_cast<unsigned char>(master.colorChannels[2]) : blue;

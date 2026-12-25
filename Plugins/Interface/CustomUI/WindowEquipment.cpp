@@ -46,8 +46,8 @@ namespace {
       const auto start = overlays.size();
       FuncDrawWNDChar(window, 0, 0, static_cast<unsigned char>(window->GetSex()), static_cast<short>(window->GetJob()),
                       window->GetJob(), static_cast<short>(window->GetCostumeJob()), static_cast<short>(window->GetHead()),
-                      static_cast<short>(window->GetUpperHeadgear()), static_cast<short>(window->GetMiddleHeadgear()),
-                      static_cast<short>(window->GetLowerHeadgear()), window->robeId, 0, g_session.madogearType,
+                      static_cast<short>(window->GetLowerHeadgear()), static_cast<short>(window->GetUpperHeadgear()),
+                      static_cast<short>(window->GetMiddleHeadgear()), window->robeId, 0, g_session.madogearType,
                       window->bodyStyle, window->headPalette, GetAttribute<int>("facing", 0) & 7, 0, window->m_updateTick).Draw(true);
       if (overlays.size() == start) return;
 

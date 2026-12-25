@@ -506,10 +506,10 @@ namespace enhanced {
     }
 
     struct GroundResourceHook : CGndRes {
-      void LightmapDetour(int index, unsigned char* decoded) const {
-        (this->*g_lightmap)(index, decoded);
+      void LightmapDetour(int index, GroundLightmapInfo* info) const {
+        (this->*g_lightmap)(index, info);
         // Maps load on the active renderer; a device that refused the shadows keeps the game's.
-        if (!g_unavailable.load(std::memory_order_relaxed) && RenderLayer_Active()) std::memset(decoded, 255, 64);
+        if (!g_unavailable.load(std::memory_order_relaxed) && RenderLayer_Active()) std::memset(info->intensity, 255, sizeof(info->intensity));
       }
     };
   }

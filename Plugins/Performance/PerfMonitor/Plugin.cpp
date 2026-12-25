@@ -7,7 +7,7 @@
 //
 // Parts of a frame. Each is an exe function the Update calls, hooked to time every call (Recorder.h, kZones):
 //   PumpApplicationMessages, CGameMode::ProcessIncomingPackets, CLoginMode::PollNetworkStatus,
-//   CTimeScheduler::Process, CGameMode::ProcessInput, CSoundMgr::Update, EffectLists::Update, CWorld::OnProcess,
+//   CTimeScheduler::Process, CGameMode::ProcessInput, CSoundMgr::Update, CEffectMgr::Update, CWorld::OnProcess,
 //   CView::Update, CView::Render, CGameMode::DrawMiniMap, UIWindowMgr::DrawWindows, ResourceMgr::Load (both).
 // Inside them, the functions a crowd of actors and effects multiplies, so a frame that grows with the scene says why:
 //   in CWorld::OnProcess, the actors' OnProcess (CPc, CPlayer, CNpc, CSkill, CItem) and their ProcessState
@@ -27,7 +27,7 @@
 // after them in every Update, is the render part for any backend, and CRendererDX9/DX7::Draw and ::Present are
 // timed inside it when the game's own renderers run.
 //
-// Network. CConnection::ReadPacket (the game and login modes both read through it) counts each packet and
+// Network. CRagConnection::ReadPacket (the game and login modes both read through it) counts each packet and
 // times its handling as the time until the next one is read; CConnection::Send counts what is sent;
 // CSession::AddPingSample receives the round trip of the game's time-sync packet, as the game measures it.
 //
@@ -164,7 +164,7 @@ namespace {
   void (CMode::*g_takeScreenshot)();
   CRes* (ResourceMgr::*g_load)(const char*);
   CRes* (ResourceMgr::*g_loadString)(std::string);
-  bool (CConnection::*g_readPacket)(void*, unsigned short*);
+  bool (CRagConnection::*g_readPacket)(void*, unsigned short*);
   bool (CConnection::*g_send)(int, const void*);
   std::uint32_t (CSession::*g_addPingSample)(std::uint32_t);
   bool (UIWindow::*g_windowUpdate)(int);
@@ -324,7 +324,7 @@ namespace {
     }
   };
 
-  struct ConnectionHook : CConnection {
+  struct ConnectionHook : CRagConnection {
     // `bytes` may be null: the login mode reads packets without asking for their size.
     bool ReadPacketDetour(void* output, unsigned short* bytes) {
       if (!OnMainThread()) {
@@ -514,7 +514,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     HookZone<&CTimeScheduler::Process, ZoneScheduler>(host) &&
     HookZone<&CGameMode::ProcessInput, ZoneInput>(host) &&
     HookZone<&CSoundMgr::Update, ZoneSound>(host) &&
-    HookZone<&EffectLists::Update, ZoneEffects>(host) &&
+    HookZone<&CEffectMgr::Update, ZoneEffects>(host) &&
     HookZone<&CWorld::OnProcess, ZoneActors>(host) &&
     HookVirtualZone<&CView::Update, ZoneCamera>(host) &&
     HookVirtualZone<&CView::Render, ZoneScene>(host) &&
@@ -528,7 +528,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     HookVirtualZone<&CRendererDX7::Present, ZonePresent>(host) &&
     ro::Hook(host, static_cast<CRes* (ResourceMgr::*)(const char*)>(&ResourceMgr::Load), &ResourceHook::LoadDetour, g_load, kName) &&
     ro::Hook(host, static_cast<CRes* (ResourceMgr::*)(std::string)>(&ResourceMgr::Load), &ResourceHook::LoadStringDetour, g_loadString, kName) &&
-    ro::Hook(host, &CConnection::ReadPacket, &ConnectionHook::ReadPacketDetour, g_readPacket, kName) &&
+    ro::Hook(host, &CRagConnection::ReadPacket, &ConnectionHook::ReadPacketDetour, g_readPacket, kName) &&
     ro::Hook(host, &CConnection::Send, &ConnectionHook::SendDetour, g_send, kName) &&
     ro::Hook(host, &CSession::AddPingSample, &SessionHook::AddPingSampleDetour, g_addPingSample, kName) &&
     ro::HookVirtual<&UIWindow::Update>(host, &WindowHook::UpdateDetour, g_windowUpdate, kName) &&

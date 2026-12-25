@@ -1,7 +1,6 @@
 #include "SpellApi.h"
 #include "Settings.h"
 #include "RoPlugin.h"
-#include "Contents/Effects/Core/EffectActor.h"
 #include "Contents/Effects/Core/RagEffect.h"
 
 namespace enhanced {
@@ -14,16 +13,16 @@ namespace enhanced {
       void Clip(EZeffectClip* clip, const EZeffectTransform* transform, int index, const matrix& view) {
         (this->*g_clip)(clip, transform, index, view);
         // Render checks global and party visibility, then numbers the first drawn layer zero.
-        if (index || state.stateCnt < 0 || state.stateCnt >= state.duration || !GraphicsCore_InWorldRender()) return;
+        if (index || this->stateCnt < 0 || this->stateCnt >= this->duration || !GraphicsCore_InWorldRender()) return;
         // Animation duration is often a sentinel. Follow the brightest active layer instead.
         float alpha = transform->crA;
-        for (int i = 1; i < scene.resourceData->clipCount && alpha < 255.f; ++i) {
-          if (scene.layerDrawn[i] && scene.transforms[i].crA > alpha) alpha = scene.transforms[i].crA;
+        for (int i = 1; i < this->resourceData->clipCount && alpha < 255.f; ++i) {
+          if (this->layerDrawn[i] && this->transforms[i].crA > alpha) alpha = this->transforms[i].crA;
         }
         if (alpha < 1.f) return;
-        const auto& p = state.parent->placement.position;
+        const auto& p = this->parent->placement.position;
         const float opacity = alpha >= 255.f ? 1.f : alpha / 255.f;
-        for (unsigned i = 0; i < g_count; ++i) g_callbacks[i](state.type, p.x, p.y, p.z, opacity);
+        for (unsigned i = 0; i < g_count; ++i) g_callbacks[i](this->type, p.x, p.y, p.z, opacity);
       }
     };
   }

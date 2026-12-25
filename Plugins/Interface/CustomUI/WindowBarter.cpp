@@ -41,7 +41,7 @@ namespace {
       Hash h; h.Add(g_session.m_zeny); h.Add(g_session.m_weight); h.Add(g_session.m_maxWeight);
       if (expanded_ && g_expandedBarterMarketItemMgr) {
         auto& m = *g_expandedBarterMarketItemMgr;
-        for (const auto* rows : {&m.items, &m.entries}) for (const auto& r : *rows) { h.Add(r.id); h.Add(r.value); h.Add(r.field_8); }
+        for (const auto* rows : {&m.items, &m.entries}) for (const auto& r : *rows) { h.Add(r.id); h.Add(r.value); h.Add(r.price); }
         h.Add(m.total);
       } else if (!expanded_ && g_barterMarketItemMgr) {
         auto& m = *g_barterMarketItemMgr;
@@ -64,8 +64,8 @@ namespace {
           c.BeginRow();
           c.Item(row.ToItemInfo(), enabled ? drop : Action{}, 0, -1, {}, enabled ? Move(source, target, row, amount, &CGameMode::BeginDragBarterEntry, false) : Action{});
           std::string text = ToUtf8(row.name.c_str()) + (basket_ ? " x" + to_string(row.value) : row.value < 0 ? "" : " (stock " + to_string(row.value) + ")");
-          if (row.field_8) text += " / " + to_string(row.field_8) + " z";
-          for (const auto& cost : row.chunks) text += " / " + Name(cost.field_0) + (cost.field_4 ? " +" + to_string(cost.field_4) : "") + " x" + to_string(cost.amount);
+          if (row.price) text += " / " + to_string(row.price) + " z";
+          for (const auto& cost : row.chunks) text += " / " + Name(cost.itemId) + (cost.refine ? " +" + to_string(cost.refine) : "") + " x" + to_string(cost.amount);
           c.Label(text);
           c.Button(basket_ ? "Remove" : "Add", drop, enabled);
           c.EndRow();

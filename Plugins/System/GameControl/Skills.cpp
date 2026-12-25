@@ -47,7 +47,7 @@ namespace {
       throw runtime_error("The current character or window state prevents skill use.");
     if (!g_session.IsRequestReady(skill.id)) throw runtime_error("The skill is on cooldown.");
     if (skill.id == MC_VENDING || skill.id == MC_CHANGECART) {
-      if (g_session.replayPacketMode <= 0) throw runtime_error("This skill requires an equipped cart.");
+      if (g_session.cartType <= 0) throw runtime_error("This skill requires an equipped cart.");
       if (g_session.m_sp < (skill.id == MC_VENDING ? 30 : 40)) throw runtime_error("Not enough SP.");
     }
   }

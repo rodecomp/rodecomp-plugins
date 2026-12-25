@@ -51,7 +51,7 @@ void DrawNode(const C3dNode& node, const matrix& parentView, bool vertices, bool
     const auto first = g_points.size();
     for (int i = 0; i < mesh->vertexCount; ++i) {
       RenderVertex p;
-      g_renderer->Project(mesh->vertices[i].data(), view.values, p);
+      g_renderer->Project(&mesh->vertices[i].x, view.values, p);
       g_points.push_back({p.x, p.y, p.rhw > 0 && p.z > 0 && p.z < 1});
     }
     if (faces && mesh->faceCount > 0) DrawEdges(*mesh, g_points.data() + first, line);

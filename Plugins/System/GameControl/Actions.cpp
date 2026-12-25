@@ -267,7 +267,7 @@ namespace {
       {"mdef", StatPair(g_session.m_mdef1, g_session.m_mdef2)},
       {"hit", g_session.m_hit}, {"flee", StatPair(g_session.m_flee1, g_session.m_flee2)},
       {"crit", g_session.m_critical}, {"aspd", (2000 - g_session.m_aspd) / 10},
-      {"attack_range", g_session.storeItemLimit}, // ZC_ATTACK_RANGE; used by CPlayer's attack logic.
+      {"attack_range", g_session.attackRange}, // ZC_ATTACK_RANGE; used by CPlayer's attack logic.
       {"move_speed", g_session.m_moveSpeed},
       {"patk", hasTraits ? TraitValue(SP_PATK) : Json::null()},
       {"smatk", hasTraits ? TraitValue(SP_SMATK) : Json::null()},

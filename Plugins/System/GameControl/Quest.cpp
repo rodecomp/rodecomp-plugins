@@ -574,8 +574,8 @@ Json AchievementExpand(CGameMode&, const Json& args) {
   const bool expanded = RequiredBool(args, "expanded");
   Interactive();
   auto* window = g_windowMgr.LookupWindow(WID_ACHTRACINGWND);
-  auto it = std::find_if(g_achievementTracking.begin(), g_achievementTracking.end(), [id](const auto& row) { return row.id == id; });
-  if (!window || it == g_achievementTracking.end()) throw runtime_error("No such entry is displayed in the achievement tracker.");
+  auto it = std::find_if(g_session.trackedAchievements.begin(), g_session.trackedAchievements.end(), [id](const auto& row) { return row.id == id; });
+  if (!window || it == g_session.trackedAchievements.end()) throw runtime_error("No such entry is displayed in the achievement tracker.");
   if ((it->expanded != 0) != expanded) window->SendMsg(nullptr, UM_TEXT_LBTN_UP, ID_TOGGLE_TRACKED_ACHIEVEMENT, id, 0, 0);
   if ((it->expanded != 0) != expanded) throw runtime_error("The tracker did not change.");
   return Ok();
@@ -651,7 +651,7 @@ Json NavigationWindow(CGameMode&, const Json& args) {
   if (open) {
     auto& window = Navigator();
     window.SendMsg(nullptr, UM_COMMAND, minimized ? ID_MINI : ID_BASE, 0, 0, 0);
-    if (g_windowMgr.modal) g_windowMgr.modal->UpdateNavigationButtons();
+    if (g_windowMgr.roMapWnd) g_windowMgr.roMapWnd->UpdateNavigationButtons();
   } else {
     if (Has(args, "minimized")) throw invalid_argument("Cannot minimize a closed window.");
     if (g_navigationManager.viewMode == NAVIGATION_VIEW_ROUTE) throw runtime_error("Use game_navigation_stop before closing Navigation.");
@@ -720,7 +720,7 @@ Json NavigateSelected(CGameMode&, const Json& args) {
   if (result < 0) throw runtime_error("No route to the selected destination (client result " + std::to_string(result) + ").");
   nav.displayMode = NAVIGATION_DISPLAY_ROUTE;
   nav.SelectTarget(nav.selectedNode);
-  if (g_windowMgr.modal) g_windowMgr.modal->RefreshWorldMapMarks();
+  if (g_windowMgr.roMapWnd) g_windowMgr.roMapWnd->RefreshWorldMapMarks();
   window.RefreshLayout();
   if (auto* steps = g_windowMgr.LookupWindow(WID_NAVIGATIONRUIDEWND)) {
     if (nav.data.info) steps->SendMsg(nullptr, UM_REFRESH, 0, 0, 0, 0);
@@ -830,7 +830,7 @@ Json MapState(CGameMode& game, const Json&) {
   game.PlayerCell(&x, &y);
   Json result(jsoncons::json_object_arg, {{"map", Utf8(g_session.m_navigationPlayerMap)}, {"name", Utf8(g_session.GetPlayerMapDisplayName())},
     {"width", game.TerrainWidth()}, {"height", game.TerrainHeight()}, {"x", x}, {"y", y}, {"navigation_allowed", g_session.IsNavigationAllowed()},
-    {"world_map", g_windowMgr.modal != nullptr}, {"local_map", g_windowMgr.miniMapWnd != nullptr}, {"zoom", g_windowMgr.minimapZoom},
+    {"world_map", g_windowMgr.roMapWnd != nullptr}, {"local_map", g_windowMgr.miniMapWnd != nullptr}, {"zoom", g_windowMgr.minimapZoom},
     {"minimap", !g_windowMgr.minimapZoomWnd ? "hidden" : g_windowMgr.minimapColor == 0xFFFFFFFFu ? "opaque" : "translucent"},
     {"markers_visible", g_windowMgr.minimapMarkersVisible != 0}});
   Json towns(jsoncons::json_array_arg), markers(jsoncons::json_array_arg), pings(jsoncons::json_array_arg);
@@ -890,7 +890,7 @@ Json MinimapDisplay(CGameMode& game, const Json& args) {
   const auto mode = Text(args, "mode", 12);
   if (mode != "hidden" && mode != "opaque" && mode != "translucent") throw invalid_argument("mode must be hidden, opaque or translucent.");
   Interactive();
-  if (g_windowMgr.modal || !game.canRotateView) throw runtime_error("The minimap hotkey is unavailable here.");
+  if (g_windowMgr.roMapWnd || !game.canRotateView) throw runtime_error("The minimap hotkey is unavailable here.");
   if (mode == "hidden") Close(WID_MINIMAPZOOMWND);
   else {
     Open<UIMinimapZoomWnd>(WID_MINIMAPZOOMWND);

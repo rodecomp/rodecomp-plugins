@@ -469,11 +469,11 @@ namespace {
       const int job = this->displayJob;
       const unsigned char sex = static_cast<unsigned char>(this->displaySex);
       const short head = static_cast<short>(this->displayHead);
-      const short weapon = static_cast<short>(this->upperHeadgear);
-      const short shield = static_cast<short>(this->middleHeadgear);
-      const short accessory = static_cast<short>(this->lowerHeadgear);
+      const short lower = static_cast<short>(this->lowerHeadgear);
+      const short upper = static_cast<short>(this->upperHeadgear);
+      const short middle = static_cast<short>(this->middleHeadgear);
       const short costumeJob = static_cast<short>(this->costumeJob);
-      FuncDrawWNDChar(this, this->geometry.width / 2 + 1, 149, sex, job, this->displayJob, costumeJob, head, weapon, shield, accessory,
+      FuncDrawWNDChar(this, this->geometry.width / 2 + 1, 149, sex, job, this->displayJob, costumeJob, head, lower, upper, middle,
                       this->robeId, 0, g_session.madogearType, this->bodyStyle, this->headPalette, 0, 0, this->m_updateTick)
         .Draw(false);
 

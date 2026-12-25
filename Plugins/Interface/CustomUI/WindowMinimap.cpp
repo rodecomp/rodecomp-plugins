@@ -46,7 +46,7 @@ namespace {
       (this->*g_drawMinimap)();
       // Includes the native path before the Rml context exists, on load failure and during native dialogs.
       if (first == queue.size() || !cui::Replaces(WID_MINIMAPZOOMWND)) return;
-      if (!g_windowMgr.modal && g_windowMgr.minimapZoomWnd && g_windowMgr.minimapZoomWnd->geometry.visible) {
+      if (!g_windowMgr.roMapWnd && g_windowMgr.minimapZoomWnd && g_windowMgr.minimapZoomWnd->geometry.visible) {
         g_layerFrame = g_renderer->frame;
         g_layer.assign(queue.begin() + first, queue.end());
       }

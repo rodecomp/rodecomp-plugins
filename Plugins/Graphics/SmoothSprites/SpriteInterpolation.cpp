@@ -192,7 +192,7 @@ namespace enhanced {
     // within this frame's budget; null when there is none (yet) and the game's frame is shown.
     const Pair* FindPair(CSprRes& sprite, const CActRes& action, unsigned animation, unsigned current, int next, unsigned cellIndex, bool looping) {
       if (animation >= 0x10000u || current >= 0x10000u) return nullptr;
-      const std::vector<ActionFrame>& frames = action.Animation(animation);
+      const std::vector<ActionFrame>& frames = action.Animation(animation).frames;
       const SpriteFrameCell* from = current < frames.size() ? PlainCell(sprite, frames[current], cellIndex) : nullptr;
       const SpriteFrameCell* to = from && static_cast<unsigned>(next) < frames.size() ? PlainCell(sprite, frames[next], cellIndex) : nullptr;
       if (!to) return nullptr;
@@ -271,7 +271,7 @@ namespace enhanced {
       if (r.animationSequenceActive != 0 || r.timedSequenceActive != 0 || r.frameSequenceActive != 0) return -1;
       if (r.isMotionFinished || r.isMotionFreezed || !(r.speed > 0.0f)) return -1;
       if (r.motionType != MT_LOOP && r.motionType != MT_ONETIME) return -1;
-      const int count = static_cast<int>(action.FrameCount(r.previousAnimation));
+      const int count = action.FrameCount(r.previousAnimation);
       if (count < 2) return -1;
       // A walking actor's frame comes from the distance it has covered (CGameActor::ProcessMotionWithDist), not
       // the clock: checked first, as the clock's frame can match it by chance and would give a wrong fraction.
@@ -322,7 +322,7 @@ namespace enhanced {
         const unsigned animation = static_cast<unsigned>(this->render.previousAnimation);
         const unsigned current = static_cast<unsigned>(this->render.curMotion);
         // DrawSprite draws every cell of the frame: only single-cell frames can be replaced as a whole.
-        const std::vector<ActionFrame>& frames = action->Animation(animation);
+        const std::vector<ActionFrame>& frames = action->Animation(animation).frames;
         const Pair* pair = current < frames.size() && frames[current].cellCount == 1
                              ? FindPair(*sprite, *action, animation, current, next, 0, this->render.motionType == MT_LOOP)
                              : nullptr;
@@ -340,7 +340,7 @@ namespace enhanced {
     public:
       void Add(const CActRes* action, unsigned animation, unsigned current, unsigned next, float share) {
         if (!action || count_ == kMax || animation >= action->animations.size()) return;
-        const std::vector<ActionFrame>& frames = action->Animation(animation);
+        const std::vector<ActionFrame>& frames = action->Animation(animation).frames;
         if (current >= frames.size() || next >= frames.size()) return;
         ActionFrame& from = const_cast<ActionFrame&>(frames[current]);
         const ActionFrame& to = frames[next];
@@ -377,7 +377,7 @@ namespace enhanced {
     public:
       MoveCells(const CActRes& action, unsigned animation, unsigned current, unsigned next, float share) {
         if (animation >= action.animations.size()) return;
-        const std::vector<ActionFrame>& frames = action.Animation(animation);
+        const std::vector<ActionFrame>& frames = action.Animation(animation).frames;
         if (current >= frames.size() || next >= frames.size()) return;
         ActionFrame& from = const_cast<ActionFrame&>(frames[current]);
         const ActionFrame& to = frames[next];

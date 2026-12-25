@@ -79,7 +79,7 @@ Json StoreSearchState(CGameMode&, const Json&) {
   const bool pending = Pending(*window);
   Json state(jsoncons::json_object_arg, {{"open", true}, {"pending", pending}, {"status", Utf8(window->m_statusText)},
     {"remaining", g_session.storeSearchCount}, {"requires_confirmation", g_session.m_storeSearchPage != 0},
-    {"type", window->m_searchType}, {"partial", window->m_matchOption != 0}, {"name", Utf8(window->m_edits[1]->Text())},
+    {"type", window->m_searchType}, {"partial", window->m_partialMatch != 0}, {"name", Utf8(window->m_edits[1]->Text())},
     {"card", Utf8(window->m_edits[0]->Text())}, {"min_price", Utf8(window->m_edits[2]->Text())},
     {"max_price", Utf8(window->m_edits[3]->Text())}, {"page", window->m_page},
     {"has_previous", !pending && window->m_page > 1}, {"has_next", !pending && HasNext(*window)}});
@@ -109,14 +109,14 @@ Json StoreSearchQuery(CGameMode&, const Json& arguments) {
   const bool submit = Bool(arguments, "submit", true);
   if (submit && g_session.storeSearchCount <= 0) throw runtime_error("No store searches remaining.");
 
-  if (partial != (window.m_matchOption != 0)) {
+  if (partial != (window.m_partialMatch != 0)) {
     for (auto* child : window.m_children) {
       if (child->geometry.id == ID_CHECK) {
         static_cast<UICheckBox*>(child)->SetChecked(partial);
         break;
       }
     }
-    if (partial != (window.m_matchOption != 0)) throw runtime_error("The partial match checkbox is unavailable.");
+    if (partial != (window.m_partialMatch != 0)) throw runtime_error("The partial match checkbox is unavailable.");
   }
   window.SendMsg(window.m_radios[type], UM_COMMAND, ID_RADIOBTN, 0, 0, 0);
   window.m_edits[1]->SetText(name.c_str());

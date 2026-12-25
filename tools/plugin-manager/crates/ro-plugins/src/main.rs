@@ -24,8 +24,8 @@ fn main() {
     };
     match args.command.take() {
         #[cfg(windows)]
-        Some(cli::Command::Preview { executable, plugin, replay, record_landscape, script, then, toggle }) => {
-            if let Err(error) = gui::run_preview(&executable, plugin, replay, record_landscape, script, then, toggle) {
+        Some(cli::Command::Preview { executable, plugin, replay, record_landscape, script, then, toggle, edit, hold }) => {
+            if let Err(error) = gui::run_preview(&executable, plugin, replay, record_landscape, script, then, toggle, edit, hold) {
                 eprintln!("ro-plugins: {error}");
                 std::process::exit(1);
             }

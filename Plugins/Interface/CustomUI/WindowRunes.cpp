@@ -111,7 +111,7 @@ namespace {
         }
         const auto perfect = o.perfectUpgrades.find(base);
         if (perfect != o.perfectUpgrades.end()) {
-          for (const auto& [id, cost] : perfect->second) {
+          for (const auto& [id, cost] : perfect->second.enchants) {
             c.Label("Upgrade to " + Name(id));
             Price(c, cost);
             const bool upgrade = o.isUpgrade;
@@ -124,10 +124,10 @@ namespace {
       }
       bool enchanted = false;
       for (int slot : info.slots) if (slot >= 0 && slot < 4 && item.cards[slot]) enchanted = true;
-      if (info.resetEnabled && enchanted) {
+      if (info.reset.enabled && enchanted) {
         c.Label("Reset removes every enchantment on this item.");
-        Price(c, info.reset);
-        c.Button("Reset enchantments", [mgr, group, index](UIWindow&) { mgr->RequestResetEnchant(group, index); }, !busy && Affordable(info.reset));
+        Price(c, info.reset.require);
+        c.Button("Reset enchantments", [mgr, group, index](UIWindow&) { mgr->RequestResetEnchant(group, index); }, !busy && Affordable(info.reset.require));
       }
       c.Button("Close", [](UIWindow&) { CloseEnchantWindow(); });
     }

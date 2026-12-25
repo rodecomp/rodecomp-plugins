@@ -23,7 +23,7 @@ namespace {
     StoreSearch() : ControlsWindow(WID_SEARCH_STORE_INFO, "storeSearch", "Store search", 430) {}
     std::uint64_t Stamp(UIWindow& window) const override {
       auto& w = static_cast<UISerachStoreInfoWnd&>(window);
-      Hash h; h.Add(w.m_page); h.Add(w.m_searchType); h.Add(w.m_matchOption); h.Add(w.m_searchPending); h.Add(w.m_statusText);
+      Hash h; h.Add(w.m_page); h.Add(w.m_searchType); h.Add(w.m_partialMatch); h.Add(w.m_searchPending); h.Add(w.m_statusText);
       h.Add(g_session.storeSearchCount); h.Add(g_session.m_storeSearchHasNext);
       for (const auto& r : g_session.storeSearchResults) { h.Add(r.storeId); h.Add(r.price); h.Add(r.quantity); h.Add(r.item.itemId); }
       return h.value;
@@ -46,7 +46,7 @@ namespace {
       };
       for (int i : {1, 0, 2, 3}) c.Field("edit" + to_string(i), labels[i], ToUtf8(w.m_edits[i]->Text()), w.m_edits[i]->maximum,
                                          i > 1 ? FieldType::Number : FieldType::Text, find);
-      c.Check("Partial name match", w.m_matchOption != 0, Command(ID_CHECK, !w.m_matchOption));
+      c.Check("Partial name match", w.m_partialMatch != 0, Command(ID_CHECK, !w.m_partialMatch));
       c.Button("Search", find, !w.m_searchPending && g_session.storeSearchCount > 0);
       c.Label(to_string(g_session.storeSearchCount) + " searches left");
       if (!w.m_statusText.empty()) c.Rich(RichText(w.m_statusText.c_str()));

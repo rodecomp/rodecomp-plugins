@@ -1,6 +1,6 @@
 name = "DataTweaks"
 category = "Data"
-version = "1.1.4"
+version = "1.1.5"
 unload = "restart"
 description = "Raises data limits and changes how some data is loaded: guild emblem size, headgear view ids, 3D monster bones, EffectTool scripts, status icons, per-server item info, captcha buffer and homunculus AI skills."
 libs = ["user32.lib"]

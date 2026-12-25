@@ -166,7 +166,7 @@ Json CraftState(CGameMode&, const Json&) {
   Json result(jsoncons::json_object_arg);
   if (auto* w = g_windowMgr.itemIdentifyWnd) result.insert_or_assign("identify", Items(w->m_items));
   if (auto* w = g_windowMgr.itemCompositionWnd) {
-    result.insert_or_assign("card", Json(jsoncons::json_object_arg, {{"card", w->m_compositionState}, {"targets", Items(w->m_items)}}));
+    result.insert_or_assign("card", Json(jsoncons::json_object_arg, {{"card", w->m_cardIndex}, {"targets", Items(w->m_items)}}));
   }
   if (auto* w = g_windowMgr.itemRepairWnd) result.insert_or_assign("repair", IndexedChoices(*w));
   if (auto* w = g_windowMgr.weaponRefineWnd) result.insert_or_assign("weapon_refine", IndexedChoices(*w));
@@ -181,10 +181,10 @@ Json CraftState(CGameMode&, const Json&) {
     result.insert_or_assign("craft_targets", std::move(ids));
   }
   if (auto* w = g_windowMgr.makeTargetProcessWnd) {
-    result.insert_or_assign("forge", Json(jsoncons::json_object_arg, {{"item", w->makeType}, {"materials", Items(w->materials)}}));
+    result.insert_or_assign("forge", Json(jsoncons::json_object_arg, {{"item", w->itemId}, {"materials", Items(w->materials)}}));
   }
   if (auto* w = g_windowMgr.makeTargetResultWnd) {
-    result.insert_or_assign("craft_result", Json(jsoncons::json_object_arg, {{"item", w->makeType}, {"success", w->succeeded}}));
+    result.insert_or_assign("craft_result", Json(jsoncons::json_object_arg, {{"item", w->itemId}, {"success", w->succeeded}}));
   }
   if (auto* w = Find<UIRefiningWnd>(WID_REFININGWND)) {
     Json options(jsoncons::json_array_arg);
@@ -225,7 +225,7 @@ Json CraftState(CGameMode&, const Json&) {
   }
   if (auto* w = Find<UILapineBoxWnd>(WID_LAPINEBOXWND)) {
     result.insert_or_assign("lapine", Json(jsoncons::json_object_arg, {{"available", Ingredients(*w->ingredientList)},
-      {"requirements", Requirements(w->ingredientList->materials)}, {"slots", w->maxItems}, {"staged", Items(w->items)}, {"pending", !!w->waiting}}));
+      {"requirements", Requirements(w->ingredientList->materials)}, {"slots", w->needItemCount}, {"staged", Items(w->items)}, {"pending", !!w->waiting}}));
   }
   if (auto* w = Find<UILapineUpgradeBoxWnd>(WID_LAPINEUPGRADEBOXWND)) {
     result.insert_or_assign("lapine_upgrade", Json(jsoncons::json_object_arg, {{"available", Ingredients(*w->ingredientList)},
@@ -275,7 +275,7 @@ Json CardTargets(CGameMode& game, const Json& args) {
 Json CardInsert(CGameMode&, const Json& args) {
   auto& w = Require(g_windowMgr.itemCompositionWnd);
   const unsigned card = Index(args, "card");
-  if (card != static_cast<unsigned>(w.m_compositionState) || Owned(card).itemType != TYPE_CARD) throw runtime_error("Wrong card for this list.");
+  if (card != static_cast<unsigned>(w.m_cardIndex) || Owned(card).itemType != TYPE_CARD) throw runtime_error("Wrong card for this list.");
   return ChooseTarget(w, Index(args));
 }
 
@@ -337,7 +337,7 @@ Json CraftRemove(CGameMode&, const Json& args) {
 
 Json CraftSubmit(CGameMode&, const Json& args) {
   auto& w = Require(g_windowMgr.makeTargetProcessWnd);
-  if (w.makeType != Int(args, "item", 1)) throw invalid_argument("Wrong recipe.");
+  if (w.itemId != Int(args, "item", 1)) throw invalid_argument("Wrong recipe.");
   return Command(w, ID_OK);
 }
 
@@ -606,7 +606,7 @@ Json LapineAdd(CGameMode&, const Json& args) {
   auto& w = CombineBox();
   const unsigned index = Index(args);
   const auto count = w.items.size();
-  if (static_cast<int>(count) >= w.maxItems || std::any_of(w.items.begin(), w.items.end(), [&](const auto& item) { return item.itemIndex == index; })) {
+  if (static_cast<int>(count) >= w.needItemCount || std::any_of(w.items.begin(), w.items.end(), [&](const auto& item) { return item.itemIndex == index; })) {
     throw runtime_error("Combination full or ingredient already staged.");
   }
   for (auto* entry : w.ingredientList->items) {
@@ -630,7 +630,7 @@ Json LapineRemove(CGameMode&, const Json& args) {
 
 Json LapineCombine(CGameMode&, const Json&) {
   auto& w = CombineBox();
-  if (w.items.empty() || static_cast<int>(w.items.size()) != w.maxItems) throw runtime_error("Fill all combination slots first.");
+  if (w.items.empty() || static_cast<int>(w.items.size()) != w.needItemCount) throw runtime_error("Fill all combination slots first.");
   for (const auto& item : w.items) if (Current(item).quantity < item.quantity) throw runtime_error("Missing staged ingredient.");
   return Command(w, ID_LAPINE_COMBINE_ITEMS);
 }
@@ -706,7 +706,7 @@ namespace {
   }
 
   bool CanReset(const EnchantInfo& info, const ITEM_INFO& item) {
-    return info.resetEnabled && std::any_of(info.slots.begin(), info.slots.end(), [&](int slot) { return slot >= 0 && slot < 4 && item.cards[slot]; });
+    return info.reset.enabled && std::any_of(info.slots.begin(), info.slots.end(), [&](int slot) { return slot >= 0 && slot < 4 && item.cards[slot]; });
   }
 
   enum class EnchantKind { Random, Perfect, UpgradeRandom, UpgradePerfect, Reset };
@@ -721,7 +721,7 @@ namespace {
     auto& mgr = *CEnchantMgr::GetInstance();
     const auto index = static_cast<std::int16_t>(item.itemIndex);
     if (kind == EnchantKind::Reset) {
-      if (!CanReset(info, item) || !Affordable(info.reset)) throw runtime_error("Reset unavailable or too expensive.");
+      if (!CanReset(info, item) || !Affordable(info.reset.require)) throw runtime_error("Reset unavailable or too expensive.");
       mgr.RequestResetEnchant(w.group, index);
     } else {
       const bool upgrade = kind == EnchantKind::UpgradeRandom || kind == EnchantKind::UpgradePerfect;
@@ -742,7 +742,7 @@ namespace {
         if (upgrade) {
           const auto base = options.perfectUpgrades.find(item.cards[slot]);
           if (base == options.perfectUpgrades.end()) throw runtime_error("No upgrades for that slot.");
-          choices = &base->second;
+          choices = &base->second.enchants;
         }
         const auto choice = choices->find(id);
         if (choice == choices->end() || !Affordable(choice->second)) throw runtime_error("Enchantment unavailable or too expensive.");
@@ -762,7 +762,7 @@ Json EnchantOptions(CGameMode&, const Json& args) {
   const auto& info = *w.enchantInfo;
   const int empty = EmptySlot(info, item);
   Json result(jsoncons::json_object_arg, {{"caution", Utf8(info.caution)}});
-  if (CanReset(info, item)) result.insert_or_assign("reset", Price(info.reset));
+  if (CanReset(info, item)) result.insert_or_assign("reset", Price(info.reset.require));
   Json slots(jsoncons::json_array_arg);
   for (const auto& [slot, options] : info.options) {
     if (slot >= 4) continue;
@@ -773,7 +773,7 @@ Json EnchantOptions(CGameMode&, const Json& args) {
       const auto random = options.randomUpgrades.find(base);
       if (random != options.randomUpgrades.end()) row.insert_or_assign("random_upgrade", Price(random->second.require));
       const auto perfect = options.perfectUpgrades.find(base);
-      if (perfect != options.perfectUpgrades.end()) row.insert_or_assign("perfect_upgrades", PerfectOptions(perfect->second));
+      if (perfect != options.perfectUpgrades.end()) row.insert_or_assign("perfect_upgrades", PerfectOptions(perfect->second.enchants));
     } else {
       if (options.enchants.count(item.grade)) row.insert_or_assign("random", Price(options.require));
       row.insert_or_assign("perfect", PerfectOptions(options.perfectEnchants));

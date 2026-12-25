@@ -700,8 +700,8 @@ void PluginRenderer::Present(bool) {
   }
 
   static constexpr char source[] = "Renderer.cpp";
-  g_renderDiagnosticLine = __LINE__;
-  g_renderDiagnosticFile = source;
+  g_renderDiagnostic.line = __LINE__;
+  g_renderDiagnostic.file = source;
   if (auto* ext = device->extensions; ext && ext->Threaded()) {
     // The frame is presented on the render thread; this one waits only while two frames are in flight.
     RenderDevice* const device = this->device;
@@ -711,8 +711,8 @@ void PluginRenderer::Present(bool) {
   } else {
     PresentMeasured(*device);
   }
-  g_renderDiagnosticLine = __LINE__;
-  g_renderDiagnosticFile = source;
+  g_renderDiagnostic.line = __LINE__;
+  g_renderDiagnostic.file = source;
 }
 
 void PluginRenderer::CaptureBackBuffer() {

@@ -55,6 +55,8 @@ pub(super) struct Preview {
     failure: Option<String>,
     provider: Option<String>,
     focus_setting: Option<String>,
+    /// The last edit: a reload waits until a slider or text field has rested.
+    edited: Instant,
     drafts: Drafts,
     initial: Camera,
     camera: Camera,
@@ -65,6 +67,9 @@ pub(super) struct Preview {
     looping: bool,
     limits: (u32, u32),
 }
+
+/// How long an edit rests before the scene loads again for it.
+const RELOAD_AFTER: Duration = Duration::from_millis(250);
 
 /// A colour setting as 0xRRGGBB, -1 unless it is exactly six hex digits after an optional '#'.
 fn colour_wire(text: &str) -> i32 {
@@ -228,21 +233,70 @@ impl Preview {
             ui.ctx().request_repaint_after(Duration::from_millis(15));
             return false;
         }
+        if self.reload_when_rested(ui.ctx(), exe) { return false; }
         ui.allocate_ui(size, |ui| { self.show(ui, frame, exe, false); });
         if self.closing_window && self.session.is_none() {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         self.transport(ui);
-        if self.session.as_ref().is_some_and(|s| s.control.requires_restart) && ui.button(t!("preview.refresh")).clicked() {
-            self.restart = true;
-        }
         true
+    }
+
+    /// The scene that shows the edited setting, when it is not the current one.
+    fn other_scene(&self) -> Option<&'static str> {
+        let scene = setting_scene(self.provider.as_deref()?, self.focus_setting.as_deref()?)?;
+        (self.scene_name() != scene).then_some(scene)
+    }
+
+    fn scene_name(&self) -> &str { self.replay.as_deref().and_then(|r| r.strip_suffix(".rrf")).unwrap_or("login") }
+
+    /// Whether the last edit shows only once the plugin loads again, or in another scene.
+    fn needs_reload(&self) -> bool {
+        !self.restart && (self.session.as_ref().is_some_and(|s| s.control.requires_restart) || self.other_scene().is_some())
+    }
+
+    /// Whether every edit is on screen: applied live, or loaded again.
+    pub(super) fn settled(&self) -> bool {
+        self.ready() && !self.restart && !self.needs_reload()
+            && self.session.as_ref().is_some_and(|s| s.control.changes.is_empty() && s.control.pending.is_none_or(|(command, _)| command != 8))
+    }
+
+    /// Loads the scene again once the edits that need it have rested. True when it did.
+    fn reload_when_rested(&mut self, ctx: &egui::Context, exe: &Path) -> bool {
+        if !self.ready() || !self.needs_reload() { return false; }
+        let rest = RELOAD_AFTER.saturating_sub(self.edited.elapsed());
+        if !rest.is_zero() {
+            ctx.request_repaint_after(rest);
+            return false;
+        }
+        self.reload(exe);
+        ctx.request_repaint();
+        true
+    }
+
+    /// Loads the plugin again with the edited settings: in place when the host can, else in a new worker.
+    fn reload(&mut self, exe: &Path) {
+        let Some(name) = self.provider.clone() else { return };
+        let other = self.other_scene();
+        let scene = other.unwrap_or_else(|| self.scene_name()).to_owned();
+        let mut next = match Self::scene(&name, &scene, &self.drafts) {
+            Ok(next) => next,
+            Err(error) => { self.failure = Some(error); return; }
+        };
+        next.focus_setting = self.focus_setting.clone();
+        if other.is_none() {
+            // Same scene: keep the user's view and playback.
+            if let Some(session) = &self.session { next.camera = session.control.camera; }
+            (next.looping, next.resume) = (self.looping, self.resume);
+        }
+        *self = match self.retarget(exe, next) { Ok(next) | Err(next) => next };
     }
 
     pub(super) fn change(&mut self, name: &str, setting: &settings::Setting, value: &Value) {
         let key = setting.key.as_str();
         if self.provider.as_deref() != Some(name) { return; }
         self.focus_setting = Some(key.to_owned());
+        self.edited = Instant::now();
         self.drafts.insert((name.to_owned(), key.to_owned()), value.clone());
         let Some(session) = &mut self.session else { return };
         session.control.apply(setting_wire(name, setting, value));
@@ -278,7 +332,7 @@ impl Preview {
 
     pub(super) fn new(replay: Option<String>, landscape: Vec<String>) -> Self {
         let initial = Camera::from_environment();
-        Self { replay, landscape, timeline: String::new(), session: None, plan: None, failure: None, provider: None, focus_setting: None, drafts: Drafts::new(), initial, camera: initial,
+        Self { replay, landscape, timeline: String::new(), session: None, plan: None, failure: None, provider: None, focus_setting: None, edited: Instant::now(), drafts: Drafts::new(), initial, camera: initial,
             restart: false, closing_window: false, comparison: None, resume: false, looping: false, limits: (100, 800) }
     }
 
@@ -301,13 +355,14 @@ impl Preview {
         let mut initial = script.camera;
         if name == "HealthBars" { initial.hud = true; }
         Self { replay: Some(format!("{}.rrf", script.name)), landscape: script.landscape, timeline: script.timeline,
-            session: None, plan: None, failure: None, provider: Some(name.to_owned()), focus_setting: None, drafts: drafts.clone(), initial, camera: initial,
+            session: None, plan: None, failure: None, provider: Some(name.to_owned()), focus_setting: None, edited: Instant::now(), drafts: drafts.clone(), initial, camera: initial,
             restart: false, closing_window: false, comparison: None, resume: script.playback != "paused", looping: script.playback == "loop",
             limits: script.limits }
     }
 
     pub(super) fn workspace(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame, exe: &Path, plugin: Option<&manifest::Manifest>) -> bool {
         let mut exit = false;
+        self.reload_when_rested(ui.ctx(), exe);
         let narrow = ui.available_width() < 790.0;
         egui::Panel::top("preview_header").frame(egui::Frame::new().fill(theme::CHROME).inner_margin(Margin::symmetric(16, 12)))
             .show(ui, |ui| {
@@ -350,7 +405,6 @@ impl Preview {
         ui.label(RichText::new(t!("preview.temporary")).size(13.0).color(theme::SOFT));
         let Some(session) = &mut self.session else { return };
         let controls = &mut session.control;
-        if controls.requires_restart && ui.add(theme::primary(t!("preview.refresh")).min_size(Vec2::new(ui.available_width(), 36.0))).clicked() { self.restart = true; }
         if !plugin.settings.is_empty() {
             ui.add_space(6.0);
             ui.separator();
@@ -413,6 +467,7 @@ impl Preview {
                 });
                 if value == previous { continue; }
                 self.focus_setting = Some(setting.key.clone());
+                self.edited = Instant::now();
                 controls.apply(setting_wire(&plugin.name, setting, &value));
                 self.drafts.insert(id, value);
             }

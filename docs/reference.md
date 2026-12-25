@@ -231,7 +231,8 @@ replacements. These are startup diagnostics, not a frame-rate benchmark or a sim
 MP4 playback needs `ffmpeg` and `ffprobe` on PATH (not bundled); audio examples use WAV. On Windows, the pinned
 **Live** tab embeds a separate matched client. Close the game first. Install PreviewScene and BenchmarkScene for
 offline scenes and camera controls. The manager creates a temporary local replay. The developer rooms are included;
-outdoor scenes require the matching client assets. Use **Restart to apply** for startup-only settings.
+outdoor scenes require the matching client assets. An edited setting shows at once, or after the scene has loaded again
+by itself.
 
 The Windows manager automatically loads supported scenes in the right panel after a short selection delay.
 Switch off **Automatic live previews** in the gear menu to use only static media. Settings below the pinned view

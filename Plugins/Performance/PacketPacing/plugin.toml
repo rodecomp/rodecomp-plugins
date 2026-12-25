@@ -1,6 +1,6 @@
 name = "PacketPacing"
 category = "Performance"
-version = "1.2.0"
+version = "1.2.1"
 unload = "live"
 description = "Keeps the game smooth when a crowd appears at once: a burst of messages from the server is handled over a few frames instead of freezing the game for one long frame. Nothing is skipped or reordered, and map changes load as before."
 

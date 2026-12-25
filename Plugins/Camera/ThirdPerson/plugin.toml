@@ -1,6 +1,6 @@
 name = "ThirdPerson"
 category = "Camera"
-version = "2.4.1"
+version = "2.4.2"
 unload = "live"
 description = "A camera behind your character, as in most 3D online games. Move the mouse to look around (hold Alt to use the cursor), hold Shift to look around your character, walk with the keys in the W A S D position (Z Q S D on AZERTY), mouse wheel to zoom, Tab to lock onto a monster. Ctrl+Shift+V switches back to the game's own camera."
 conflicts = ["CamAngle", "Zoom", "FreeIndoorCamera"]

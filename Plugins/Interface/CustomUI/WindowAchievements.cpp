@@ -4,7 +4,7 @@
 // builds, and the selected entry as UIAchViewWnd::UpdateInfo shows it: description, objectives with progress, rewards,
 // the reward button (ID_RECEIVE_ACHIEVEMENT_REWARD) and pinning to the tracker (CSession::ToggleTrackedAchievement, as
 // UIAchListWnd::SendMsg). The summary tab shows the per-category completion and the two latest achievements.
-// The tracker: g_achievementTracking as UIAchTracingWnd::Paint lists it, expanded or folded, with the game's
+// The tracker: g_session.trackedAchievements as UIAchTracingWnd::Paint lists it, expanded or folded, with the game's
 // UM_TEXT_LBTN_UP commands (ID_TOGGLE_TRACKED_ACHIEVEMENT, ID_OPEN_TRACKED_ACHIEVEMENT).
 #include "Controls.h"
 
@@ -285,11 +285,11 @@ namespace {
 
     std::uint64_t Stamp(UIWindow&) const override {
       Hash h;
-      for (const AchTracingEntry& e : g_achievementTracking) {
+      for (const auto& e : g_session.trackedAchievements) {
         h.Add(static_cast<std::uint64_t>(e.id));
-        h.Add(e.expanded + 2u * e.pinned);
-        h.Add(e.name);
-        for (const auto& condition : e.conditions) {
+        h.Add(e.expanded + 2u * e.completed);
+        h.Add(e.title);
+        for (const auto& condition : e.objectives) {
           h.Add(condition.text);
           h.Add(condition.completed);
         }
@@ -298,23 +298,23 @@ namespace {
     }
 
     void Build(Controls& c, UIWindow&) override {
-      if (g_achievementTracking.empty()) {
+      if (g_session.trackedAchievements.empty()) {
         c.Label("Pin achievements in the achievement window to follow them here.");
         return;
       }
-      // UIAchTracingWnd::Paint: unpinned entries first, then pinned ones.
+      // UIAchTracingWnd::Paint: unfinished entries first, then completed ones.
       for (int pass = 0; pass < 2; ++pass) {
-        for (const AchTracingEntry& e : g_achievementTracking) {
-          if ((e.pinned == 1) != (pass == 1)) continue;
+        for (const auto& e : g_session.trackedAchievements) {
+          if ((e.completed == 1) != (pass == 1)) continue;
           const int id = e.id;
           c.BeginRow();
-          std::string label = "\xE2\x97\x8F [" + ToUtf8(e.name.c_str()) + "]";
-          if (!e.expanded) label += " (+" + to_string(e.conditions.size()) + ")";
+          std::string label = "\xE2\x97\x8F [" + ToUtf8(e.title.c_str()) + "]";
+          if (!e.expanded) label += " (+" + to_string(e.objectives.size()) + ")";
           c.Button(label, Message(UM_TEXT_LBTN_UP, ID_TOGGLE_TRACKED_ACHIEVEMENT, id));
           c.Button("Open", Message(UM_TEXT_LBTN_UP, ID_OPEN_TRACKED_ACHIEVEMENT, id));
           c.EndRow();
           if (e.expanded) {
-            for (const auto& condition : e.conditions)
+            for (const auto& condition : e.objectives)
               c.Label((condition.completed ? "\xE2\x9C\x93 " : "\xE2\x80\xA2 ") + ToUtf8(condition.text.c_str()));
           }
         }

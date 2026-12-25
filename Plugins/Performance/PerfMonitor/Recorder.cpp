@@ -10,7 +10,7 @@ namespace perf {
     {"Scheduler", "CTimeScheduler::Process", nullptr},
     {"Input", "CGameMode::ProcessInput", nullptr},
     {"Sound", "CSoundMgr::Update", nullptr},
-    {"Effects", "EffectLists::Update", nullptr},
+    {"Effects", "CEffectMgr::Update", nullptr},
     {"Actors", "CWorld::OnProcess", nullptr},
     {"Actor update", "CPc::OnProcess, CPlayer::OnProcess, CNpc::OnProcess, CSkill::OnProcess, CItem::OnProcess", "Actors"},
     {"Actor state", "CGameActor::ProcessState, CPc::ProcessState", "Actor update"},

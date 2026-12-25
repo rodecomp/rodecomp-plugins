@@ -64,9 +64,9 @@ namespace {
   const std::vector<RodexMailEntry>& Rows(const UIRodexInboxWnd& box) {
     if (box.searchActive) return box.searchResults;
     switch (Store().inboxType) {
-    case MAIL_INBOX_NORMAL: return box.mails0;
-    case MAIL_INBOX_ACCOUNT: return box.mails1;
-    case MAIL_INBOX_RETURNED: return box.mails2;
+    case MAIL_INBOX_NORMAL: return box.normalMails;
+    case MAIL_INBOX_ACCOUNT: return box.accountMails;
+    case MAIL_INBOX_RETURNED: return box.returnedMails;
     default: throw runtime_error("Unknown RODEX inbox.");
     }
   }
@@ -206,8 +206,8 @@ Json MailState(CGameMode&, const Json&) {
   const auto& store = Store();
   auto* box = g_windowMgr.rodexInboxWnd;
   Json result(jsoncons::json_object_arg, {{"open", box != nullptr}, {"ready", box && Ready(*box)},
-    {"spam_filter", !g_session.m_gameOptionFlag}, {"unread", store.unreadCount}, {"daily_send_count", store.dailySendCount},
-    {"personal", store.m_mails0.size()}, {"account", store.m_mails1.size()}, {"returned", store.m_mails2.size()},
+    {"spam_filter", !g_session.m_rodexSpamFilter}, {"unread", store.unreadCount}, {"daily_send_count", store.dailySendCount},
+    {"personal", store.m_normalMails.size()}, {"account", store.m_accountMails.size()}, {"returned", store.m_returnedMails.size()},
     {"letter", Json::null()}, {"draft", Json::null()}});
   if (box) {
     const auto& rows = Rows(*box);
@@ -516,7 +516,7 @@ Json MailSpamFilter(CGameMode&, const Json& args) {
   NoModal();
   if (!Has(args, "enabled")) throw invalid_argument("Specify enabled.");
   const bool enabled = Bool(args, "enabled", false);
-  if (enabled == !g_session.m_gameOptionFlag) throw runtime_error("That mail filter setting is already active.");
+  if (enabled == !g_session.m_rodexSpamFilter) throw runtime_error("That mail filter setting is already active.");
   auto* window = g_windowMgr.LookupWindow(WID_GAMESETTINGSUI);
   if (!window) window = g_windowMgr.EnsureWindow(WID_GAMESETTINGSUI);
   auto* settings = static_cast<CUIGameSettingsUI*>(window);

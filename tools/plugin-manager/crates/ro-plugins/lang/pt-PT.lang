@@ -49,7 +49,6 @@ preview.distance=Distância
 preview.tilt=Inclinação
 
 preview.temporary=Apenas pré-visualização. As alterações não são guardadas.
-preview.refresh=Reiniciar para aplicar
 preview.discard=Descartar alterações
 preview.login=Pré-visualização do início de sessão
 preview.stopping=A parar

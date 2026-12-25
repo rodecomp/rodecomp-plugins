@@ -56,8 +56,8 @@ struct ChatWindowStyleMainHook : UINewChatWnd {
       DrawAlphaRectangle(x + 1 + this->m_tabWidth * i, y + 1 + inactive, this->m_tabWidth - 1, this->m_inputOffsetY - inactive,
                          i == this->m_currentTab ? g_main : 0x99000000);
     }
-    DrawAlphaRectangle(this->m_inputX + 1, this->m_inputY + 1, this->m_listWidth - 2, this->m_listHeight - 1,
-                       this->m_listColor == kDefault ? g_main : this->m_listColor);
+    const BalloonRectangle& box = this->m_transBox;
+    DrawAlphaRectangle(box.x + 1, box.y + 1, box.width - 2, box.height - 1, box.color == kDefault ? g_main : box.color);
   }
 
 };
@@ -65,15 +65,14 @@ struct ChatWindowStyleMainHook : UINewChatWnd {
 namespace {
   struct DetachedHook : UISubChatHisWnd {
     void DrawTransBoxDetour() {
-      const SubChatHistoryState& state = this->m_state;
+      const BalloonRectangle& box = this->m_transBox;
       const int inputHeight = this->m_inputHeight;
       const int inputWidth = this->m_inputWidth;
       int x = 0;
       int y = 0;
       this->ToScreen(x, y);
       DrawAlphaRectangle(x + 1, y + 1, inputWidth - 2, inputHeight, g_detached);
-      const auto background = static_cast<std::uint32_t>(state.backgroundColor);
-      DrawAlphaRectangle(state.x + 1, state.y + 1, state.width - 2, state.height - 2, background == kDefault ? g_detached : background);
+      DrawAlphaRectangle(box.x + 1, box.y + 1, box.width - 2, box.height - 2, box.color == kDefault ? g_detached : box.color);
     }
   };
 

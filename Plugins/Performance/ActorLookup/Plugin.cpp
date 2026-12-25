@@ -34,7 +34,7 @@
 // Also hooks CWorld::RemoveItem (vanish packets), which walks the list reading every actor's id to find the one to
 // erase: the index answers which actor, and the index and members drop it in place.
 //
-// Also hooks EffectLists::Update and CView::Render, which ask FindRenderObject for every effect's actor each frame:
+// Also hooks CEffectMgr::Update and CView::Render, which ask FindRenderObject for every effect's actor each frame:
 // in a spawn burst most of those ids (skill units, actors already gone) are in no actor, and each miss is a walk of
 // the whole list. Inside those two calls only, a miss is remembered by id in a small table tagged with an epoch; the
 // epoch moves (forgetting every remembered miss) on entering or leaving either call, and whenever the list changed,
@@ -148,7 +148,7 @@ namespace {
   constexpr std::uint32_t kMissSlots = 1024;
   Miss g_misses[kMissSlots];
   std::uint32_t g_missEpoch = 1;
-  int g_missScope;  // depth of EffectLists::Update / CView::Render
+  int g_missScope;  // depth of CEffectMgr::Update / CView::Render
 
   void ForgetMisses() { ++g_missEpoch; }
 
@@ -700,7 +700,7 @@ namespace {
     }
   } g_drops;
 
-  void (EffectLists::*g_effectListsUpdate)();
+  void (CEffectMgr::*g_effectListsUpdate)();
   void (CView::*g_viewRender)();
 
   struct MissScope {
@@ -719,7 +719,7 @@ namespace {
     }
   };
 
-  struct EffectListsHook : EffectLists {
+  struct EffectListsHook : CEffectMgr {
     void UpdateDetour() {
       MissScope scope;
       (this->*g_effectListsUpdate)();
@@ -813,6 +813,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
          ro::Hook(host, &CWorld::RemoveItem, &WorldHook::RemoveItemDetour, g_removeItem, kName) &&
          ro::Hook(host, &CWorld::OnProcess, &WorldProcessHook::OnProcessDetour, g_onProcess, kName) &&
          ro::Hook(host, &CGameActor::GetEffectiveJob, &ActorHook::GetEffectiveJobDetour, g_effectiveJob, kName) &&
-         ro::Hook(host, &EffectLists::Update, &EffectListsHook::UpdateDetour, g_effectListsUpdate, kName) &&
+         ro::Hook(host, &CEffectMgr::Update, &EffectListsHook::UpdateDetour, g_effectListsUpdate, kName) &&
          ro::HookVirtual<&CView::Render>(host, &ViewHook::RenderDetour, g_viewRender, kName);
 }

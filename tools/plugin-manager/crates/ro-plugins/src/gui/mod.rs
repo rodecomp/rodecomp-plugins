@@ -72,8 +72,9 @@ const CONTENT_WIDTH: f32 = 980.0;
 
 /// A dedicated viewport avoids normal manager startup writes and the game-running edit lock.
 #[cfg(windows)]
+#[allow(clippy::too_many_arguments)]
 pub(super) fn run_preview(path: &Path, plugin: Option<String>, replay: Option<String>, landscape: Vec<String>, script: Option<PathBuf>,
-                          then: Vec<String>, toggle: Option<String>) -> Result<(), String> {
+                          then: Vec<String>, toggle: Option<String>, edit: Vec<String>, hold: u64) -> Result<(), String> {
     struct Viewer {
         exe: PathBuf,
         preview: preview::Preview,
@@ -83,6 +84,10 @@ pub(super) fn run_preview(path: &Path, plugin: Option<String>, replay: Option<St
         shown: Option<Instant>,
         /// --toggle: the bool setting flipped live, the flips left, and when the last one was sent.
         toggle: Option<(settings::Setting, u32, Option<Instant>)>,
+        /// --edit: the edits left, and the one on its way: its text, when it was sent and since when it has shown.
+        edits: std::collections::VecDeque<(String, settings::Setting, settings::Value)>,
+        editing: Option<(String, Instant, Option<Instant>)>,
+        hold: Duration,
     }
     impl eframe::App for Viewer {
         fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
@@ -97,6 +102,23 @@ pub(super) fn run_preview(path: &Path, plugin: Option<String>, replay: Option<St
                     // The flip sent with no flips left is always "on".
                     self.preview.change(&plugin.name, setting, &settings::Value::Bool(*left % 2 == 0));
                     if *left == 0 { eprintln!("toggle: done"); }
+                }
+            }
+            // What a capture script waits for: one line per edit on stderr once it is on screen.
+            if let Some((text, sent, since)) = &mut self.editing {
+                ui.ctx().request_repaint_after(Duration::from_millis(15));
+                if since.is_none() && self.preview.settled() {
+                    *since = Some(Instant::now());
+                    eprintln!("edit: {text} shown after {} ms", sent.elapsed().as_millis());
+                }
+                if since.is_some_and(|t| t.elapsed() >= self.hold) { self.editing = None; }
+            } else if !self.edits.is_empty() || self.shown.is_none() {
+                ui.ctx().request_repaint_after(Duration::from_millis(50));
+                if self.preview.settled() && self.shown.get_or_insert_with(|| { eprintln!("edit: scene ready"); Instant::now() }).elapsed() >= self.hold
+                    && let Some(plugin) = &self.plugin
+                    && let Some((text, setting, value)) = self.edits.pop_front() {
+                    self.preview.change(&plugin.name, &setting, &value);
+                    self.editing = Some((text, Instant::now(), None));
                 }
             }
             if self.then.is_empty() { return; }
@@ -172,6 +194,14 @@ pub(super) fn run_preview(path: &Path, plugin: Option<String>, replay: Option<St
         }
         _ => None,
     };
+    let edits = edit.into_iter().map(|text| {
+        let (key, value) = text.split_once('=').ok_or("Expected --edit KEY=VALUE")?;
+        let setting = plugin.as_ref().and_then(|p| p.setting(key)).ok_or_else(|| format!("No setting {key}"))?.clone();
+        let item = value.parse::<toml_edit::Value>().map_err(|error| format!("{text}: {error}"))?;
+        let value = setting.kind.check(&toml_edit::Item::Value(item)).map_err(|error| format!("{text}: {error}"))?;
+        Ok((text, setting, value))
+    }).collect::<Result<std::collections::VecDeque<_>, String>>()?;
+    let hold = Duration::from_millis(hold);
     i18n::set(i18n::initial(None, i18n::system_language()));
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([1040.0, 820.0]),
@@ -181,7 +211,7 @@ pub(super) fn run_preview(path: &Path, plugin: Option<String>, replay: Option<St
     };
     eframe::run_native("RO Plugins — Preview", options, Box::new(move |cc| {
         theme::install(&cc.egui_ctx);
-        Ok(Box::new(Viewer { exe, preview, plugin, then, shown: None, toggle }))
+        Ok(Box::new(Viewer { exe, preview, plugin, then, shown: None, toggle, edits, editing: None, hold }))
     })).map_err(|err| err.to_string())
 }
 /// `exe` (from `--exe`) and `client` (from `--client`) are exclusive; either wins over the stored settings.

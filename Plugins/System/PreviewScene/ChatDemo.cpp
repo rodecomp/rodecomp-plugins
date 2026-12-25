@@ -240,7 +240,7 @@ namespace {
     // Consume this local packet synchronously, never dispatch an oversized packet to the stock switch.
     // Only the plugin's ReadPacket hook may display a long line; stock receives a bounded sample.
     auto& connection = GetRagConnection();
-    if (!connection.m_replayMode || connection.Input().GetSize()) return;
+    if (!connection.m_replayMode || connection.m_input.GetSize()) return;
     struct {
       unsigned short id, size;
       int npc;
@@ -335,7 +335,7 @@ namespace {
     Replay::Instance().header.options.Set(ReplayRecordOption::Chatting, 1);
     ServiceOptions::Set(TT_NOTALKMSG_ON_OFF, false);
     ServiceOptions::Set(TT_NOTALKMSG2_ON_OFF, false);
-    g_session.m_whisperRecord = 0;
+    g_session.m_autoSaveChat = 0;
     g_session.m_chatTarget = 0;
     if (g_session.m_noSubChatWnds.empty()) {
       if (g_windowMgr.chatWnd) g_windowMgr.CloseWindow(WID_CHATWND);

@@ -1,11 +1,12 @@
 // Outside interactive previews, install hooks only when a size differs from the game's.
-// - Player (WARP ResizePlayerBar): CGameMode::SendMsg creates and refreshes the own HP/SP gauge (CGameMode::itemWindow)
-//   with SetSize(60, 9), or (60, 13) with the extra trait bar, in its MM_TOGGLE_PLAYERGAGE / MM_REFRESH_PLAYERGAGE
-//   cases. After the original the gauge is resized to Width x (Height, plus 4 with the trait bar). The game places
-//   it at screenX - 30 there and every frame in CGameMode::UpdateBalloons, so after both the gauge is shifted to be
-//   centred on its new width (WARP changes that 30 to half the width).
+// - Player (WARP ResizePlayerBar): CGameMode::SendMsg creates and refreshes the own HP/SP gauge
+//   (CGameMode::playerGaugeWindow) with SetSize(60, 9), or (60, 13) with the extra trait bar, in its
+//   MM_TOGGLE_PLAYERGAGE / MM_REFRESH_PLAYERGAGE cases. After the original the gauge is resized to Width x (Height,
+//   plus 4 with the trait bar). The game places it at screenX - 30 there and every frame in
+//   CGameMode::UpdateBalloons, so after both the gauge is shifted to be centred on its new width (WARP changes that
+//   30 to half the width).
 // - Monsters (WARP ResizeNormalBar / ResizeMiniBossBar / ResizeBossBar): CGameActor::SendMsg's AM_UPDATE_MONSTER_GAGE
-//   creates the gauge with SetSize(60, 5). After the original the gauge gets the size of the actor's hpGaugeFlags
+//   creates the gauge with SetSize(60, 5). After the original the gauge gets the size of the actor's isBoss
 //   (0 normal, 1 mini-boss, 2 boss), checked on every update since the flag can arrive later, and is re-centred; the
 //   game centres it on its width every frame after that. Monster bars fill the gauge; the player gauge draws its
 //   HP/SP rows 3 pixels high at fixed offsets, so its height only adds border below them, as with WARP.
@@ -36,7 +37,7 @@ namespace {
   };
 
   Size g_player;
-  Size g_monsters[3];  // by hpGaugeFlags: normal, mini-boss, boss
+  Size g_monsters[3];  // by CGameActor::isBoss: normal, mini-boss, boss
 
   int (CGameMode::*g_originalGameModeSendMsg)(int, int, int, int, int);
   void (CGameMode::*g_originalUpdateBalloons)();
@@ -57,8 +58,8 @@ namespace {
   struct GameModeHook : CGameMode {
     int SendMsgDetour(int event, int argument1, int argument2, int argument3, int argument4) {
       const int result = (this->*g_originalGameModeSendMsg)(event, argument1, argument2, argument3, argument4);
-      if ((event == MM_TOGGLE_PLAYERGAGE || event == MM_REFRESH_PLAYERGAGE) && this->itemWindow) {
-        UIPlayerGage* gauge = this->itemWindow;
+      if ((event == MM_TOGGLE_PLAYERGAGE || event == MM_REFRESH_PLAYERGAGE) && this->playerGaugeWindow) {
+        UIPlayerGage* gauge = this->playerGaugeWindow;
         // The game's height is 9, or 13 with the trait bar (same test as the game's cases).
         const int extra = g_session.IsTreeGroupThree(g_session.GetDisplayJob()) ? 4 : 0;
         Resize(gauge, g_player.width, g_player.height + extra);
@@ -69,8 +70,8 @@ namespace {
 
     void UpdateBalloons() {
       (this->*g_originalUpdateBalloons)();
-      if (this->itemWindow) {
-        CentrePlayerGauge(this->itemWindow);
+      if (this->playerGaugeWindow) {
+        CentrePlayerGauge(this->playerGaugeWindow);
       }
     }
   };
@@ -82,7 +83,7 @@ namespace {
       if (message != AM_UPDATE_MONSTER_GAGE || !this->hpGaugeWindow) {
         return;
       }
-      const unsigned kind = this->hpGaugeFlags < 3 ? this->hpGaugeFlags : 0;
+      const unsigned kind = this->isBoss < 3 ? this->isBoss : 0;
       UIMonsterGage* gauge = this->hpGaugeWindow;
       const int oldWidth = gauge->geometry.width;
       Resize(gauge, g_monsters[kind].width, g_monsters[kind].height);
@@ -97,16 +98,16 @@ namespace {
   Size g_startMonsters[3];
 
   void ResizePlayer(CGameMode& game) {
-    if (game.itemWindow) {
+    if (game.playerGaugeWindow) {
       const int extra = g_session.IsTreeGroupThree(g_session.GetDisplayJob()) ? 4 : 0;
-      Resize(game.itemWindow, g_player.width, g_player.height + extra);
+      Resize(game.playerGaugeWindow, g_player.width, g_player.height + extra);
     }
   }
 
   void ResizeMonsters(CGameMode& game) {
     for (CGameActor* actor : game.scene->actors) {
       if (actor->hpGaugeWindow) {
-        const Size& size = g_monsters[actor->hpGaugeFlags < 3 ? actor->hpGaugeFlags : 0];
+        const Size& size = g_monsters[actor->isBoss < 3 ? actor->isBoss : 0];
         Resize(actor->hpGaugeWindow, size.width, size.height);
       }
     }

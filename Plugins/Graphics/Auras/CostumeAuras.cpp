@@ -1,5 +1,5 @@
-// CostumeAuras: EffectLists::RegisterAllocators registers nothing for the effect ids 1325-1346 (EF_UNK_1325..1346), so
-// EffectLists::Spawn returns null for them (e.g. a hat / costume effect from GetHatEffectID through
+// CostumeAuras: CEffectMgr::RegisterAllocators registers nothing for the effect ids 1325-1346 (EF_UNK_1325..1346), so
+// CEffectMgr::Spawn returns null for them (e.g. a hat / costume effect from GetHatEffectID through
 // CGameActor::SetHatEffect). After the original, allocators are added for them, following WARP EnableCostumeAuras:
 // 11 class colours x 2 models.
 // - 1325-1335: the level 99 aura model (CLevel99Effect's sparkles and segmented rings): sparkles use
@@ -75,7 +75,7 @@ namespace {
     {224, 249, 255}, {175, 185, 211}, {19, 9, 14}, {251, 193, 0}, {186, 255, 0},
   };
 
-  bool (EffectLists::*g_registerAllocators)();
+  bool (CEffectMgr::*g_registerAllocators)();
 
   void FreeAll(std::vector<CParticle*>& particles) {
     for (CParticle* particle : particles) {
@@ -458,7 +458,7 @@ namespace {
   std::vector<std::pair<int, CAllocator*>> g_allocators;  // those added to the game's list
 
   template <class Effect>
-  bool Register(EffectLists& lists, int id, int classIndex) {
+  bool Register(CEffectMgr& lists, int id, int classIndex) {
     CAllocator* allocator = new (std::nothrow) CostumeAuraAllocator<Effect>(classIndex);
     if (allocator == nullptr) {
       return false;
@@ -471,7 +471,7 @@ namespace {
     return true;
   }
 
-  bool RegisterAll(EffectLists& lists) {
+  bool RegisterAll(CEffectMgr& lists) {
     for (int index = 0; index < kClassCount; ++index) {
       if (!Register<CostumeAura99>(lists, kFirst99 + index, index) || !Register<CostumeAura160>(lists, kFirst160 + index, index)) {
         return false;
@@ -480,7 +480,7 @@ namespace {
     return true;
   }
 
-  struct EffectListsHook : EffectLists {
+  struct EffectListsHook : CEffectMgr {
     bool RegisterAllocatorsDetour() {
       return (this->*g_registerAllocators)() && RegisterAll(*this);
     }
@@ -517,7 +517,7 @@ namespace {
 }
 
 bool InstallCostumeAuras(const RoHostApi* host) {
-  return ro::Hook(host, &EffectLists::RegisterAllocators, &EffectListsHook::RegisterAllocatorsDetour, g_registerAllocators, kName) &&
+  return ro::Hook(host, &CEffectMgr::RegisterAllocators, &EffectListsHook::RegisterAllocatorsDetour, g_registerAllocators, kName) &&
          ro::Hook(host, &CGameActor::SetHatEffect, &ActorHook::SetHatEffectDetour, g_setHatEffect, kName) &&
          ro::Hook(host, &CGameActor::UpdateMaxLevelAura, &ActorHook::UpdateMaxLevelAuraDetour, g_updateMaxLevelAura, kName) &&
          (g_effectMgr == nullptr || RegisterAll(*g_effectMgr));  // set once the game is running

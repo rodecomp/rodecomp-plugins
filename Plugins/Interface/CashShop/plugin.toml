@@ -1,6 +1,6 @@
 name = "CashShop"
 category = "Interface"
-version = "3.0.1"
+version = "3.0.2"
 unload = "restart"
 libs = ["shlwapi.lib"]
 description = "Customize Cash Shop tabs, search, icon position, balances, equipment previews and purchase limits. Page numbers stay on one line. Turn off Disable the Cash Shop in HideFeatures to open the shop."

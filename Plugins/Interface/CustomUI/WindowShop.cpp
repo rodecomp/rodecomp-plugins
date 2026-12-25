@@ -123,7 +123,7 @@ namespace {
     std::uint64_t Stamp(UIWindow& w) const override {
       Hash h;
       h.Add(g_session.m_zeny); h.Add(g_session.m_weight); h.Add(g_session.m_maxWeight);
-      h.Add(g_session.m_pendingAid); h.Add(g_session.m_pendingGid); h.Add(Points()); h.Add(g_windowMgr.dragAllItems);
+      h.Add(g_session.m_cashPoints); h.Add(g_session.m_kafraPoints); h.Add(Points()); h.Add(g_windowMgr.dragAllItems);
       for (const auto& item : Items(w, Id())) {
         h.Add(item.itemIndex); h.Add(item.itemId); h.Add(item.quantity); h.Add(item.price); h.Add(item.realPrice);
         h.Add(item.refiningLevel); h.Add(item.grade); h.Add(item.identified); h.Add(item.priceFactor);
@@ -181,7 +181,7 @@ namespace {
         if (shop.duration) c.Label(to_string(Remaining(shop)) + " seconds left");
       } else if (Selling(route.target)) c.Check("Move full stacks", g_windowMgr.dragAllItems != 0, Command(ID_CHECK, !g_windowMgr.dragAllItems));
       else if (Log(Id())) c.Button("Close", Command(ID_CLOSE));
-      if (points) c.Label("Cash: " + Grouped(g_session.m_pendingAid) + " / Points: " + Grouped(g_session.m_pendingGid));
+      if (points) c.Label("Cash: " + Grouped(g_session.m_cashPoints) + " / Points: " + Grouped(g_session.m_kafraPoints));
       else if (!Log(Id())) c.Label(Grouped(g_session.m_zeny) + " z available");
       if (items.empty()) c.Label(route.remove ? "Drag items here or add them from the list." : "No items");
       long long total = 0, weight = 0;

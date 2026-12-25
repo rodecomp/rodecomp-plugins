@@ -1,6 +1,6 @@
 name = "ChatWindowStyle"
 category = "Chat"
-version = "1.2.0"
+version = "1.2.1"
 unload = "live"
 description = "Colour and opacity of the chat windows' backgrounds, and keeping the chat input focused when clicking the world."
 

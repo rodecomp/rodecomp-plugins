@@ -226,9 +226,9 @@ namespace {
       return 3200;
     }
     if (Is(plugin, "HealthBars")) {
-      if (step == 0 && !game.itemWindow) game.SendMsg(MM_TOGGLE_PLAYERGAGE, 0, 0, 0, 0);
+      if (step == 0 && !game.playerGaugeWindow) game.SendMsg(MM_TOGGLE_PLAYERGAGE, 0, 0, 0, 0);
       if (!target) return 500;
-      target->hpGaugeFlags = EditedAny({"MiniBossWidth", "MiniBossHeight"}) ? 1 : EditedAny({"BossWidth", "BossHeight"}) ? 2 : 0;
+      target->isBoss = EditedAny({"MiniBossWidth", "MiniBossHeight"}) ? 1 : EditedAny({"BossWidth", "BossHeight"}) ? 2 : 0;
       const int hp = 100 - static_cast<int>(step % 5) * 18;
       target->SendMsg(nullptr, AM_UPDATE_MONSTER_GAGE, hp, 100, 0, 0, 0, 0);
       return 1000;
@@ -303,7 +303,7 @@ namespace {
         if (!example || !example(&job, &level)) return 0;
         int column, row;
         game.WorldCell(player.placement.position.x, player.placement.position.z, column, row);
-        game.SpawnStandingPc(kAuraGid, job, static_cast<short>(column + 2), static_cast<short>(row), 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, "Aura");
+        game.SpawnStandingPc(kAuraGid, job, static_cast<short>(column + 2), static_cast<short>(row), 0, 1, 0, 0, 0, 0, 0, 0, 0, "Aura");
         if (CGameActor* actor = world.GetGameActorByAID(kAuraGid)) {
           actor->characterLevel = static_cast<std::uint16_t>(level);
           actor->UpdateMaxLevelAura();

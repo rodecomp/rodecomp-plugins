@@ -340,7 +340,7 @@ namespace {
         AddItem(h, entry->item); h.Add(entry->geometry.visible); h.Add(entry->quantity);
       }
       if constexpr (std::is_same_v<T, UILapineBoxWnd>) {
-        h.Add(w.makeButton->Disabled()); h.Add(w.maxItems);
+        h.Add(w.makeButton->Disabled()); h.Add(w.needItemCount);
         for (const auto& item : w.items) AddItem(h, item);
       } else { AddItem(h, w.item); h.Add(w.upgradeButton->Disabled()); }
       return h.value;
@@ -362,7 +362,7 @@ namespace {
                   ingredient->OnLBtnDblClk(0, 0); return;
                 }
               }
-            }, !entry->insufficient && static_cast<int>(w.items.size()) < w.maxItems, ItemIcon(entry->item));
+            }, !entry->insufficient && static_cast<int>(w.items.size()) < w.needItemCount, ItemIcon(entry->item));
           } else c.Button(ItemTitle(entry->item), Message(UM_ADDITEM, index), !w.item.itemIndex, ItemIcon(entry->item));
         }
       }
@@ -371,9 +371,9 @@ namespace {
       };
       c.Rich(RichText(w.notice.c_str()));
       if constexpr (std::is_same_v<T, UILapineBoxWnd>) {
-        c.Progress("Ingredients", static_cast<int>(w.items.size()), w.maxItems);
+        c.Progress("Ingredients", static_cast<int>(w.items.size()), w.needItemCount);
         for (const auto& item : w.items) remove(item);
-        c.Button("Combine", Command(ID_LAPINE_COMBINE_ITEMS), !w.waiting && !w.makeButton->Disabled() && !w.items.empty() && static_cast<int>(w.items.size()) == w.maxItems);
+        c.Button("Combine", Command(ID_LAPINE_COMBINE_ITEMS), !w.waiting && !w.makeButton->Disabled() && !w.items.empty() && static_cast<int>(w.items.size()) == w.needItemCount);
       } else {
         if (w.item.itemIndex) remove(w.item);
         c.Button("Upgrade", Command(ID_LAPINE_START_UPGRADE), !w.waiting && w.item.itemIndex && !w.upgradeButton->Disabled());

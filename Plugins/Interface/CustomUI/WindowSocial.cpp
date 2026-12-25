@@ -192,7 +192,7 @@ namespace {
       c.Field("room", "Room name", ToUtf8(w.m_titleEdit->Text()), w.m_titleEdit->maximum, FieldType::Text, apply);
       c.Label("Member limit"); c.BeginRow();
       for (size_t i = 0; i < w.m_limits.size(); ++i) {
-        c.Tab(std::to_string(w.m_limits[i]), unsigned(w.m_limit) == w.m_limits[i], [this, i](UIWindow& window) {
+        c.Tab(std::to_string(w.m_limits[i]), w.m_limit == w.m_limits[i], [this, i](UIWindow& window) {
           auto& room = static_cast<UIChatRoomMakeWnd&>(window);
           Copy(room); room.m_listKind = 0;
           room.SendMsg(nullptr, UM_COMBOBOX_SELECTED, i, 0, 0, 0);

@@ -88,7 +88,7 @@ namespace {
     if (!g_guildInfo.pendingMemberPositions.empty() || (g_windowMgr.guildMemberManageWnd && !g_windowMgr.guildMemberManageWnd->membersByCharacterId.empty()))
       throw runtime_error("Finish pending guild member changes first.");
     // The native handler serializes and clears this map synchronously.
-    g_guildInfo.pendingMemberPositions.emplace(member.characterId, GuildMemberManageEntry{member.accountId, member.characterId, position});
+    g_guildInfo.pendingMemberPositions.emplace(member.characterId, GuildMemberManageEntry{member.accountId, static_cast<int>(member.characterId), position});
     game.SendMsg(MM_REQ_CHANGE_MEMBERPOS, 0, 0, 0, 0);
     return Ok();
   }

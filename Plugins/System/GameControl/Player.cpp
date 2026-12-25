@@ -22,6 +22,7 @@
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "Contents/Configuration/ServiceEnums.h"
 #include "Contents/World/World.h"
+#include "UI/Buttons/UIRadioBtn.h"
 #include "UI/Edit/UIEditCtrl.h"
 #include "UI/Events/UICheckAttendanceWnd.h"
 #include "UI/Menu/UIMenuIconWnd.h"
@@ -403,7 +404,7 @@ Json UserCount(CGameMode& game, const Json&) {
 
 Json GaugeToggle(CGameMode& game, const Json&) {
   game.SendMsg(MM_TOGGLE_PLAYERGAGE, 0, 0, 0, 0);
-  return Json(jsoncons::json_object_arg, {{"visible", game.itemWindow != nullptr}});
+  return Json(jsoncons::json_object_arg, {{"visible", game.playerGaugeWindow != nullptr}});
 }
 
 Json Ranking(CGameMode& game, const Json& args) {
@@ -456,8 +457,8 @@ Json ApplyDamageSkin(CGameMode&, const Json& args) {
   const int mode = Int(args, "mode", 0, 3);
   auto& window = SelectEquipmentTab(EQUIPMENT_PAGE_DAMAGE_SKIN);
   if (static_cast<unsigned>(index) >= window.m_damageSkinNames.size()) throw runtime_error("Skin unavailable.");
-  window.m_hoverSlot = index;
-  window.SendMsg(window.damageSkinButtons[mode + 2], UM_COMMAND, ID_RADIOBTN, 0, 0, 0);
+  window.m_selectedSlot = index;
+  window.SendMsg(window.damageSkinRadios[mode], UM_COMMAND, ID_RADIOBTN, 0, 0, 0);
   return Command(WID_EQUIPWND, ID_APPLY);
 }
 

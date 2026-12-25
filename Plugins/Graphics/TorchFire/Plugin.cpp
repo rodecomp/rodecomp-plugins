@@ -106,7 +106,7 @@ namespace torchfire {
       // The corners CRenderObject::DrawQuad gives a cell's quad (without its half-pixel shift) and its texture
       // coordinates; false when the image is in the sprite atlas (not a texture of its own).
       static bool Corners(const SpriteQuad& quad, Corner out[4]) {
-        const auto* texture = static_cast<const CTexture*>(quad.image->surface);
+        const CTexture* texture = quad.image->surface;
         if (!texture) return false;
         const float u1 = float(texture->ImageWidth()) / float(texture->TextureWidth());
         const float v1 = float(texture->ImageHeight()) / float(texture->TextureHeight());
@@ -129,7 +129,7 @@ namespace torchfire {
 
       void RenderSegmentSprites2Detour(matrix& wtm) {
         CRagEffect* master = this->state.master;
-        if (!master || master->state.type != EF_TORCH || g_failed || !enhanced::GraphicsCore_InWorldRender() || !RenderLayer_Active() || !g_renderer) {
+        if (!master || master->type != EF_TORCH || g_failed || !enhanced::GraphicsCore_InWorldRender() || !RenderLayer_Active() || !g_renderer) {
           (this->*g_renderSprites)(wtm);
           return;
         }

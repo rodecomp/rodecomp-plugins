@@ -1,6 +1,6 @@
 name = "ChatBoxLimits"
 category = "Chat"
-version = "1.2.0"
+version = "1.2.1"
 unload = "live"
 description = "Raises the 70-character limit of the chat, chat room and whisper input boxes, and the 2052-byte limit of NPC dialog text. 70 and 2052 keep the game's limits."
 

@@ -39,9 +39,9 @@ namespace {
   const std::vector<RodexMailEntry>& Rows(const UIRodexInboxWnd& w) {
     if (w.searchActive) return w.searchResults;
     switch (g_rodexMailStore->inboxType) {
-    case MAIL_INBOX_ACCOUNT: return w.mails1;
-    case MAIL_INBOX_RETURNED: return w.mails2;
-    default: return w.mails0;
+    case MAIL_INBOX_ACCOUNT: return w.accountMails;
+    case MAIL_INBOX_RETURNED: return w.returnedMails;
+    default: return w.normalMails;
     }
   }
 
@@ -186,7 +186,7 @@ namespace {
       }
       if (w.m_zeny > 0 && w.m_zenyButton) c.Primary("Take " + Money(w.m_zeny), Command(ID_BUTTON2), !w.m_zenyButton->Disabled());
       c.BeginActions();
-      if (w.m_adminButton) c.Button("Reply", Command(ID_SEND_MAIL), !w.m_adminButton->Disabled());
+      if (w.m_replyButton) c.Button("Reply", Command(ID_SEND_MAIL), !w.m_replyButton->Disabled());
       if (g_rodexMailStore->inboxType == MAIL_INBOX_NORMAL && m && m->isKnownSender == 0) c.Button("Return to sender", Command(ID_REPORT_RODEX));
       c.Danger("Delete", Command(ID_DELETE), w.m_confirmButton && !w.m_confirmButton->Disabled());
       c.Button("Close", Command(ID_CLOSE));

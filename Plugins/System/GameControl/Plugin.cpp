@@ -600,7 +600,7 @@ namespace {
     else if (auto* normal = dynamic_cast<UINormalMB*>(box); normal && normal->m_keepOpen) viewer = normal->m_viewer;
     if (auto* notice = dynamic_cast<UINoticeConfirmWnd*>(box); warning && notice) viewer = notice->m_viewer;
     if ((!viewer && !(say && say->m_viewer && !say->m_responsePending)) ||
-        (!warning && !license && (g_windowMgr.modalResponse || g_windowMgr.activeWindowId))) {
+        (!warning && !license && (g_windowMgr.modalResponse || g_windowMgr.modalCloseResponse))) {
       if (reply) throw std::runtime_error("No answerable message box.");
       return Json(jsoncons::json_object_arg, {{"open", g_windowMgr.Top() != nullptr}, {"answerable", false}});
     }
@@ -653,7 +653,7 @@ namespace {
       if (auto* message = dynamic_cast<UIMessageBox*>(modal); message && message->protectedMessage) {
         throw std::runtime_error("This message requires manual input.");
       }
-      if (g_windowMgr.modalResponse == 0 && g_windowMgr.activeWindowId == 0) {
+      if (g_windowMgr.modalResponse == 0 && g_windowMgr.modalCloseResponse == 0) {
         CancelModal(*modal);
         ++request.closed;
       }

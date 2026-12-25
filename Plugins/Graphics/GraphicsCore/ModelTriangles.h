@@ -22,10 +22,10 @@ namespace enhanced {
         const float* m = world.values;
         points.resize(static_cast<std::size_t>(std::max(mesh->vertexCount, 0)));
         for (std::size_t i = 0; i < points.size(); ++i) {
-          const std::array<float, 3>& v = mesh->vertices[i];
-          points[i].x = v[0] * m[0] + v[1] * m[3] + v[2] * m[6] + m[9];
-          points[i].y = v[0] * m[1] + v[1] * m[4] + v[2] * m[7] + m[10];
-          points[i].z = v[0] * m[2] + v[1] * m[5] + v[2] * m[8] + m[11];
+          const vector3d& v = mesh->vertices[i];
+          points[i].x = v.x * m[0] + v.y * m[3] + v.z * m[6] + m[9];
+          points[i].y = v.x * m[1] + v.y * m[4] + v.z * m[7] + m[10];
+          points[i].z = v.x * m[2] + v.y * m[5] + v.z * m[8] + m[11];
         }
         for (int i = 0; i < mesh->faceCount; ++i) {
           const std::uint16_t* index = mesh->faces[i].vertices;

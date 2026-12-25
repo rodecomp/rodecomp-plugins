@@ -173,7 +173,7 @@ namespace {
       info.corners[1].z = depth + bounds[4];
       info.accountId = this->render.accountId;
       info.job = job;
-      info.healthState = this->healthState;
+      info.pkMode = this->pkModeOrPetPerformance;
       if (this->objectType == NPC_PET_TYPE) {
         info.kind = ACTOR_PICK_PET;
       } else if (g_session.IsCompanionJob(job)) {

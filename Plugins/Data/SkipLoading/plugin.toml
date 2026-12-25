@@ -1,6 +1,6 @@
 name = "SkipLoading"
 category = "Data"
-version = "3.0.4"
+version = "3.0.5"
 unload = "restart"
 description = "Skips loading the SignBoard list, System\\Towninfo.lub, ViewPointTable.txt and/or the map sign script, avoiding errors when those files are missing."
 

@@ -1,5 +1,5 @@
 // Each switch installs its own hook, only when on; no hook is shared:
-// - SignBoard: InitializeSignBoardManager (LoadList + Initialize at launch) does nothing, so the SignBoard list is never
+// - SignBoard: CSignBoardMgr::Load (LoadList + Initialize at launch) does nothing, so the SignBoard list is never
 //   loaded and the later per-map CSignBoardMgr::Initialize finds no entries. It is the single launch call site of
 //   LoadList.
 // - TownInfo: CTownInfoMgr::LoadScript reports success without running System\Towninfo.lub.
@@ -20,13 +20,15 @@
 namespace {
   constexpr const char* kName = "SkipLoading";
 
-  void(__fastcall* g_initializeSignBoardManager)(CSignBoardMgr*);
+  void (CSignBoardMgr::*g_loadSignBoard)();
   bool (CTownInfoMgr::*g_loadScript)();
   BOOL (CSession::*g_loadMapViewParameters)();
   bool (CMapInfoMgr::*g_loadMapInfo)();
 
-  void __fastcall InitializeSignBoardManagerDetour(CSignBoardMgr*) {
-  }
+  struct SignBoardHook : CSignBoardMgr {
+    void LoadDetour() {
+    }
+  };
 
   struct TownInfoHook : CTownInfoMgr {
     bool LoadScriptDetour() {
@@ -63,7 +65,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     return true;
   }
   return (!signBoard ||
-          ro::Hook(host, &InitializeSignBoardManager, &InitializeSignBoardManagerDetour, g_initializeSignBoardManager, kName)) &&
+          ro::Hook(host, &CSignBoardMgr::Load, &SignBoardHook::LoadDetour, g_loadSignBoard, kName)) &&
          (!townInfo || ro::Hook(host, &CTownInfoMgr::LoadScript, &TownInfoHook::LoadScriptDetour, g_loadScript, kName)) &&
          (!viewPoint || ro::Hook(host, &CSession::LoadMapViewParameters, &SessionHook::LoadMapViewParametersDetour,
                                  g_loadMapViewParameters, kName)) &&

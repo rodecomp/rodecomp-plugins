@@ -1,7 +1,8 @@
 name = "DamageDigits"
 category = "Graphics"
-version = "1.5.0"
+version = "1.5.1"
 unload = "live"
+libs = ["winmm.lib"]
 description = "Style damage digits, K and M. Optionally style healing in By hit type mode."
 
 [[preview]]

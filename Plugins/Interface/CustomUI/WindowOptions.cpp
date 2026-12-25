@@ -230,7 +230,7 @@ namespace {
       c.Bind("restart", &m_restart);
       BindAction(c, "chooseTab", [](GameWindow& w, int index) { w.m_tab->SelectIndex(index); });
       BindAction(c, "close", [](GameWindow& w, int) { Click(w.m_closeButton); });
-      BindAction(c, "reset", [](GameWindow& w, int) { Click(w.m_pageContainer); });
+      BindAction(c, "reset", [](GameWindow& w, int) { Click(w.m_resetButton); });
       BindAction(c, "apply", [](GameWindow& w, int) { Click(w.m_applyButton); });
       BindAction(c, "setMusic", [](GameWindow& w, int v) { Basic(w).m_sound->m_bgmSlider->SetPosition(v); }, &m_music);
       BindAction(c, "setSound", [](GameWindow& w, int v) { Basic(w).m_sound->m_effectSlider->SetPosition(v); }, &m_sound);
@@ -241,7 +241,7 @@ namespace {
       BindAction(c, "toggleNotices", [](GameWindow& w, int) { Toggle(Basic(w).m_logInOut); });
       BindAction(c, "toggleSpam", [](GameWindow& w, int) {
         auto* group = Basic(w).m_rodexSpam;
-        auto* button = g_session.m_gameOptionFlag ? group->m_offButton : group->m_onButton;
+        auto* button = g_session.m_rodexSpamFilter ? group->m_offButton : group->m_onButton;
         button->onSelect(button);  // the server reply refreshes the radio buttons
       });
       BindAction(c, "setPriority", [](GameWindow& w, int n) {
@@ -324,7 +324,7 @@ namespace {
       cui::Set(model, "soundMuted", m_soundMuted, page.m_sound->m_effectMute->checked);
       cui::Set(model, "emblem", m_emblem, page.m_emblem->m_onButton->checked);
       cui::Set(model, "notices", m_notices, page.m_logInOut->m_onButton->checked);
-      cui::Set(model, "spamFilter", m_spamFilter, !g_session.m_gameOptionFlag);  // the server acknowledges "accept all"
+      cui::Set(model, "spamFilter", m_spamFilter, !g_session.m_rodexSpamFilter);  // the server acknowledges "accept all"
       auto* priority = page.m_processPriority;
       cui::Set(model, "priority", m_priority, priority->m_idleButton->checked ? 0 : priority->m_normalButton->checked ? 1 : 2);
       m_skins.Sync(model, "skins", page.m_skin->m_combo, reload, [](const std::string& s) { return s.c_str(); });

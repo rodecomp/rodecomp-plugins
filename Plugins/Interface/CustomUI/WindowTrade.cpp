@@ -156,7 +156,7 @@ namespace {
       Hash h;
       if (Id() == WID_ITEMSTOREWND) {
         auto& store = static_cast<UIItemStoreWnd&>(window);
-        h.Add(store.m_itemCount); h.Add(store.m_capacity); h.Add(store.m_hideCapacity); h.Add(store.m_sortMode);
+        h.Add(store.m_itemCount); h.Add(store.m_capacity); h.Add(store.m_hideCapacity); h.Add(store.m_tab);
         h.Add(g_session.m_itemAscendingOrder); h.Add(g_session.m_itemDescendingOrder);
         for (auto* tab : store.m_tabWindows) h.Add(tab && tab->geometry.visible);
       } else if (Id() == WID_MERCHANTITEMWND) {
@@ -184,7 +184,7 @@ namespace {
         c.Raw("</div>");
         // The category tabs wrap onto a second line instead of running off the window.
         c.Raw("<div class='st-tabs'>");
-        for (int i = 0; i < 8; ++i) c.Tab(categories[i], store.m_sortMode == i, Message(UM_TAB, i));
+        for (int i = 0; i < 8; ++i) c.Tab(categories[i], store.m_tab == i, Message(UM_TAB, i));
         c.Raw("</div><div class='st-sort'><span class='st-sort-label'>Sort</span>");
         const int order = g_session.m_itemAscendingOrder ? 1 : g_session.m_itemDescendingOrder ? 2 : 0;
         for (int i = 0; i < 3; ++i) c.Tab(i == 0 ? "Default" : i == 1 ? "A-Z" : "Z-A", order == i, [i](UIWindow& window) {

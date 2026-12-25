@@ -142,7 +142,7 @@ namespace {
         if (!mode) return;
         if (source == DRAG_ITEM_STORAGE) {
           if (s.m_selected < 0) s.m_selected = ~s.m_selected;
-          s.m_selectedIndex = item.bindOnEquip;
+          s.m_dragTab = item.bindOnEquip;
         } else if (s.m_selected >= 0) {
           s.m_selected = ~s.m_selected;
         }

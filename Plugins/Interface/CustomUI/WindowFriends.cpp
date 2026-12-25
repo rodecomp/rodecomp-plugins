@@ -264,7 +264,7 @@ namespace {
             if (!window) return;
             // Lock and unlock share one command; the native handler distinguishes the two buttons by address.
             UIWindow* sender = id == ID_TOGGLE_PARTY_MOUSE_LOCK ? window->buttons[g_session.m_lockMouse ? 5 : 6] : nullptr;
-            const int action = id == ID_MINI && window->iconIndex ? ID_RESTORE_PARTY_LIST : id;
+            const int action = id == ID_MINI && window->sizeMode ? ID_RESTORE_PARTY_LIST : id;
             window->SendMsg(sender, UM_COMMAND, action, value, 0, 0);
             if (action == ID_TOGGLE_PARTY_BOARD) PlaceBeside(cui::Lookup(WID_ADVENPARTYBOARDWND), true);
             else if (action == ID_RADIOBTN || action == ID_PARTY_SETTING || action == ID_OPEN_PARTY_SETTINGS ||
@@ -330,7 +330,7 @@ namespace {
       }
       cui::Set(h, "party", m_party, party);
       cui::Set(h, "locked", m_locked, g_session.m_lockMouse);
-      cui::Set(h, "compact", m_compact, window.iconIndex != 0);
+      cui::Set(h, "compact", m_compact, window.sizeMode != 0);
       cui::Set(h, "height", m_height, window.geometry.height - kNativeChrome);
       cui::Set(h, "friendCount", m_friendCount, static_cast<int>(g_session.m_friends.size()));
       cui::Set(h, "partyCount", m_partyCount, static_cast<int>(g_session.m_partyMembers.size()));

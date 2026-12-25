@@ -72,9 +72,9 @@ namespace {
       const std::uint32_t aid = static_cast<UIProhibitListWnd&>(w).m_aid;
       bool first = true;
       for (const ProhibitionLogEntry& entry : g_session.m_prohibitionLog) {
-        if (std::strcmp(entry.ownerName, g_session.m_serverName.c_str()) != 0 || entry.aid != aid) continue;
+        if (std::strcmp(entry.serverName, g_session.m_serverName.c_str()) != 0 || entry.aid != aid) continue;
         if (first) {
-          c.Label("AID " + to_string(entry.aid) + "   " + ToUtf8(entry.name) + "   " + ToUtf8(entry.ownerName));
+          c.Label("AID " + to_string(entry.aid) + "   " + ToUtf8(entry.name) + "   " + ToUtf8(entry.serverName));
           first = false;
         }
         const int date = static_cast<int>(entry.date), time = static_cast<int>(entry.time);

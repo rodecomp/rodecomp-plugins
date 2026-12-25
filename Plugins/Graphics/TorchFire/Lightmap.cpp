@@ -152,7 +152,7 @@ namespace torchfire {
         for (size_t i = 0; i < order.size(); ++i) order[i] = static_cast<int>(i);
         std::sort(order.begin(), order.end(), [&](int a, int b) { return lit[a] < lit[b]; });
         std::vector<uint32_t> pixels(kAtlasSide * kAtlasSide), original(kAtlasSide * kAtlasSide);
-        std::array<unsigned char, 256> decoded;
+        GroundLightmapInfo info;
         int atlases = 0;
         g_unbaked.ground = this;
         g_unbaked.cells.reserve(this->cells.size());
@@ -162,29 +162,32 @@ namespace torchfire {
           const int first = atlas * kTilesPerAtlas, count = std::min(kTilesPerAtlas, set.lightmapCount - first);
           size_t next = k;
           for (int tile = 0; tile < count; ++tile) {
-            resource.Lightmap(first + tile, decoded.data());
+            resource.Lightmap(first + tile, &info);
             const float* add = nullptr;
             if (next < order.size() && lit[order[next]] == first + tile) add = added[order[next++]].data();
             const int column = tile % 32, row = tile / 32;
             for (int pixel = 0; pixel < kTile * kTile; ++pixel) {
-              unsigned char* rgb = &decoded[64 + pixel * 3];
-              const size_t at = (row * kTile + pixel / kTile) * kAtlasSide + column * kTile + pixel % kTile;
-              original[at] = (uint32_t(decoded[pixel]) << 24) | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
+              const int x = pixel % kTile, y = pixel / kTile;
+              const uint32_t shadow = uint32_t(info.intensity[y][x]) << 24;
+              unsigned char* rgb = info.specular[y][x];
+              const size_t at = (row * kTile + y) * kAtlasSide + column * kTile + x;
+              original[at] = shadow | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
               if (add)
                 for (int c = 0; c < 3; ++c)
                   rgb[c] = static_cast<unsigned char>(std::min(255.0f, rgb[c] + strength * kColour[c] * add[pixel] + 0.5f));
-              pixels[at] = (uint32_t(decoded[pixel]) << 24) | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
+              pixels[at] = shadow | (uint32_t(rgb[0]) << 16) | (uint32_t(rgb[1]) << 8) | rgb[2];
             }
             if (!add) continue;
             // The colours the game reads off a tile (the models' light, GroundGeometry::LightmapSample) follow.
             GroundLightmap& map = set.lightmaps[first + tile];
             g_unbaked.lightmaps.emplace_back(first + tile, map);
-            std::copy_n(&decoded[172], 3, map.color);
-            const unsigned samples[4] = {9, 13, 41, 45};
+            std::copy_n(info.specular[4][4], 3, map.color);
+            const unsigned samples[2] = {1, 5};
             for (int corner = 0; corner < 4; ++corner) {
-              map.cornerColors[corner].r = decoded[64 + samples[corner] * 3];
-              map.cornerColors[corner].g = decoded[65 + samples[corner] * 3];
-              map.cornerColors[corner].b = decoded[66 + samples[corner] * 3];
+              const unsigned char* rgb = info.specular[samples[corner / 2]][samples[corner % 2]];
+              map.cornerColors[corner].r = rgb[0];
+              map.cornerColors[corner].g = rgb[1];
+              map.cornerColors[corner].b = rgb[2];
             }
           }
           k = next;

@@ -64,7 +64,7 @@ namespace {
   Json BarterProduct(const BarterMarketItem& item) {
     Json entry = Product(item.ToItemInfo(), 0);
     entry.insert_or_assign("index", item.id);
-    entry.insert_or_assign("weight", item.amount);
+    entry.insert_or_assign("weight", item.weight);
     Json costs(jsoncons::json_array_arg);
     costs.push_back(Requirement(item.currencyItemId, item.currencyAmount, 0));
     entry.insert_or_assign("requirements", std::move(costs));
@@ -72,11 +72,11 @@ namespace {
   }
 
   Json BarterProduct(const BarterMarketEntry& item) {
-    Json entry = Product(item.ToItemInfo(), item.field_8);
+    Json entry = Product(item.ToItemInfo(), item.price);
     entry.insert_or_assign("index", item.id);
-    entry.insert_or_assign("weight", item.factor);
+    entry.insert_or_assign("weight", item.weight);
     Json costs(jsoncons::json_array_arg);
-    for (const auto& cost : item.chunks) costs.push_back(Requirement(cost.field_0, cost.amount, cost.field_4));
+    for (const auto& cost : item.chunks) costs.push_back(Requirement(cost.itemId, cost.amount, cost.refine));
     entry.insert_or_assign("requirements", std::move(costs));
     return entry;
   }
@@ -141,7 +141,7 @@ namespace {
           if (g_session.IsEquipItemType(item.itemType) && before + amount > 1) throw invalid_argument("Buy equipment one at a time.");
           const bool point = shop.kind == Kind::Point;
           if (point && basket.size() >= 10) throw runtime_error("Point shop basket is full.");
-          const long long budget = point ? static_cast<long long>(g_session.m_pendingAid) + g_session.m_pendingGid : g_session.m_zeny;
+          const long long budget = point ? static_cast<long long>(g_session.m_cashPoints) + g_session.m_kafraPoints : g_session.m_zeny;
           const long long total = Total(basket) + static_cast<long long>(item.realPrice) * amount;
           if (total > budget || total > INT_MAX) throw runtime_error("Insufficient funds for this basket.");
           if (shop.kind == Kind::Market) {
@@ -182,7 +182,7 @@ namespace {
       if (basket.size() > 511 || !g_session.HasRequiredItems()) throw runtime_error("Sale exceeds available inventory or packet size.");
     } else if (kind == Kind::Point) {
       if (basket.size() > 10 || total > INT_MAX) throw runtime_error("Point shop basket exceeds client limits.");
-      const int points = SecondaryPoints(args, static_cast<int>(total), g_session.m_pendingAid, g_session.m_pendingGid);
+      const int points = SecondaryPoints(args, static_cast<int>(total), g_session.m_cashPoints, g_session.m_kafraPoints);
       g_windowMgr.itemPurchaseWnd->quantityEdit->SetText(std::to_string(points).c_str());
       Command(shop.target, ID_OK);
       return Json(jsoncons::json_object_arg, {{"buy_pressed", true}, {"submitted", g_session.m_purchaseItems.empty()}});
@@ -215,13 +215,13 @@ namespace {
       const auto& rows = remove ? mgr.entries : mgr.items;
       const auto it = std::find_if(rows.begin(), rows.end(), [&](const auto& row) { return row.id == index; });
       if (it == rows.end()) throw invalid_argument("Unknown expanded barter index.");
-      validate(it->field_0, it->value);
+      validate(it->itemType, it->value);
       if (!remove) {
-        if (mgr.total + static_cast<long long>(it->field_8) * amount > g_session.m_zeny) throw runtime_error("Not enough zeny.");
+        if (mgr.total + static_cast<long long>(it->price) * amount > g_session.m_zeny) throw runtime_error("Not enough zeny.");
         for (const auto& cost : it->chunks) {
           long long needed = static_cast<long long>(cost.amount) * amount;
-          for (const auto& existing : mgr.chunks) if (existing.field_0 == cost.field_0 && existing.field_4 == cost.field_4) needed += existing.amount;
-          if (needed > g_session.GetInventoryItemCount(cost.field_0)) throw runtime_error("Not enough exchange materials.");
+          for (const auto& existing : mgr.chunks) if (existing.itemId == cost.itemId && existing.refine == cost.refine) needed += existing.amount;
+          if (needed > g_session.GetInventoryItemCount(cost.itemId)) throw runtime_error("Not enough exchange materials.");
         }
       }
       game.BeginDragBarterEntry(remove ? DRAG_EXPANDED_BARTER : DRAG_BARTER_MARKET, *it, amount, -1);
@@ -274,8 +274,8 @@ Json ShopList(CGameMode&, const Json&) {
     total = g_expandedBarterMarketItemMgr->total;
   } else {
     if (shop.kind == Kind::Point) {
-      result.insert_or_assign("cash", g_session.m_pendingAid);
-      result.insert_or_assign("points", g_session.m_pendingGid);
+      result.insert_or_assign("cash", g_session.m_cashPoints);
+      result.insert_or_assign("points", g_session.m_kafraPoints);
     }
     if (shop.kind != Kind::Receipt) {
       for (const auto& item : g_session.m_shopItems) {

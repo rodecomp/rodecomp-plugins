@@ -53,7 +53,7 @@ namespace {
       auto& a = static_cast<UICheckAttendanceWnd&>(w);
       c.Label(ToUtf8(FormatOwnedString(LookupMessage(MSI_CHECK_ATTENDANCE_REWARD), g_session.m_serverName.c_str()).c_str()));
       if (g_checkAttendanceMgr) {
-        const int start = g_checkAttendanceMgr->m_config0, end = g_checkAttendanceMgr->m_config1;
+        const int start = g_checkAttendanceMgr->m_startDate, end = g_checkAttendanceMgr->m_endDate;
         c.Label(ToUtf8(FormatOwnedString(LookupMessage(MSI_CHECK_ATTENDANCE_DATE_INFO), start % 10000 / 100, start % 100,
                                          end % 10000 / 100, end % 100).c_str()));
       }
