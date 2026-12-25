@@ -5,6 +5,7 @@
 #include "WindowPass.h"
 #include "ModelTriangles.h"
 #include "RoPlugin.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 #include "Contents/Camera/Camera.h"
 #include "Contents/Configuration/ServiceOptions.h"
 #include "Contents/World/World.h"
@@ -469,6 +470,18 @@ namespace litwindows {
     flies = static_cast<int>(g_host->SettingInt(kName, "Flies"));
     flySpeed = static_cast<float>(g_host->SettingFloat(kName, "FlySpeed"));
     flySize = static_cast<float>(g_host->SettingFloat(kName, "FlySize"));
+    if (preview::Interactive()) {
+      // The preview of a firefly setting needs fireflies, which are off by default, and every pane in view lit.
+      char edited[40];
+      const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_SETTING", edited, sizeof(edited));
+      if (length && length < sizeof(edited)) {
+        const bool flight = !std::strcmp(edited, "FlySpeed") || !std::strcmp(edited, "FlySize");
+        if (flight && !flies) flies = 12;
+        // Their number and pace read only on the largest ones the setting allows.
+        if (!std::strcmp(edited, "Flies") || !std::strcmp(edited, "FlySpeed")) flySize = 2.5f;
+        all = flight || !std::strcmp(edited, "Flies") || !std::strcmp(edited, "Flicker");
+      }
+    }
     chance = static_cast<float>(g_host->SettingInt(kName, "LightChance")) / 100.f;
     brightness = static_cast<float>(g_host->SettingFloat(kName, "Brightness"));
     duskDelay = static_cast<float>(g_host->SettingFloat(kName, "DuskDelay"));

@@ -1,6 +1,6 @@
 name = "EnhancedWater"
 category = "Graphics"
-version = "1.12.2"
+version = "1.12.3"
 unload = "live"
 description = "Adds waves, reflections, depth, shore foam, wakes, floating boats and swaying sea plants to water. On by default."
 
@@ -15,7 +15,7 @@ poster = "preview/shore.webp"
 
 [[preview]]
 type = "live"
-scene = "pool"
+scene = "lagoon"
 
 [dependencies]
 GraphicsCore = "^1.10.0"

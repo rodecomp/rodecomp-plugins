@@ -1,12 +1,12 @@
 name = "AmbientOcclusion"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Softens the light in corners and where walls meet the ground. Leaves characters unchanged. On by default."
 
 [[preview]]
 type = "live"
-scene = "town"
+scene = "lab"
 
 [dependencies]
 RenderLayer = "^0.8.12"

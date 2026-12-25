@@ -241,7 +241,10 @@ namespace critters {
       return localtime_s(&t, &now) == 0 ? t.tm_mon + 1 : 1;
     }
 
-    // Embers start this far over a flame's base, in its body (its tip is some 12 units up).
+    // The game draws a torch's flame this far over its map effect (CRagEffect::Torch lifts the sprite by 10; the
+    // flame's base lies 0.9 under that at the effect's full size).
+    constexpr float kFlameLift = 9.1f;
+    // Embers start this far over a flame's base, in its body (its tip is some 16 units up at the effect's full size).
     constexpr float kEmberRise = 6.0f;
 
     // TorchFire's flames, when it is loaded and its list changed since the last read: true when read (none yet is a
@@ -267,8 +270,8 @@ namespace critters {
       return true;
     }
 
-    // The map's torches from its file (its effects of kind 47), once a map, without TorchFire. Embers rise from a flame:
-    // the effect stands at the flame's base, as the game draws it.
+    // The map's torches from its file (its effects of kind 47), once a map, without TorchFire. Embers rise from a flame,
+    // which the game draws over the effect.
     void ReadTorches(CGameMode& mode) {
       g_building.torches.clear();
       g_building.flameSerial = ~0u;
@@ -281,7 +284,7 @@ namespace critters {
       if (!resource) return;
       for (const WorldEffectRecord* record : resource->effects)
         if (record && record->id == kTorchEffect)
-          g_building.torches.push_back(Point{record->position.x, record->position.y - kEmberRise, record->position.z});
+          g_building.torches.push_back(Point{record->position.x, record->position.y - kFlameLift - kEmberRise, record->position.z});
     }
 
     // The highest the map's water comes, when some ground lies under it (up is -y).
@@ -352,8 +355,11 @@ namespace critters {
       f.steps.clear();
       if (g_settings.on.splashes) {
         g_building.feet.clear();
+        // The game keeps the player among its objects, not its actors.
+        if (world->player->render.visible && world->player->render.shadowVisible)
+          g_building.feet.push_back({world->player, me});
         for (CGameActor* actor : world->actors)
-          if (actor && actor->render.visible && actor->render.shadowVisible && g_building.feet.size() < 256)
+          if (actor && actor != world->player && actor->render.visible && actor->render.shadowVisible && g_building.feet.size() < 256)
             g_building.feet.push_back({actor, actor->placement.position});
         g_building.steps.Update(g_building.feet, now, f.steps);
       }

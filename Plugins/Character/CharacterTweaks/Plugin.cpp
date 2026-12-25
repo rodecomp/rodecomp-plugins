@@ -22,6 +22,8 @@
 // - AllowGuildInClan: MM_REQ_MAKE_GUILD / MM_REQ_JOIN_GUILD run with the clan flag (hasSp) of the actor cleared.
 // - SkipFriendCheck / SkipGuildCheck: CSession::IsFriendNameDifferent / IsGuildMemberNameDifferent return 0.
 // - ModelCulling: C3dActor::MarkOccluded enables occlusion on the model first, so Draw fades it.
+//   CGameMode::MarkWorldOcclusion aims its ray one pixel beside the player: for a ray along an axis (the default camera,
+//   the player in the middle of the screen), WorldRayQuery only accepts the middle 70% of each tree node.
 // - OfficialPal: CSession::InitResourceNameTables runs as Korea, whose only service test there picks the palette names.
 // - Intravision: CPc::Render, CNpc::Render, CPc::ApplyLayerEffects and CRenderObject::DrawSpriteEffects, which inline
 //   the "status 184 (Intravision) active" test, run with status 184 set through the game's own
@@ -68,6 +70,7 @@
 #include "Network/Connection/Connection.h"
 #include "Network/Packets/NoticeEnums.h"
 #include "Network/Packets/PacketId.h"
+#include "Render/Renderer.h"
 #include "Resource/MSGSTRINGID.h"
 #include "UI/GameSettings/TalkType.h"
 #include "UI/Guild/UIEmblemWnd.h"
@@ -126,6 +129,15 @@ namespace {
     return call();
   }
 
+  // Shifted, for the game's unsigned `now - tick < limit` tests. A delay longer than the game's would put the tick in
+  // the future, which those tests read as long ago: until then the tick stays at now, which reads as just started.
+  template <class T, class F>
+  auto ShiftedElapsed(T& tick, unsigned shift, F call) {
+    const unsigned now = timeGetTime(), elapsed = now - static_cast<unsigned>(tick);
+    const unsigned longer = 0u - shift;  // by how much the delay exceeds the game's
+    return Shifted(tick, static_cast<int>(shift) < 0 && elapsed < longer ? static_cast<unsigned>(tick) - now : shift, call);
+  }
+
   void (CPc::*g_loadEquipAction)(int, const char*);
   void (CPc::*g_loadEquipSprite)(int, const char*);
   void (CPc::*g_setSprWeapon)(std::int64_t);
@@ -172,6 +184,7 @@ namespace {
   int (CGameMode::*g_processGroundClick)(int);
   void (CGameMode::*g_processActorPick)(int&, ActorPickInfo*, CGameActor*);
   void (CGameMode::*g_update)();
+  void (CGameMode::*g_markWorldOcclusion)();
   void (UISwapBitmapButton::*g_swapPaint)();
   int (CSession::*g_friendDifferent)(const char*);
   int (CSession::*g_guildDifferent)(const char*);
@@ -393,8 +406,17 @@ namespace {
       auto original = [&] { return (this->*g_modeSendMsg)(event, a1, a2, a3, a4); };
       switch (event) {
       case MM_SWAP_EQUIPMENT:
-      case MM_SWAP_EQUIPMENT_BY_INDEX:
-        return g_swapShift ? Shifted(g_session.m_swapEquipmentTick, g_swapShift, original) : original();
+      case MM_SWAP_EQUIPMENT_BY_INDEX: {
+        // The game's refusal counts down from 10: the seconds above that are ours to print.
+        const unsigned longer = 0u - g_swapShift, elapsed = timeGetTime() - static_cast<unsigned>(g_session.m_swapEquipmentTick);
+        if (static_cast<int>(g_swapShift) < 0 && elapsed < longer) {
+          char text[256];
+          std::snprintf(text, sizeof(text), "%u%s", (longer + 10000u) / 1000u - elapsed / 1000u, LookupMessage(MSI_SWAP_EQUIPITEM_WAITING));
+          g_windowMgr.SendNotice(UIM_PUSHINTOCHATHISTORY, reinterpret_cast<std::intptr_t>(text), 0xC8FF00, 7, 0, 0);
+          return 0;
+        }
+        return g_swapShift ? ShiftedElapsed(g_session.m_swapEquipmentTick, g_swapShift, original) : original();
+      }
       case MM_REQ_LEAVE_GROUP:
         return g_leaderLeave && LeaderLeave(this) ? 0 : original();
       case MM_REQ_MAKE_GUILD:
@@ -430,6 +452,15 @@ namespace {
       g_hoverActorGid = saved;
     }
 
+    void MarkWorldOcclusionDetour() {
+      if (!g_culling || !this->scene || !this->scene->player || !g_renderer) {
+        (this->*g_markWorldOcclusion)();
+        return;
+      }
+      auto& x = this->scene->player->render.screenX;
+      With(x, x < g_renderer->viewport.centerX ? x - 1 : x + 1, [&] { (this->*g_markWorldOcclusion)(); });
+    }
+
     void UpdateDetour() {
       if (g_followShift == 0 && g_lostShift == 0) {
         (this->*g_update)();
@@ -439,7 +470,7 @@ namespace {
         if (g_followLostTick == 0) {
           (this->*g_update)();
         } else {
-          Shifted(g_followLostTick, g_lostShift, [&] { (this->*g_update)(); });
+          ShiftedElapsed(g_followLostTick, g_lostShift, [&] { (this->*g_update)(); });
         }
       });
     }
@@ -451,7 +482,7 @@ namespace {
         (this->*g_swapPaint)();
         return;
       }
-      Shifted(g_session.m_swapEquipmentTick, g_swapShift, [&] { (this->*g_swapPaint)(); });
+      ShiftedElapsed(g_session.m_swapEquipmentTick, g_swapShift, [&] { (this->*g_swapPaint)(); });
     }
   };
 
@@ -706,6 +737,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
        ro::Hook(host, &CGameMode::ProcessActorPick, &ModeHook::ProcessActorPick, g_processActorPick, kName) &&
        ro::HookVirtual<&CGameMode::Update>(host, &ModeHook::UpdateDetour, g_update, kName) &&
        ro::HookVirtual<&C3dActor::MarkOccluded>(host, &ModelHook::MarkOccludedDetour, g_markOccluded, kName) &&
+       ro::Hook(host, &CGameMode::MarkWorldOcclusion, &ModeHook::MarkWorldOcclusionDetour, g_markWorldOcclusion, kName) &&
        ro::HookVirtual<&CPc::Render>(host, &IntravisionPcHook::RenderDetour, g_pcRender, kName) &&
        ro::HookVirtual<&CNpc::Render>(host, &IntravisionNpcHook::RenderDetour, g_npcRender, kName) &&
        ro::Hook(host, &CPc::ApplyLayerEffects, &IntravisionPcHook::ApplyLayerEffects, g_applyLayerEffects, kName) &&

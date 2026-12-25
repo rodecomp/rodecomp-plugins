@@ -1,6 +1,6 @@
 name = "ScreenFade"
 category = "Interface"
-version = "1.2.0"
+version = "1.2.1"
 unload = "live"
 libs = ["winmm.lib"]
 description = "Length of the screen fade-out and fade-in around map changes and warps."

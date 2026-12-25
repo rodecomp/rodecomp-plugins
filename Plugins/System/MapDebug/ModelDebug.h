@@ -5,6 +5,7 @@
 class CTexture;
 
 class CGameMode;
+struct RenderCommand;
 struct RoHostApi;
 
 // Scene Inspector: a hierarchy/inspector window for the map's 3D models with gizmos drawn over the world.
@@ -14,6 +15,8 @@ namespace modeldebug {
   void Uninstall();
   // Game thread, once per frame after the world is drawn: picking, gizmos and the window's snapshot.
   void Frame(CGameMode& game);
+  // Draws an overlay above the world: over the interface in the game, under the embedded inspector in a preview.
+  void Draw(RenderCommand* command);
   bool Shown();
   void Show(bool shown);
   int Boxes();  // 0 off, 1 selected, 2 nearby, 3 all

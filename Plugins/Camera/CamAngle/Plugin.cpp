@@ -5,7 +5,7 @@
 //   CGameMode::ProcessRightButtonDrag's Shift+right-drag tilt on rotatable maps. The detour saves the camera's desired
 //   pitch and distance, runs the original, then redoes that tilt with Range in place of 20 (same inputs, same
 //   clamps: lower bound -45 - range, upper bound range - 45 with Ctrl inside the zoom-out cap, else range - 70).
-//   Hooked only when Range is not the game's 20.
+//   Hooked only when Range is not the game's 20, or in a preview, where Range can change afterwards.
 #include "RoPlugin.h"
 #include "../../System/GameControl/GameControlApi.h"
 #include "../../System/PreviewScene/ProviderApi.h"
@@ -143,10 +143,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   initialRange = g_range;
   panel.count = unsigned(std::size(controls));
   panel.description = kDescription;
-  if (g_range == kGameRange) --panel.count; // No drag hook.
+  const bool drag = g_range != kGameRange || preview::Interactive();
+  if (!drag) --panel.count;
   else panel.description = L"Tilt range previews the lower outdoor limit. Map views keep their own pitch.";
   host->Log("%s: pitch %.0f, tilt range %.1f", kName, g_pitch, g_range);
   return ro::Hook(host, &CGameMode::InitializeCamera, &GameModeHook::InitializeCamera, g_originalInitializeCamera, kName) &&
-         (g_range == kGameRange || ro::Hook(host, &CGameMode::ProcessRightButtonDrag, &GameModeHook::ProcessRightButtonDrag,
-                                            g_originalProcessRightButtonDrag, kName));
+         (!drag || ro::Hook(host, &CGameMode::ProcessRightButtonDrag, &GameModeHook::ProcessRightButtonDrag,
+                            g_originalProcessRightButtonDrag, kName));
 }

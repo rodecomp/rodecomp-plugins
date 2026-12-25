@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-692650083f22
 ?InitializeCamera@CGameMode@@QAEXXZ 312b1a346e4eeff3
 ?ProcessRightButtonDrag@CGameMode@@QAEXXZ 7f864ab45f9c41fa
-# source ca3d562df1775486
+# source 80ba611ac9164ef1
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CGameMode@@AEXXZ@ro@@YAPAXP8CGameMode@@AEXXZ@Z 93e56a5b52f24625
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
@@ -61,6 +61,7 @@
 @ ??_Gexception@std@@UAEPAXI@Z 13d127dd5a8a8183
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
+@ ?Interactive@preview@@YA_NXZ 4d0dceb8e6df1abe
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEII@Z bc12d0ab4d696750
@@ -111,7 +112,7 @@
 @ _GameControl_GetPanelV1 a62a389abe0f1e90
 @ _GameControl_PageV1 e5bc19724684f609
 @ _PreviewSettingV1 596e9884a6fdd6ae
-@ _RoPlugin_Init 58cac37c54652f8e
+@ _RoPlugin_Init 3c52866405c902a9
 @ _RoPlugin_Shutdown bd70e35f86c089c4
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb

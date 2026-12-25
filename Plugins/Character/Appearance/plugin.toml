@@ -1,12 +1,12 @@
 name = "Appearance"
 category = "Character"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Body and hair resource names: shared body / head palettes, hair styles past the client's tables, and alternate outfits with their own costume number."
 
 [[preview]]
 type = "live"
-scene = "character"
+scene = "character_hud"
 
 [settings.BodyPalettes]
 type = "enum"
@@ -47,6 +47,7 @@ default = false
 
 [settings.MaxHairStyle]
 type = "int"
+when = { Allow65kHairs = true }
 label = "Highest hair style"
 description = "With Allow65kHairs, styles above this keep the game's fallback instead of naming a file you do not ship."
 default = 65535

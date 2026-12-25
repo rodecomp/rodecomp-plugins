@@ -22,6 +22,7 @@
 ?LoadEquipSprite@CPc@@QAEXHPBD@Z c95d4dbe8264268d
 ?LookupMessage@@YAPBDH@Z dc6e12be29c10a63
 ?MarkOccluded@C3dActor@@UAEXPBM@Z 7399d3edb4d0ff6b
+?MarkWorldOcclusion@CGameMode@@QAEXXZ 4daead2038c4b2c5
 ?Paint@UIEmblemWnd@@UAEXXZ 492e3b1c98558332
 ?Paint@UISwapBitmapButton@@UAEXXZ 2bba637f5d2ac145
 ?PartyAt@CSession@@QBE?AUMessengerMember@@H@Z 9e8479a363439fe6
@@ -64,7 +65,7 @@
 ?SpawnStandingActor@CGameMode@@QAEXEIIFFFHFF_JFFFFFFFHFFHEEPBEEEFFHHEV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@F@Z c73bb873c36224b5
 ?SpawnStateActor@CGameMode@@QAEXEIIFFFHFF_JFFFFFFFHFFHEEPBEEEEFFHHEV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@F@Z 6906b9f9861e0d2f
 ?Update@CGameMode@@UAEXXZ 9a15bbf484e8afc4
-# source 91f7a22113b48813
+# source 7cbdf940d4bb77e4
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PBD@std@@V?$_Vector_val@U?$_Simple_types@PBD@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0M@?$_Compressed_pair@U?$equal_to@PAVC3dActor@@@std@@M$00@std@@QAE@U_Zero_then_variadic_args_t@1@$$QAM@Z affa44c6a98090e0
@@ -338,7 +339,7 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 7fa6cfcf30750eef
 @ _GameControl_PanelSettingsV1 230ab829f9fc6a1e
-@ _RoPlugin_Init ba23a98081a178b7
+@ _RoPlugin_Init fb1267089acad558
 @ _RoPlugin_Shutdown 8bb05462d807986b
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6
@@ -403,6 +404,7 @@
 @ static:??$Hook@P8CGameMode@@AEXPBE@ZP8?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorStateEntryNamedOld@1@QAEX0@Z@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorStateEntryNamedOld@1@QAEX0@Z@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CGameMode@@AEXPBE@ZP8?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorStateEntryOld@1@QAEX0@Z@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorStateEntryOld@1@QAEX0@Z@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CGameMode@@AEXPBE@ZP8?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorTypedEntry@1@QAEX0@Z@?A@@AEX0@Z@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXPBE@ZP8?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorTypedEntry@1@QAEX0@Z@?A@@AEX1@ZAAP82@AEX1@ZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CGameMode@@AEXXZP8ModeHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AEXXZP8ModeHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CGameMode@@AE_NXZP8ModeHook@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8CGameMode@@AE_NXZP8ModeHook@?A@@AE_NXZAAP82@AE_NXZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CPc@@AEXHPBD@ZP8PcHook@?A@@AEXH0@Z@ro@@YA_NPBURoHostApi@@P8CPc@@AEXHPBD@ZP8PcHook@?A@@AEXH1@ZAAP82@AEXH1@Z1@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CPc@@AEXPAUSpriteQuad@@PBUSpriteFrameCell@@HPBUtagRECT@@MMMMMMPBIPBUSpriteRleImage@@PAHHH@ZP8IntravisionPcHook@?A@@AEX01H2MMMMMM345HH@Z@ro@@YA_NPBURoHostApi@@P8CPc@@AEXPAUSpriteQuad@@PBUSpriteFrameCell@@HPBUtagRECT@@MMMMMMPBIPBUSpriteRleImage@@PAHHH@ZP8IntravisionPcHook@?A@@AEX12H3MMMMMM456HH@ZAAP82@AEX12H3MMMMMM456HH@ZPBD@Z 3b9af102a5b8e0b1
@@ -447,18 +449,22 @@
 @ static:??$HookVirtual@$MP8CPlayer@@AEXPAVCGameObject@@_J111111@Z1??_91@$B7AEP8PlayerMoveHook@?A@@AEX01111111@Z@ro@@YA_NPBURoHostApi@@P8PlayerMoveHook@?A@@AEXPAVCGameObject@@_J222222@ZAAP8CPlayer@@AEX12222222@ZPBD@Z dd7a91cfab53a8b0
 @ static:??$HookVirtual@$MP8UIEmblemWnd@@AEXXZ1??_91@$BFA@AEP8EmblemWndHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8EmblemWndHook@?A@@AEXXZAAP8UIEmblemWnd@@AEXXZPBD@Z 78cf7f0c1dcaa40d
 @ static:??$HookVirtual@$MP8UISwapBitmapButton@@AEXXZ1??_91@$BFA@AEP8SwapButtonHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8SwapButtonHook@?A@@AEXXZAAP8UISwapBitmapButton@@AEXXZPBD@Z 335e81ea387db707
-@ static:??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z d7e77a28710c4f86
+@ static:??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z 1845f38ca1865d4e
 @ static:??$Shifted@HV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ@@?A@@YA?A_PAAHIV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@0@QAEXXZ@QBE@XZ@@Z 834bed4f098b0f67
 @ static:??$Shifted@IV<lambda_1>@?1??ProcessGroundClick@ModeHook@?A@@QAEHH@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??ProcessGroundClick@ModeHook@0@QAEHH@Z@@Z 550fdfcc25c35880
 @ static:??$Shifted@IV<lambda_1>@?1??SendMsgDetour@PlayerMoveHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??SendMsgDetour@PlayerMoveHook@0@QAEXPAVCGameObject@@_J222222@Z@@Z dac0c125737d3fbf
 @ static:??$Shifted@KV<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@@?A@@YA?A_PAAKIV<lambda_1>@?1??PaintDetour@SwapButtonHook@0@QAEXXZ@@Z 0e0361c2bcb6f04d
 @ static:??$Shifted@KV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAKIV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z e9a3a7d93ae31372
+@ static:??$ShiftedElapsed@HV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ@@?A@@YA?A_PAAHIV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@0@QAEXXZ@QBE@XZ@@Z 4e514fd2bcbcc077
+@ static:??$ShiftedElapsed@KV<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@@?A@@YA?A_PAAKIV<lambda_1>@?1??PaintDetour@SwapButtonHook@0@QAEXXZ@@Z 28b5e2ba8d9ac461
+@ static:??$ShiftedElapsed@KV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAKIV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z 6ae9415973529539
 @ static:??$With@EV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAEEV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z f57d313e8b067538
 @ static:??$With@HV<lambda_1>@?1???R1?1???R1?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1???R1?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@QBE@XZ@QBE@XZ@@Z bd1489879ee307e4
 @ static:??$With@HV<lambda_1>@?1???R1?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@QBE@XZ@@Z 97e267f63b3c394f
 @ static:??$With@HV<lambda_1>@?1???R1?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1??SendMsgDetour@ActorHook@0@QAEXPAVCGameObject@@_J222222@Z@QBE@XZ@@Z f5d9799875714821
 @ static:??$With@HV<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@@Z bd18870e27a56992
 @ static:??$With@HV<lambda_1>@?1??InitResourceNameTables@SessionHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??InitResourceNameTables@SessionHook@0@QAEXXZ@@Z 70299ca064969dad
+@ static:??$With@HV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@0@QAEXXZ@@Z 5c99727c8953736d
 @ static:??$With@HV<lambda_1>@?1??PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??PaletteNames@0@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@Z 34bebcb552d8ed6c
 @ static:??$With@HV<lambda_1>@?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??SendMsgDetour@ActorHook@0@QAEXPAVCGameObject@@_J222222@Z@@Z 70df128bd6c1c093
 @ static:??$With@IV<lambda_1>@?1??LoadEquipAction@PcHook@?A@@QAEXHPBD@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??LoadEquipAction@PcHook@0@QAEXHPBD@Z@@Z c6222b15aac6f785
@@ -518,6 +524,7 @@
 @ static:??0<lambda_1>@?1??InitResourceNameTables@SessionHook@?A@@QAEXXZ@QAE@PAU23@@Z e8f6a3b3591e8dbb
 @ static:??0<lambda_1>@?1??LoadEquipAction@PcHook@?A@@QAEXHPBD@Z@QAE@PAU23@AAHAAPBD@Z 472f5359cc847f70
 @ static:??0<lambda_1>@?1??LoadEquipSprite@PcHook@?A@@QAEXHPBD@Z@QAE@PAU23@AAHAAPBD@Z 472f5359cc847f70
+@ static:??0<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ@QAE@PAU23@@Z e8f6a3b3591e8dbb
 @ static:??0<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@QAE@PAU23@@Z e8f6a3b3591e8dbb
 @ static:??0<lambda_1>@?1??PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@QAE@AAVCSession@@@Z e8f6a3b3591e8dbb
 @ static:??0<lambda_1>@?1??ProcessGroundClick@ModeHook@?A@@QAEHH@Z@QAE@PAU23@AAH@Z bd32e9d837d43420
@@ -593,6 +600,7 @@
 @ static:??1Restore@?1???$With@HV<lambda_1>@?1???R1?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R2?1??SendMsgDetour@ActorHook@1@QAEXPAVCGameObject@@_J222222@Z@QBE@XZ@@Z@QAE@XZ 073267bc70e746db
 @ static:??1Restore@?1???$With@HV<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??HasResurrectionItem@ModeHook@1@QAE_NXZ@@Z@QAE@XZ 073267bc70e746db
 @ static:??1Restore@?1???$With@HV<lambda_1>@?1??InitResourceNameTables@SessionHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??InitResourceNameTables@SessionHook@1@QAEXXZ@@Z@QAE@XZ 073267bc70e746db
+@ static:??1Restore@?1???$With@HV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@1@QAEXXZ@@Z@QAE@XZ 073267bc70e746db
 @ static:??1Restore@?1???$With@HV<lambda_1>@?1??PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??PaletteNames@1@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@Z@QAE@XZ 073267bc70e746db
 @ static:??1Restore@?1???$With@HV<lambda_1>@?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??SendMsgDetour@ActorHook@1@QAEXPAVCGameObject@@_J222222@Z@@Z@QAE@XZ 073267bc70e746db
 @ static:??1Restore@?1???$With@IV<lambda_1>@?1??LoadEquipAction@PcHook@?A@@QAEXHPBD@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??LoadEquipAction@PcHook@1@QAEXHPBD@Z@@Z@QAE@XZ 073267bc70e746db
@@ -651,6 +659,7 @@
 @ static:??R<lambda_1>@?1??InitResourceNameTables@SessionHook@?A@@QAEXXZ@QBE@XZ 9bbba7d2b5b2b482
 @ static:??R<lambda_1>@?1??LoadEquipAction@PcHook@?A@@QAEXHPBD@Z@QBE@XZ 01d9b7d76aa2a2a6
 @ static:??R<lambda_1>@?1??LoadEquipSprite@PcHook@?A@@QAEXHPBD@Z@QBE@XZ 61e3078a589fd37c
+@ static:??R<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ@QBE@XZ 346fcf5d7aa9b040
 @ static:??R<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@QBE@XZ b0e003544ac5f060
 @ static:??R<lambda_1>@?1??PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@QBE@XZ 6126d48c41870bd9
 @ static:??R<lambda_1>@?1??ProcessGroundClick@ModeHook@?A@@QAEHH@Z@QBE@XZ 01bf862a60867c66
@@ -662,7 +671,7 @@
 @ static:??R<lambda_1>@?1??SetSprShieldDetour@PcHook@?A@@QAEXH@Z@QBE@XZ 44366f711064bfa8
 @ static:??R<lambda_1>@?1??SetSprWeapon2Detour@PcHook@?A@@QAEX_J@Z@QBE@XZ 829392c33b3c0f60
 @ static:??R<lambda_1>@?1??SetSprWeaponDetour@PcHook@?A@@QAEX_J@Z@QBE@XZ 4a06ffd122b46b15
-@ static:??R<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ e61e1df087b14ccb
+@ static:??R<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ f52c4b07bd6bd364
 @ static:??R<lambda_1>@?6???R0?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ@QBE@XZ 812320c51b6ff5ca
 @ static:??R<lambda_20>@?A@@QBE@AAVCGameMode@@H@Z db65ea00a7cb3c94
 @ static:??R<lambda_2>@?A@@QBE@AAVCGameMode@@@Z 3308c8edc1ada334
@@ -697,9 +706,10 @@
 @ static:?LoadEquipSprite@PcHook@?A@@QAEXHPBD@Z 4c3fe27f1a723973
 @ static:?LostDelay@?A@@YAHXZ 4886570793943c21
 @ static:?MarkOccludedDetour@ModelHook@?A@@QAEXPBM@Z 8fface14a6fdac8e
+@ static:?MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ 8cf7c5fd9e450f5e
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?PaintDetour@EmblemWndHook@?A@@QAEXXZ abcb32cb45220b08
-@ static:?PaintDetour@SwapButtonHook@?A@@QAEXXZ bb1c2ca0b10feaf9
+@ static:?PaintDetour@SwapButtonHook@?A@@QAEXXZ e7aff98aff697e44
 @ static:?PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z a6cf89997701bcb8
 @ static:?ProcessActorPick@ModeHook@?A@@QAEXAAHPAUActorPickInfo@@PAVCGameActor@@@Z 99c0a7ac77c2c849
 @ static:?ProcessGroundClick@ModeHook@?A@@QAEHH@Z 37f38e900a35ef7a
@@ -730,7 +740,7 @@
 @ static:?Run@?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorTypedEntry@1@QAEX0@Z@?A@@QAEXPBE@Z a9fb824b4c142fd8
 @ static:?SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z e4b8e71a58e0278d
 @ static:?SendMsgDetour@CharacterNpcHook@?A@@QAEXPAVCGameObject@@_J111111@Z a44a0f49d2f3e946
-@ static:?SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z 19d089df3ffb0535
+@ static:?SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z e8668b4da78ec660
 @ static:?SendMsgDetour@PlayerMoveHook@?A@@QAEXPAVCGameObject@@_J111111@Z 86479d429720a09f
 @ static:?SetFollowDelay@?A@@YAXH@Z 9f69a2a2eb5e8afe
 @ static:?SetLostDelay@?A@@YAXH@Z e52ebc34ecccb33e
@@ -740,7 +750,7 @@
 @ static:?SetSwapDelay@?A@@YAXH@Z 13fb99f4844a9196
 @ static:?SetWalkDelay@?A@@YAXI@Z 7e3fea383782c994
 @ static:?SwapDelay@?A@@YAHXZ 818eea477e05a9b3
-@ static:?UpdateDetour@ModeHook@?A@@QAEXXZ 351dd98baa69a004
+@ static:?UpdateDetour@ModeHook@?A@@QAEXXZ cf432094d8d1c222
 @ static:?WalkDelay@?A@@YAHXZ af068b5376ae78a7
 @ static:?_Alloc_sentinel_and_proxy@?$list@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@V?$allocator@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@@2@@std@@AAEXXZ 9a4056a616dffd11
 @ static:?_Allocate@?$_Alloc_construct_ptr@V?$allocator@U?$_List_node@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@PAX@std@@@std@@@std@@QAEXXZ 99392fb22d7413af
@@ -792,18 +802,22 @@
 @ static:?pointer_to@?$pointer_traits@PAU?$pair@QAVC3dActor@@UModelState@?A@@@std@@@std@@SAPAU?$pair@QAVC3dActor@@UModelState@?A@@@2@AAU32@@Z 93e56a5b52f24625
 @ static:?size@?$_Hash_vec@V?$allocator@V?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@@std@@@std@@@std@@@std@@@std@@QBEIXZ 1703624a7b190f16
 @ static:__ehhandler$??$?0ABUpiecewise_construct_t@std@@V?$tuple@$$QAPAVC3dActor@@@1@V?$tuple@$$V@1@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@PAX@std@@@1@ABUpiecewise_construct_t@1@$$QAV?$tuple@$$QAPAVC3dActor@@@1@$$QAV?$tuple@$$V@1@@Z e71ee8248ebb8724
-@ static:__ehhandler$??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z 2aeaf3dce53f50b4
+@ static:__ehhandler$??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z 3a8ba8e0711eed1a
 @ static:__ehhandler$??$Shifted@HV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ@@?A@@YA?A_PAAHIV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@0@QAEXXZ@QBE@XZ@@Z d831101a21df1983
 @ static:__ehhandler$??$Shifted@IV<lambda_1>@?1??ProcessGroundClick@ModeHook@?A@@QAEHH@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??ProcessGroundClick@ModeHook@0@QAEHH@Z@@Z d831101a21df1983
 @ static:__ehhandler$??$Shifted@IV<lambda_1>@?1??SendMsgDetour@PlayerMoveHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??SendMsgDetour@PlayerMoveHook@0@QAEXPAVCGameObject@@_J222222@Z@@Z d831101a21df1983
 @ static:__ehhandler$??$Shifted@KV<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@@?A@@YA?A_PAAKIV<lambda_1>@?1??PaintDetour@SwapButtonHook@0@QAEXXZ@@Z d831101a21df1983
 @ static:__ehhandler$??$Shifted@KV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAKIV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z d831101a21df1983
+@ static:__ehhandler$??$ShiftedElapsed@HV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ@@?A@@YA?A_PAAHIV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@0@QAEXXZ@QBE@XZ@@Z d831101a21df1983
+@ static:__ehhandler$??$ShiftedElapsed@KV<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@@?A@@YA?A_PAAKIV<lambda_1>@?1??PaintDetour@SwapButtonHook@0@QAEXXZ@@Z d831101a21df1983
+@ static:__ehhandler$??$ShiftedElapsed@KV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAKIV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z ed3dd0a93a33a042
 @ static:__ehhandler$??$With@EV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAEEV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z 7066ee5c7d3c154d
 @ static:__ehhandler$??$With@HV<lambda_1>@?1???R1?1???R1?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1???R1?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@QBE@XZ@QBE@XZ@@Z c118e8d2c42e44b5
 @ static:__ehhandler$??$With@HV<lambda_1>@?1???R1?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@QBE@XZ@@Z eb0b61f65590c90e
 @ static:__ehhandler$??$With@HV<lambda_1>@?1???R1?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1??SendMsgDetour@ActorHook@0@QAEXPAVCGameObject@@_J222222@Z@QBE@XZ@@Z c118e8d2c42e44b5
 @ static:__ehhandler$??$With@HV<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@@Z 068f0ea2c72ed473
 @ static:__ehhandler$??$With@HV<lambda_1>@?1??InitResourceNameTables@SessionHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??InitResourceNameTables@SessionHook@0@QAEXXZ@@Z c118e8d2c42e44b5
+@ static:__ehhandler$??$With@HV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@0@QAEXXZ@@Z c118e8d2c42e44b5
 @ static:__ehhandler$??$With@HV<lambda_1>@?1??PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??PaletteNames@0@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@Z c118e8d2c42e44b5
 @ static:__ehhandler$??$With@HV<lambda_1>@?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??SendMsgDetour@ActorHook@0@QAEXPAVCGameObject@@_J222222@Z@@Z 1daad382c3c2fd7b
 @ static:__ehhandler$??$With@IV<lambda_1>@?1??LoadEquipAction@PcHook@?A@@QAEXHPBD@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??LoadEquipAction@PcHook@0@QAEXHPBD@Z@@Z c118e8d2c42e44b5
@@ -848,7 +862,7 @@
 @ static:__ehhandler$??R<lambda_1>@?1???R0?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ@QBE@XZ c118e8d2c42e44b5
 @ static:__ehhandler$??R<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ 279b4a4a71a427f3
 @ static:__ehhandler$??R<lambda_1>@?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@QBE@XZ 7656e9cc40c4bd1c
-@ static:__ehhandler$??R<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ 691832e3ec4ac1a1
+@ static:__ehhandler$??R<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ 68a430930c1a3949
 @ static:__ehhandler$??_Gbad_alloc@std@@UAEPAXI@Z 1e676d94890876ae
 @ static:__ehhandler$??_Gbad_array_new_length@std@@UAEPAXI@Z 07e7236f23239636
 @ static:__ehhandler$??_Gexception@std@@UAEPAXI@Z 2a69b55f23d4da86
@@ -863,8 +877,9 @@
 @ static:__ehhandler$?LeaderLeave@?A@@YA_NPAVCGameMode@@@Z f18d174866a7fd3c
 @ static:__ehhandler$?LoadEquipAction@PcHook@?A@@QAEXHPBD@Z c118e8d2c42e44b5
 @ static:__ehhandler$?LoadEquipSprite@PcHook@?A@@QAEXHPBD@Z c118e8d2c42e44b5
+@ static:__ehhandler$?MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ c118e8d2c42e44b5
 @ static:__ehhandler$?PaintDetour@EmblemWndHook@?A@@QAEXXZ 788fd99259d0751c
-@ static:__ehhandler$?PaintDetour@SwapButtonHook@?A@@QAEXXZ 691832e3ec4ac1a1
+@ static:__ehhandler$?PaintDetour@SwapButtonHook@?A@@QAEXXZ 68a430930c1a3949
 @ static:__ehhandler$?PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z db93d82c398ff127
 @ static:__ehhandler$?ProcessGroundClick@ModeHook@?A@@QAEHH@Z b193f555e357ab1c
 @ static:__ehhandler$?RenderDetour@IntravisionNpcHook@?A@@QAEXH@Z ecc00815d67f8b3e
@@ -893,12 +908,12 @@
 @ static:__ehhandler$?Run@?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorStateEntryOld@1@QAEX0@Z@?A@@QAEXPBE@Z 599fb40660795c87
 @ static:__ehhandler$?Run@?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorTypedEntry@1@QAEX0@Z@?A@@QAEXPBE@Z 599fb40660795c87
 @ static:__ehhandler$?SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z 2234f96ec93124cb
-@ static:__ehhandler$?SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z 18b0d570dfccbe44
+@ static:__ehhandler$?SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z f56f333faae0b21b
 @ static:__ehhandler$?SendMsgDetour@PlayerMoveHook@?A@@QAEXPAVCGameObject@@_J111111@Z e4a3f710f8593830
 @ static:__ehhandler$?SetSprShieldDetour@PcHook@?A@@QAEXH@Z c118e8d2c42e44b5
 @ static:__ehhandler$?SetSprWeapon2Detour@PcHook@?A@@QAEX_J@Z c118e8d2c42e44b5
 @ static:__ehhandler$?SetSprWeaponDetour@PcHook@?A@@QAEX_J@Z c118e8d2c42e44b5
-@ static:__ehhandler$?UpdateDetour@ModeHook@?A@@QAEXXZ 2aeaf3dce53f50b4
+@ static:__ehhandler$?UpdateDetour@ModeHook@?A@@QAEXXZ 3a8ba8e0711eed1a
 @ static:__ehhandler$?_Bump_erased@_Range_eraser@?$_Hash@V?$_Umap_traits@PAVC3dActor@@UModelState@?A@@V?$_Uhash_compare@PAVC3dActor@@U?$hash@PAVC3dActor@@@std@@U?$equal_to@PAVC3dActor@@@3@@std@@V?$allocator@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@@5@$0A@@std@@@std@@QAEXXZ 2a69b55f23d4da86
 @ static:__ehhandler$?_Forced_rehash@?$_Hash@V?$_Umap_traits@PAVC3dActor@@UModelState@?A@@V?$_Uhash_compare@PAVC3dActor@@U?$hash@PAVC3dActor@@@std@@U?$equal_to@PAVC3dActor@@@3@@std@@V?$allocator@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@@5@$0A@@std@@@std@@IAEXI@Z f2015e4046521fcb
 @ static:__ehhandler$?_Take_contents@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXAAV12@@Z 181c3af07ec6dfac
@@ -914,13 +929,16 @@
 @ static:__ehhandler$?message@conv_error_category_impl@detail@jsoncons@@UBE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@H@Z 32bae3fe61cd8606
 @ static:__ehhandler$_RoPlugin_Init bb2a93ed1c01039f
 @ static:__unwindfunclet$??$?0ABUpiecewise_construct_t@std@@V?$tuple@$$QAPAVC3dActor@@@1@V?$tuple@$$V@1@@?$_List_node_emplace_op2@V?$allocator@U?$_List_node@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_List_node@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@PAX@std@@@1@ABUpiecewise_construct_t@1@$$QAV?$tuple@$$QAPAVC3dActor@@@1@$$QAV?$tuple@$$V@1@@Z$0 e71ee8248ebb8724
-@ static:__unwindfunclet$??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z$0 2aeaf3dce53f50b4
-@ static:__unwindfunclet$??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z$1 2aeaf3dce53f50b4
+@ static:__unwindfunclet$??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z$0 3a8ba8e0711eed1a
+@ static:__unwindfunclet$??$Shifted@HV<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHIV<lambda_1>@?1??UpdateDetour@ModeHook@0@QAEXXZ@@Z$1 3a8ba8e0711eed1a
 @ static:__unwindfunclet$??$Shifted@HV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ@@?A@@YA?A_PAAHIV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@0@QAEXXZ@QBE@XZ@@Z$0 d831101a21df1983
 @ static:__unwindfunclet$??$Shifted@IV<lambda_1>@?1??ProcessGroundClick@ModeHook@?A@@QAEHH@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??ProcessGroundClick@ModeHook@0@QAEHH@Z@@Z$0 d831101a21df1983
 @ static:__unwindfunclet$??$Shifted@IV<lambda_1>@?1??SendMsgDetour@PlayerMoveHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAIIV<lambda_1>@?1??SendMsgDetour@PlayerMoveHook@0@QAEXPAVCGameObject@@_J222222@Z@@Z$0 d831101a21df1983
 @ static:__unwindfunclet$??$Shifted@KV<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@@?A@@YA?A_PAAKIV<lambda_1>@?1??PaintDetour@SwapButtonHook@0@QAEXXZ@@Z$0 d831101a21df1983
 @ static:__unwindfunclet$??$Shifted@KV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAKIV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z$0 d831101a21df1983
+@ static:__unwindfunclet$??$ShiftedElapsed@HV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ@@?A@@YA?A_PAAHIV<lambda_1>@?6???R1?1??UpdateDetour@ModeHook@0@QAEXXZ@QBE@XZ@@Z$0 d831101a21df1983
+@ static:__unwindfunclet$??$ShiftedElapsed@KV<lambda_1>@?1??PaintDetour@SwapButtonHook@?A@@QAEXXZ@@?A@@YA?A_PAAKIV<lambda_1>@?1??PaintDetour@SwapButtonHook@0@QAEXXZ@@Z$0 d831101a21df1983
+@ static:__unwindfunclet$??$ShiftedElapsed@KV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAKIV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z$0 ed3dd0a93a33a042
 @ static:__unwindfunclet$??$With@EV<lambda_1>@?1??SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z@@?A@@YA?A_PAAEEV<lambda_1>@?1??SendMsgDetour@ModeHook@0@QAEHHHHHH@Z@@Z$0 7066ee5c7d3c154d
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1???R1?1???R1?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1???R1?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@QBE@XZ@QBE@XZ@@Z$0 c118e8d2c42e44b5
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1???R1?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ@@?A@@YA?A_PAAHHV<lambda_1>@?1???R1?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@QBE@XZ@@Z$0 eb0b61f65590c90e
@@ -930,6 +948,7 @@
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@@Z$1 068f0ea2c72ed473
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??HasResurrectionItem@ModeHook@0@QAE_NXZ@@Z$2 068f0ea2c72ed473
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1??InitResourceNameTables@SessionHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??InitResourceNameTables@SessionHook@0@QAEXXZ@@Z$0 c118e8d2c42e44b5
+@ static:__unwindfunclet$??$With@HV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ@@?A@@YA?A_PAAHHV<lambda_1>@?1??MarkWorldOcclusionDetour@ModeHook@0@QAEXXZ@@Z$0 c118e8d2c42e44b5
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1??PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??PaletteNames@0@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z@@Z$0 c118e8d2c42e44b5
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??SendMsgDetour@ActorHook@0@QAEXPAVCGameObject@@_J222222@Z@@Z$0 1daad382c3c2fd7b
 @ static:__unwindfunclet$??$With@HV<lambda_1>@?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@@?A@@YA?A_PAAHHV<lambda_1>@?1??SendMsgDetour@ActorHook@0@QAEXPAVCGameObject@@_J222222@Z@@Z$1 1daad382c3c2fd7b
@@ -970,7 +989,7 @@
 @ static:__unwindfunclet$??R<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ$0 279b4a4a71a427f3
 @ static:__unwindfunclet$??R<lambda_1>@?1??HasResurrectionItem@ModeHook@?A@@QAE_NXZ@QBE@XZ$1 279b4a4a71a427f3
 @ static:__unwindfunclet$??R<lambda_1>@?1??SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z@QBE@XZ$0 7656e9cc40c4bd1c
-@ static:__unwindfunclet$??R<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ$0 691832e3ec4ac1a1
+@ static:__unwindfunclet$??R<lambda_1>@?1??UpdateDetour@ModeHook@?A@@QAEXXZ@QBE@XZ$0 68a430930c1a3949
 @ static:__unwindfunclet$??_Gbad_alloc@std@@UAEPAXI@Z$0 1e676d94890876ae
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$0 07e7236f23239636
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$1 07e7236f23239636
@@ -994,8 +1013,9 @@
 @ static:__unwindfunclet$?LeaderLeave@?A@@YA_NPAVCGameMode@@@Z$4 f18d174866a7fd3c
 @ static:__unwindfunclet$?LoadEquipAction@PcHook@?A@@QAEXHPBD@Z$0 c118e8d2c42e44b5
 @ static:__unwindfunclet$?LoadEquipSprite@PcHook@?A@@QAEXHPBD@Z$0 c118e8d2c42e44b5
+@ static:__unwindfunclet$?MarkWorldOcclusionDetour@ModeHook@?A@@QAEXXZ$0 c118e8d2c42e44b5
 @ static:__unwindfunclet$?PaintDetour@EmblemWndHook@?A@@QAEXXZ$0 788fd99259d0751c
-@ static:__unwindfunclet$?PaintDetour@SwapButtonHook@?A@@QAEXXZ$0 691832e3ec4ac1a1
+@ static:__unwindfunclet$?PaintDetour@SwapButtonHook@?A@@QAEXXZ$0 68a430930c1a3949
 @ static:__unwindfunclet$?PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z$0 db93d82c398ff127
 @ static:__unwindfunclet$?PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z$1 db93d82c398ff127
 @ static:__unwindfunclet$?PaletteNames@?A@@YA?AV?$vector@PBDV?$allocator@PBD@std@@@std@@H@Z$2 db93d82c398ff127
@@ -1034,13 +1054,13 @@
 @ static:__unwindfunclet$?Run@?$EmblemCaller@$MP8CGameMode@@AEXPBE@Z1?ReceiveActorTypedEntry@1@QAEX0@Z@?A@@QAEXPBE@Z$0 599fb40660795c87
 @ static:__unwindfunclet$?SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z$0 2234f96ec93124cb
 @ static:__unwindfunclet$?SendMsgDetour@ActorHook@?A@@QAEXPAVCGameObject@@_J111111@Z$1 2234f96ec93124cb
-@ static:__unwindfunclet$?SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z$0 18b0d570dfccbe44
+@ static:__unwindfunclet$?SendMsgDetour@ModeHook@?A@@QAEHHHHHH@Z$0 f56f333faae0b21b
 @ static:__unwindfunclet$?SendMsgDetour@PlayerMoveHook@?A@@QAEXPAVCGameObject@@_J111111@Z$0 e4a3f710f8593830
 @ static:__unwindfunclet$?SetSprShieldDetour@PcHook@?A@@QAEXH@Z$0 c118e8d2c42e44b5
 @ static:__unwindfunclet$?SetSprWeapon2Detour@PcHook@?A@@QAEX_J@Z$0 c118e8d2c42e44b5
 @ static:__unwindfunclet$?SetSprWeaponDetour@PcHook@?A@@QAEX_J@Z$0 c118e8d2c42e44b5
-@ static:__unwindfunclet$?UpdateDetour@ModeHook@?A@@QAEXXZ$0 2aeaf3dce53f50b4
-@ static:__unwindfunclet$?UpdateDetour@ModeHook@?A@@QAEXXZ$1 2aeaf3dce53f50b4
+@ static:__unwindfunclet$?UpdateDetour@ModeHook@?A@@QAEXXZ$0 3a8ba8e0711eed1a
+@ static:__unwindfunclet$?UpdateDetour@ModeHook@?A@@QAEXXZ$1 3a8ba8e0711eed1a
 @ static:__unwindfunclet$?_Forced_rehash@?$_Hash@V?$_Umap_traits@PAVC3dActor@@UModelState@?A@@V?$_Uhash_compare@PAVC3dActor@@U?$hash@PAVC3dActor@@@std@@U?$equal_to@PAVC3dActor@@@3@@std@@V?$allocator@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@@5@$0A@@std@@@std@@IAEXI@Z$0 f2015e4046521fcb
 @ static:__unwindfunclet$?_Unchecked_erase@?$_Hash@V?$_Umap_traits@PAVC3dActor@@UModelState@?A@@V?$_Uhash_compare@PAVC3dActor@@U?$hash@PAVC3dActor@@@std@@U?$equal_to@PAVC3dActor@@@3@@std@@V?$allocator@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@@5@$0A@@std@@@std@@AAEPAU?$_List_node@U?$pair@QAVC3dActor@@UModelState@?A@@@std@@PAX@2@PAU32@QAU32@@Z$0 cef5a23b7596bfb7
 @ static:__unwindfunclet$?conv_error_category@jsoncons@@YAABVerror_category@std@@XZ$0 7c89924b3103d654

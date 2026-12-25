@@ -291,7 +291,8 @@ namespace enhanced {
       if (starts("um_fild") || starts("bra_fild") || starts("dew_fild") || starts("ma_fild") || starts("nif")) return native;
       if (is("comodo")) return {{0.17f, 0.72f, 0.72f}, {0.06f, 0.31f, 0.51f}, 0.63f, 0.88f};
       if (is("jawaii") || is("brasilis") || is("dewata") || is("malangdo") || is("malaya") || is("alb2trea") ||
-          is("izlu2dun") || is("tur_dun01") || starts("cmd_fild") || starts("ayo_fild"))
+          is("izlu2dun") || is("tur_dun01") || starts("cmd_fild") || starts("ayo_fild") ||
+          is("ro_lab_bay"))  // the preview's beach
         return {{0.24f, 0.94f, 0.85f}, {0.04f, 0.40f, 0.63f}, 0.96f, 1.0f};
       if (is("payon") || starts("pay_fild") || starts("hu_fild") || starts("gon_fild") || is("gonryun"))
         return {{0.28f, 0.80f, 0.62f}, {0.08f, 0.39f, 0.36f}, 0.65f, 0.55f};

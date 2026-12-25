@@ -1,12 +1,12 @@
 name = "DynamicLights"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Highlights players and monsters from the direction of the light. Selected spells cast coloured light on nearby surfaces. Both effects are on by default."
 
 [[preview]]
 type = "live"
-scene = "combat"
+scene = "cave"
 
 [dependencies]
 RenderLayer = "^0.8.12"

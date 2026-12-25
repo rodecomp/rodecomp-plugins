@@ -1117,7 +1117,7 @@ BerserkChat.description=Te deja chatear en todos los canales mientras Berserk es
 # BookingJobFilter
 BookingJobFilter.description=Deja en blanco las clases elegidas en el filtro de clases de la ventana de reclutamiento de grupo.
 BookingJobFilter.JobMessageIds.label=Clases a ocultar
-BookingJobFilter.JobMessageIds.description=IDs de msgstringtable de los nombres de clase a dejar en blanco (1629 en adelante, p. ej. 1632 Archer, 1640 Hunter).
+BookingJobFilter.JobMessageIds.description=IDs de msgstringtable de los nombres de clase a dejar en blanco (1629 en adelante, p. ej. 1631 Archer, 1639 Hunter).
 
 # CaseInsensitiveSearch
 CaseInsensitiveSearch.description=Las búsquedas por nombre de objeto ignoran mayúsculas/minúsculas en la ventana de búsqueda del almacén y en la Cash Shop.
@@ -1323,7 +1323,7 @@ HideFeatures.Roulette.description=Nunca se crean ni la ventana de la Ruleta ni s
 HideFeatures.GravityImages.label=Ocultar las imágenes de Gravity del inicio de sesión
 HideFeatures.GravityImages.description=La pantalla de inicio de sesión no muestra el logo de Gravity, la clasificación por edad ni imágenes de publicidad.
 HideFeatures.ShowRoulette.label=Mostrar el botón de la Ruleta
-HideFeatures.ShowRoulette.description=Recupera el botón para abrir la Ruleta que este cliente nunca crea, arriba a la derecha de la pantalla. Necesita "Desactivar la Ruleta" apagado y la opción del juego que muestra el botón de la Ruleta.
+HideFeatures.ShowRoulette.description=Recupera el botón para abrir la Ruleta que este cliente nunca crea, arriba a la derecha de la pantalla. Necesita la opción del juego que muestra el botón de la Ruleta.
 
 # HideWindows
 HideWindows.description=Nunca crea las ventanas del juego elegidas: el mapa World View y cualquier ventana por ID.
@@ -1900,7 +1900,7 @@ LiveResolution.description=Ajustes > Gráficos: una nueva resolución o la panta
 LiveResolution.DragResize.label=Redimensionar arrastrando los bordes de la ventana
 LiveResolution.DragResize.description=En ventana, arrastra un borde o una esquina para cambiar el tamaño del juego; "Forma de la ventana al arrastrar" decide si conserva sus proporciones. Necesita "Marco redimensionable con menú del sistema" de WindowFrame.
 LiveResolution.DragShape.label=Forma de la ventana al arrastrar
-LiveResolution.DragShape.description=Con "Redimensionar arrastrando los bordes de la ventana" activado: si la ventana conserva sus proporciones. La ventana nunca queda más baja de lo que el juego acepta en su próximo inicio.
+LiveResolution.DragShape.description=Si la ventana conserva sus proporciones. La ventana nunca queda más baja de lo que el juego acepta en su próximo inicio.
 LiveResolution.DragShape.KeepRatio.label=Conservar proporciones
 LiveResolution.DragShape.KeepRatio.description=Bordes y esquinas conservan las proporciones actuales; maximizar da la ventana más grande con ellas.
 LiveResolution.DragShape.Corners.label=Las esquinas conservan proporciones

@@ -1,6 +1,6 @@
 name = "IgnoreErrors"
 category = "Interface"
-version = "2.3.0"
+version = "2.3.1"
 unload = "live"
 description = "Suppresses the client's Lua, palette, quest and resource error message boxes, sending the text to the debug output instead."
 
@@ -20,6 +20,7 @@ default = true
 [settings.Palette]
 type = "bool"
 label = "Ignore palette errors"
+when = { Resource = false }
 description = "The 'CPaletteRes :: Cannot find File' message box for a missing .pal file goes to the debug output."
 default = true
 

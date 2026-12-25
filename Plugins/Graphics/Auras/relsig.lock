@@ -14,6 +14,7 @@
 ?CreateParticle@@YAPAVCParticle@@PBUvector3d@@H@Z 74ae83abee017fc4
 ?EnableGroundRender@CEffect@@UAEXXZ a1e928dac7d269cb
 ?EnableTimeLimit@CEffect@@UAEXXZ a1e928dac7d269cb
+?Exists@ResourceMgr@@QAE_NPBD@Z f1059ccdcefec7a3
 ?FormatOwnedString@@YA?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PBDZZ 1d16c390ae70b467
 ?FreeParticle@@YAXPAVCParticle@@@Z 4509e0f00be72b49
 ?Get@ServiceOptions@@SA_NH@Z 653216127b78a451
@@ -24,6 +25,7 @@
 ?GetWindowOffset@CEffect@@UAE?AUvector3d@@XZ 101c71e73b0d0fcf
 ?InitEvents@CEffect@@UAEXXZ a1e928dac7d269cb
 ?InitParticleQuad@CParticle@@QAEXPAURenderVertex@@@Z f5ee62d41d03b58d
+?Instance@ResourceMgr@@SAAAV1@XZ 5590d0e9fb60c3ec
 ?IsPlayerJob@CSession@@QBEHH@Z f7e52f155a2f7136
 ?IsVisible@CEffect@@UAE_NXZ 9f9f500f0ed727b8
 ?MakeXRotation@matrix@@QAEXM@Z 8e05b0192a281027
@@ -61,7 +63,7 @@
 ?SetWindowOffset@CEffect@@UAEXUvector3d@@HH@Z 9e0c71f839a27b14
 ?SetYaw@CEffect@@UAEXM@Z 6d2a7422bc832ab4
 ?UpdateMaxLevelAura@CGameActor@@QAEXXZ c0a675bef048fc90
-# source 49a8c94e87b9acc7
+# source d4377c5c739c60b5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PAVCEffect@@@std@@V?$_Vector_val@U?$_Simple_types@PAVCEffect@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PAVCParticle@@@std@@V?$_Vector_val@U?$_Simple_types@PAVCParticle@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -454,6 +456,7 @@
 @ ?_Unchecked_begin@?$list@PAVCEffect@@V?$allocator@PAVCEffect@@@std@@@std@@QBE?AV?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@PAVCEffect@@@std@@@std@@U_Iterator_base0@2@@2@XZ 38f29948623c8e74
 @ ?_Unchecked_begin@?$vector@PAVCEffect@@V?$allocator@PAVCEffect@@@std@@@std@@QAEPAPAVCEffect@@XZ afd9af5832996bc9
 @ ?_Unchecked_begin@?$vector@PAVCParticle@@V?$allocator@PAVCParticle@@@std@@@std@@QAEPAPAVCParticle@@XZ afd9af5832996bc9
+@ ?_Unchecked_begin@?$vector@PAVCParticle@@V?$allocator@PAVCParticle@@@std@@@std@@QBEPBQAVCParticle@@XZ afd9af5832996bc9
 @ ?_Unchecked_begin@?$vector@U?$pair@HPAUCAllocator@@@std@@V?$allocator@U?$pair@HPAUCAllocator@@@std@@@2@@std@@QAEPAU?$pair@HPAUCAllocator@@@2@XZ afd9af5832996bc9
 @ ?_Unchecked_end@?$_Hash@V?$_Uset_traits@IV?$_Uhash_compare@IU?$hash@I@std@@U?$equal_to@I@2@@std@@V?$allocator@I@2@$0A@@std@@@std@@QAE?AV?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@I@std@@@std@@U_Iterator_base0@2@@2@XZ 06a1f5823d73868f
 @ ?_Unchecked_end@?$_Tree@V?$_Tmap_traits@HV?$list@PAVCEffect@@V?$allocator@PAVCEffect@@@std@@@std@@U?$less@H@2@V?$allocator@U?$pair@$$CBHV?$list@PAVCEffect@@V?$allocator@PAVCEffect@@@std@@@std@@@std@@@2@$0A@@std@@@std@@QBE?AU_Default_sentinel@2@XZ 4313f167e25c090d
@@ -461,6 +464,7 @@
 @ ?_Unchecked_end@?$list@PAVCEffect@@V?$allocator@PAVCEffect@@@std@@@std@@QBE?AV?$_List_unchecked_const_iterator@V?$_List_val@U?$_List_simple_types@PAVCEffect@@@std@@@std@@U_Iterator_base0@2@@2@XZ 787c5b0f5a5f8401
 @ ?_Unchecked_end@?$vector@PAVCEffect@@V?$allocator@PAVCEffect@@@std@@@std@@QAEPAPAVCEffect@@XZ 78e4fbf1d9d96d3d
 @ ?_Unchecked_end@?$vector@PAVCParticle@@V?$allocator@PAVCParticle@@@std@@@std@@QAEPAPAVCParticle@@XZ 78e4fbf1d9d96d3d
+@ ?_Unchecked_end@?$vector@PAVCParticle@@V?$allocator@PAVCParticle@@@std@@@std@@QBEPBQAVCParticle@@XZ 78e4fbf1d9d96d3d
 @ ?_Unchecked_end@?$vector@U?$pair@HPAUCAllocator@@@std@@V?$allocator@U?$pair@HPAUCAllocator@@@std@@@2@@std@@QAEPAU?$pair@HPAUCAllocator@@@2@XZ 78e4fbf1d9d96d3d
 @ ?_Unchecked_erase@?$_Hash@V?$_Uset_traits@IV?$_Uhash_compare@IU?$hash@I@std@@U?$equal_to@I@2@@std@@V?$allocator@I@2@$0A@@std@@@std@@AAEPAU?$_List_node@IPAX@2@PAU32@QAU32@@Z b57cfac6394b98bc
 @ ?_Unchecked_erase@?$list@IV?$allocator@I@std@@@std@@AAEPAU?$_List_node@IPAX@2@QAU32@@Z 7c69aaabfcca6a91
@@ -544,7 +548,7 @@
 @ _GameControl_PageV1 b68acf908162a993
 @ _GameControl_PanelSettingsV1 21603f659ea79f73
 @ _PreviewAuraLimitV1 e52f1c5a08626f2f
-@ _RoPlugin_Init 044f6fd2412ba06d
+@ _RoPlugin_Init d4e41e46b7c52055
 @ _RoPlugin_Shutdown 5f45ef71ce8dcfb2
 @ ___local_stdio_printf_options a431d737766799e3
 @ ___local_stdio_scanf_options 96ac3e58925efd67
@@ -567,6 +571,7 @@
 @ static:??$HookVirtual@$MP8CLevel99Effect@@AEXXZ1??_91@$B3AEP8Level99Hook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8Level99Hook@?A@@AEXXZAAP8CLevel99Effect@@AEXXZPBD@Z 0aa791ba95632e5c
 @ static:??$Register@VCostumeAura160@?A@@@?A@@YA_NAAVCEffectMgr@@HH@Z 3775b5f5cf3f6527
 @ static:??$Register@VCostumeAura99@?A@@@?A@@YA_NAAVCEffectMgr@@HH@Z 3775b5f5cf3f6527
+@ static:??$Retexture@V?$vector@PAVCParticle@@V?$allocator@PAVCParticle@@@std@@@std@@@Level99Hook@?A@@SAXABV?$vector@PAVCParticle@@V?$allocator@PAVCParticle@@@std@@@std@@PBD@Z b11cb8d5924944d1
 @ static:??$_Copy_memmove@PAULimit@?A@@PAU12@@std@@YAPAULimit@?A@@PAU12@00@Z b935f3b100ac084b
 @ static:??$_Destroy_range@V?$allocator@ULimit@?A@@@std@@@std@@YAXPAULimit@?A@@QAU12@AAV?$allocator@ULimit@?A@@@0@@Z a1e928dac7d269cb
 @ static:??$_Emplace_back@ULimit@?A@@@?$_Uninitialized_backout_al@V?$allocator@ULimit@?A@@@std@@@std@@QAEX$$QAULimit@?A@@@Z 9799be1fe283ab67
@@ -632,7 +637,7 @@
 @ static:?OnProcess@CostumeAura99@?A@@UAEXXZ cefe62761efe5651
 @ static:?Open@CostumeAura160@?A@@UAEXXZ b09e5a7450d8b301
 @ static:?Open@CostumeAura99@?A@@UAEXXZ c9acb0ff46edbca0
-@ static:?OpenDetour@Level99Hook@?A@@QAEXXZ 17f6d0a101c093b2
+@ static:?OpenDetour@Level99Hook@?A@@QAEXXZ 998692d1175a3410
 @ static:?ParseLimit@?A@@YA_NPBDAAULimit@1@@Z 905e246637f51ab2
 @ static:?RegisterAll@?A@@YA_NAAVCEffectMgr@@@Z 49ed23641c0085b1
 @ static:?RegisterAllocatorsDetour@EffectListsHook@?A@@QAE_NXZ 3985a3a5c17647ae

@@ -21,7 +21,7 @@ namespace preview {
   // Grass: Grass, Flowers, Thin (bool); GrassAmount 0..100; Distance 16..96.
   // EnhancedWater: Foam, Ripples, Refraction, Reflections, Caustics, Glints, Wakes, Floating,
   //                SeaPlants 0..200.
-  // TorchFire: Flame (bool), FlameBrightness, Glow, Light 0..200, Flicker 0..100.
+  // TorchFire: Flame (bool), FlameBrightness, Glow 0..200, Flicker 0..100. Light needs a reload.
   // Zoom: Distance 100..2400 (whole camera units).
   // HealthBars: PlayerWidth 4..255; PlayerHeight, NormalWidth, NormalHeight, MiniBossWidth,
   //             MiniBossHeight, BossWidth, BossHeight 3..255.

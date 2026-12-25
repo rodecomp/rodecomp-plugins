@@ -4,7 +4,7 @@
 // - FixCameraShakeFps: CGameMode::SendMsg(MM_QUAKE), the earthquake message, which honours the game's shake option.
 // - AdaptiveCorpses: a burst of 40 CGameMode::SpawnCorpse bodies (the call CGameActor::MakeCorpse makes) using the
 //   sprite of a Poring spawned in the room, which is the plugin's 32-per-second trigger.
-// - ParticleRenderer: EffectActor::LaunchEffect on the player (Storm Gust and Magnum Break).
+// - ParticleRenderer: EffectActor::LaunchEffect on the player (Blessing and Detoxify).
 //
 // Benchmark authoring (scripts/performance_previews.py) sets RO_PREVIEW_BENCH_OUT to an absolute JSON path. Then
 // PerformanceTiming removes the preview frame cap and PerformanceDemo alternates "/optimize off" and "/optimize on"
@@ -12,9 +12,11 @@
 // recording main-thread CPU cycles and wall time per frame. Cycles exclude sleeps, so the frame sleep that
 // "/optimize off" gives back does not count. The file is written once every window completed; nothing otherwise.
 #include "PerformanceDemo.h"
+#include "CameraDemo.h"
 #include "Combat.h"
 #include "RoPlugin.h"
 
+#include "Client/Input/Mouse.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMessage.h"
 #include "Client/Session/Session.h"
@@ -26,6 +28,7 @@
 #include "Contents/Effects/Core/EffectActor.h"
 #include "Contents/Effects/Core/EffectTypes.h"
 #include "Contents/World/World.h"
+#include "Contents/World/WorldModelView.h"
 #include "Resource/Sprites/ActionResource.h"
 #include "Resource/Sprites/SpriteResource.h"
 #include "Resource/World/TerrainResource.h"
@@ -148,10 +151,20 @@ namespace {
   // ---- Live scenes ----
   unsigned next, effect;
 
+  // Called on every frame: the manager sends the scene's own view around the time the demo starts.
+  void Frame(unsigned rotation, unsigned distance, unsigned tilt) {
+    if (preview::UserInControl()) return;
+    using SetView = bool (*)(unsigned, unsigned, unsigned, bool);
+    const HMODULE scene = GetModuleHandleA("BenchmarkScene.dll");
+    const auto view = scene ? reinterpret_cast<SetView>(GetProcAddress(scene, "BenchmarkScene_ViewV1")) : nullptr;
+    if (view) view(rotation, distance, tilt, false);
+  }
+
   void Shake(CGameMode* mode, unsigned elapsed) {
+    Frame(45, 130, 25);
     if (elapsed < next) return;
-    mode->SendMsg(MM_QUAKE, 1600, 0, 0, 0);
-    next = elapsed + 3200;
+    preview::Quake(*mode, 3000);
+    next = elapsed + 3000;
   }
 
   void Corpses(CGameMode* mode, unsigned elapsed) {
@@ -163,25 +176,28 @@ namespace {
       return;
     }
     if (elapsed < 800 || elapsed < next || !source->render.sprite || !source->render.action) return;
-    next = elapsed + 7000;
+    Frame(45, 220, 40);
+    next = elapsed + 1500;
     const char* sprite = source->render.sprite->GetName();
     const char* action = source->render.action->GetName();
     const vector3d& centre = world->player->placement.position;
     const float cell = static_cast<float>(world->terrain->cellSize);
     // 40 bodies on a 8 x 5 grid in front of the player: above the 32-per-second burst threshold.
     for (int i = 0; i < 40; ++i) {
-      const float x = centre.x + (static_cast<float>(i % 8) - 3.5f) * cell * 0.8f;
-      const float z = centre.z + (static_cast<float>(i / 8) - 2.0f) * cell * 0.8f;
+      const float x = centre.x + (static_cast<float>(i % 8) - 3.5f) * cell * 1.8f;
+      const float z = centre.z + (static_cast<float>(i / 8) - 2.0f) * cell * 1.8f;
       mode->SpawnCorpse(x, world->terrain->Height(x, z), z, action, sprite, MONSTER_SPRITE_ACTION_DEAD, 0,
                         static_cast<float>((i * 45) % 360));
     }
   }
 
   void Effects(CGameMode* mode, unsigned elapsed) {
+    Frame(45, 150, 24);
     if (elapsed < next) return;
     auto* player = static_cast<EffectActor*>(mode->scene->player);
-    player->LaunchEffect(effect++ & 1 ? EF_MAGNUMBREAK : EF_STORMGUST, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
-    next = elapsed + 4500;
+    // Effects made of the sprite particles ParticleDensity thins out, in turn and overlapping.
+    player->LaunchEffect(effect++ & 1 ? EF_DETOXICATION : EF_BLESSING, vector3d{0.0f, 0.0f, 0.0f}, 0.0f);
+    next = elapsed + 400;
   }
 }
 
@@ -197,6 +213,12 @@ namespace preview {
     return true;
   }
 
+  void Quake(CGameMode& game, int duration) {
+    game.SendMsg(MM_QUAKE, duration, 0, 0, 0);
+    float horizontal = 4.0f, distance = 1.0f, pitch = 0.8f;
+    game.SendMsg(MM_SETQUAKEINFO, reinterpret_cast<int>(&horizontal), reinterpret_cast<int>(&distance), reinterpret_cast<int>(&pitch), 0);
+  }
+
   bool PerformanceTiming() { return g_bench && !g_done; }
 
   void PerformanceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs, const RoHostApi* host) {
@@ -209,6 +231,7 @@ namespace preview {
     if (elapsedMs < last) next = effect = 0;  // the scene restarted
     last = elapsedMs;
     if (!mode->scene || !mode->scene->player) return;
+    if (g_mouse.x < 0) g_groundOverlaySkip = 1;  // the game leaves its cell cursor where the mouse last was
     if (Is(plugin, "FixCameraShakeFps")) Shake(mode, elapsedMs);
     else if (Is(plugin, "AdaptiveCorpses")) Corpses(mode, elapsedMs);
     else if (Is(plugin, "ParticleRenderer")) Effects(mode, elapsedMs);

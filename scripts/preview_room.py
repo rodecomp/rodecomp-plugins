@@ -9,6 +9,9 @@ from struct import pack
 OUT = Path(__file__).resolve().parents[1] / 'previews/room'
 SIZE = 20  # GND; twice as many GAT cells. Spawn (20, 20) is at world (2.5, 0, 2.5).
 TILE = 10
+# far: a street for ThirdPerson's view distance, wider and much longer (tiles in X and Z). Its spawn, cell (40, 20), is at
+# world (2.5, 0, -747.5), looking down +Z.
+SIZES = {'far': (40, 170)}
 WALL = -50  # Up is negative Y. At yaw 45 the camera looks toward +X, +Z.
 BED = 8
 WATER = 1.5  # Native water is drawn where the ground lies below (greater Y than) its surface.
@@ -20,6 +23,11 @@ TOP = -250  # Spatial tree ceiling: tall props must stay inside every node's bou
 # wall: Prontera's clock-tower wall box (30 units) every 28.3 units, so neighbours share coplanar faces.
 # torch: standing torches of Prontera, lit by the map effect EF_TORCH as the game's own maps light theirs.
 # town: a square of Prontera houses, trees and stalls. dock: a moored ship that rocks on its RSM2 keyframes.
+# bay: a beach with a boat afloat (its keel three units under the surface) and seaweed and coral on the bed.
+# wood: Prontera's four leafy trees on a meadow. sea: the bottom of the sea, with seaweed and coral.
+# cave: a dark hall. Foliage knows both by their names (Foliage_Place).
+# far: two clock towers of Al De Baran, 1000 and 1325 units from the spawn, so view distances of 800, 1200 and 1500 show
+# none, one and both; trees every 200 units give the scale.
 def still(model, x, z, turn=0, size=1, y=0):
     return model, 0, 1, (x, y, z), (0, turn, 0), (size, size, size)
 
@@ -49,12 +57,33 @@ PROPS = {
     'wind': [],
     'cove': [],
     'lamp': [],
+    # The three nearest are one model, standing where Trees' Tints (its ShadeAt, by place) gives clearly different shades.
+    'wood': [still('prontera_re\\trees_01.rsm', 28, -14, 30, 0.7),
+             still('prontera_re\\trees_01.rsm', -14, 41, 60, 0.7),
+             still('prontera_re\\trees_01.rsm', 32, 32, 0, 0.8),
+             still('prontera_re\\trees_04.rsm', 66, 22, 20, 1),
+             still('prontera_re\\trees_01.rsm', 22, 66, 110, 0.7),
+             still('prontera_re\\trees_02.rsm', 68, 68, 15, 0.8)],
+    'sea': [still('\ud574\ubcc0\ub9c8\uc744\\\ud574\ubcc0\uac00_\ud574\ucd081.rsm', 30, 4, 0, 0.8),
+            still('\ud574\ubcc0\ub9c8\uc744\\\ud574\ubcc0\uac00_\ud574\ucd082.rsm', 4, 30, 40, 0.8),
+            still('\ud574\ubcc0\ub9c8\uc744\\\ud574\ubcc0\uac00_\ud574\ucd081.rsm', 40, 40, 70, 1),
+            still('\ub0b4\ubd80\uc18c\ud488\\\uc0b0\ud63801.rsm', 24, 24, 20, 2)],
+    'cave': [],
+    'bay': [still('lasagna\\boat_s_01.rsm', 44, 40, 45, 0.45, 4.5),
+            still('\ud574\ubcc0\ub9c8\uc744\\\ud574\ubcc0\uac00_\ud574\ucd081.rsm', 8, 24, 0, 0.32, 5.4),
+            still('\ud574\ubcc0\ub9c8\uc744\\\ud574\ubcc0\uac00_\ud574\ucd082.rsm', 24, 6, 40, 0.32, 3),
+            still('\ud574\ubcc0\ub9c8\uc744\\\ud574\ubcc0\uac00_\ud574\ucd081.rsm', 30, 12, 70, 0.32, 4.8),
+            still('\ub0b4\ubd80\uc18c\ud488\\\uc0b0\ud63801.rsm', 14, 15, 20, 1.6, 4)],
 }
+PROPS['far'] = [still('\uc678\ubd80\uc18c\ud488\\\uc54c\ub370\ubc14\ub780\uc2dc\uacc4\ud0d1.rsm', x, z, 0, 1.4)
+                for x, z in ((-95, 250), (95, 575))]
+PROPS['far'] += [still('prontera_re\\trees_01.rsm', x, z, z, 1.2) for z in range(-550, 651, 200) for x in (-150, 150)]
 FLAMES = {'torch': TORCHES, 'town': [(16, -16), (-16, 16)]}
 # The way the town's sun shines (degrees from +Z): from behind the houses, so shadows fall on the square.
 SUN = {'town': 265}
 # Diffuse and ambient light, where a scene needs more contrast than the plain room.
-LIGHT = {'town': (0.62, 0.52), 'cove': (0.75, 0.35), 'lamp': (0.3, 0.7)}
+LIGHT = {'town': (0.62, 0.52), 'cove': (0.75, 0.35), 'lamp': (0.3, 0.7), 'bay': (0.75, 0.35), 'sea': (0.35, 0.5),
+         'cave': (0.2, 0.4)}
 
 # Prontera field textures of the game: 256 texels over four tiles (paving over two).
 MEADOW = '\ud544\ub4dc\ubc14\ub2e5\\prt_\ucd08\uc6d001.bmp'
@@ -93,7 +122,14 @@ def textures():
     yield 'grass', bitmap(64, 64, greens, lambda x, y: rng.randrange(len(greens)))
 
 
+def half(scene):
+    columns, rows = SIZES.get(scene, (SIZE, SIZE))
+    return columns // 2, rows // 2
+
+
 def walled(scene, x, z):
+    if scene == 'far':
+        return x in (-half(scene)[0], half(scene)[0] - 1)
     # wind is seen across the wind (yaw 315), so its walls stand on the other two sides of the corner it faces.
     return (x == -SIZE // 2 if scene == 'wind' else x == SIZE // 2 - 1) or z == SIZE // 2 - 1
 
@@ -103,10 +139,14 @@ def surface(scene, x, z):
         return WALL, 'grid'
     if scene == 'town':
         return 0, PAVING if abs(x - z) < 5 or x + z < -4 else MEADOW
+    if scene == 'far':
+        return 0, PAVING if -4 <= x < 4 else MEADOW
     if scene == 'wind':
         return 0, 'grass'
-    if scene == 'cove':
+    if scene in ('cove', 'bay', 'sea'):
         return 0, SAND
+    if scene == 'wood':
+        return 0, MEADOW
     if scene == 'dock' and x + z >= 1:
         return BED, 'grid'
     if -5 <= x < 5 and -5 <= z < 5:
@@ -124,20 +164,26 @@ def shore(x, z):
     return max(-7.0, min(BED - 0.5, WATER + depth))
 
 
+def bay(x, z):
+    # The waterline runs just past the spawn; the bed is deep enough for the boat four tiles out.
+    return max(-4.0, min(BED - 0.5, WATER + 3.2 * ((x + z) / 2 - 0.7 - 0.4 * sin((x - z) * 0.7))))
+
+
 def corners(scene, x, z):
     # GND order: (x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1).
     h, _ = surface(scene, x, z)
-    if scene != 'cove' or h == WALL:
+    beach = {'cove': shore, 'bay': bay}.get(scene)
+    if beach is None or h == WALL:
         return (h,) * 4
-    return tuple(shore(x + (k & 1), z + (k >> 1)) for k in range(4))
+    return tuple(beach(x + (k & 1), z + (k >> 1)) for k in range(4))
 
 
 def terrain(scene):
-    w = SIZE * 2
-    data = bytearray(pack('<4sBBii', b'GRAT', 1, 2, w, w))
-    for z in range(w):
-        for x in range(w):
-            y = corners(scene, (x - SIZE) // 2, (z - SIZE) // 2)
+    columns, rows = half(scene)
+    data = bytearray(pack('<4sBBii', b'GRAT', 1, 2, columns * 4, rows * 4))
+    for z in range(rows * 4):
+        for x in range(columns * 4):
+            y = corners(scene, x // 2 - columns, z // 2 - rows)
             u, v = x % 2 / 2, z % 2 / 2
             at = [(1 - b) * ((1 - a) * y[0] + a * y[1]) + b * ((1 - a) * y[2] + a * y[3])
                   for b in (v, v + 0.5) for a in (u, u + 0.5)]
@@ -148,7 +194,7 @@ def terrain(scene):
 
 
 def watery(scene):
-    return scene in ('water', 'dock', 'cove')
+    return scene in ('water', 'dock', 'cove', 'bay')
 
 
 def lightmap(x, z):
@@ -204,26 +250,27 @@ def ground(scene):
         # Walls are five squares high without relying on texture wrap.
         return face('grid', x, z, span, (3, 8) if WALL in (*edge, *neighbor) else (0, 1))
 
-    edge = SIZE // 2 - 1
-    for z in range(-SIZE // 2, edge + 1):
-        for x in range(-SIZE // 2, edge + 1):
+    columns, rows = half(scene)
+    edge, end = columns - 1, rows - 1
+    for z in range(-rows, rows):
+        for x in range(-columns, columns):
             y = corners(scene, x, z)
             # The top record tints the vertex at this tile's origin, including the adjoining side faces.
-            away = x + SIZE // 2 if scene == 'wind' else edge - x
-            shade = 255 - 5 * (max(0, 4 - away) + max(0, 4 - (edge - z)))
+            away = x + columns if scene == 'wind' else edge - x
+            shade = 255 - 5 * (max(0, 4 - away) + max(0, 4 - (end - z)))
             top = face(surface(scene, x, z)[1], x, z, grid_span(x), grid_span(z), shade)
             # GND side 1 joins the next row. Side 2 joins the next column, with the Z vertex order reversed.
-            row = side(y[2:], corners(scene, x, z + 1)[:2], x, z, grid_span(x)) if z < edge else -1
+            row = side(y[2:], corners(scene, x, z + 1)[:2], x, z, grid_span(x)) if z < end else -1
             col = side(y[1::2], corners(scene, x + 1, z)[::2], x, z, grid_span(z)[::-1]) if x < edge else -1
             cells.extend(pack('<4f3i', *y, top, row, col))
 
-    header = pack('<4sBBiifii', b'GRGN', 1, 7, SIZE, SIZE, TILE, len(names), 80)
+    header = pack('<4sBBiifii', b'GRGN', 1, 7, columns * 2, rows * 2, TILE, len(names), 80)
     textures = b''.join(pack('<80s', name.encode('cp949')) for name in names)
     lighting = pack('<4i', len(maps), 8, 8, 1) + b''.join(maps)
     return header + textures + lighting + pack('<i', len(tiles)) + b''.join(tiles) + cells
 
 
-def spatial_tree():
+def spatial_tree(scene):
     data = bytearray()
 
     def node(x, z, end_x, end_z, depth):
@@ -236,21 +283,21 @@ def spatial_tree():
                 for x0, x1 in ((x, cx), (cx, end_x)):
                     node(x0, z0, x1, z1, depth + 1)
 
-    radius = SIZE * TILE // 2
-    node(-radius, -radius, radius - 1, radius - 1, 0)
+    x, z = (tiles * TILE for tiles in half(scene))
+    node(-x, -z, x - 1, z - 1, 0)
     return data
 
 
-def world(stem, scene, tree):
+def world(stem, scene):
     name = stem.encode('ascii')
     header = pack('<4sBB40x40s40s40x', b'GRSW', 2, 1, name + b'.gnd', name + b'.gat')
     # Even a dry scene updates the water's animation divisor.
     water = pack('<fifffi', WATER if watery(scene) else 500, 0, 0.4, 2, 50, 3)
     diffuse, ambient = LIGHT.get(scene, (0.38, 0.71))
     lighting = pack('<ii7f', SUN.get(scene, 45), 45, *[diffuse] * 3, *[ambient] * 3, 1)
-    radius = SIZE * TILE // 2
+    x, z = (tiles * TILE for tiles in half(scene))
     props, flames = PROPS.get(scene, []), FLAMES.get(scene, [])
-    objects = pack('<5i', -radius, radius, -radius, radius, len(flames) + len(props))
+    objects = pack('<5i', -z, z, -x, x, len(flames) + len(props))
     for index, (model, animation, speed, position, rotation, scale) in enumerate(props):
         # RSW 2.1 model record: name, animation, speed, animation type, file, node, position, rotation, scale.
         objects += pack('<i40sifi80s80s9f', 1, f'Lab prop {index}'.encode('ascii'), animation, speed, 0,
@@ -259,16 +306,15 @@ def world(stem, scene, tree):
         # CEffectMaker measures delay in frames. EF_TORCH lasts 250; two overlapping flames are one torch.
         # EF_TORCH lifts the sprite base ten units above its emitter.
         objects += pack('<i80s3fi5f', 4, b'Lab torch', x, TORCH_TOP + 10, z, 47, 125, 1, 1, 0, 0)
-    return header + water + lighting + objects + tree
+    return header + water + lighting + objects + spatial_tree(scene)
 
 
 def assets():
-    tree = spatial_tree()
     # CGameMode::mapName holds 16 bytes: with '.rsw' and its end, a new room's suffix has at most four letters.
     # indoor is the plain room under a name PreviewScene adds to indoorRswTable.txt.
     for scene in ('', 'grass', 'water', *PROPS, 'indoor'):
         stem = f'ro_lab_{scene}' if scene else 'ro_lab'
-        yield f'data/{stem}.rsw', world(stem, scene, tree)
+        yield f'data/{stem}.rsw', world(stem, scene)
         yield f'data/{stem}.gnd', ground(scene)
         yield f'data/{stem}.gat', terrain(scene)
     for material, image in textures():

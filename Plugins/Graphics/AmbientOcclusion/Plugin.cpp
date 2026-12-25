@@ -2,6 +2,7 @@
 // before any sprites, water or interface. Samples fixes the shader's work per pixel. No exe hooks.
 #include "RoPlugin.h"
 #include "RenderLayerApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 #include "OcclusionShader.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Render/Projection/RenderProjection.h"
@@ -96,6 +97,12 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (!g_strength) {
     host->Log("%s: shading off, nothing to do", kName);
     return true;
+  }
+  if (preview::Interactive()) {
+    // The reach and the smoothness of the shading only read at full strength.
+    char edited[40];
+    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_SETTING", edited, sizeof(edited));
+    if (length && length < sizeof(edited) && (!std::strcmp(edited, "Radius") || !std::strcmp(edited, "Samples"))) g_strength = 1.f;
   }
   g_radius = 5.f * static_cast<float>(host->SettingFloat(kName, "Radius")); // One walkable cell is five world units.
   const int samples = static_cast<int>(host->SettingInt(kName, "Samples"));

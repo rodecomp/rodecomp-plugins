@@ -1117,7 +1117,7 @@ BerserkChat.description=Permite falar em todos os canais enquanto Berserk está 
 # BookingJobFilter
 BookingJobFilter.description=Deixa em branco as classes escolhidas no filtro de classes da janela de procura de grupo.
 BookingJobFilter.JobMessageIds.label=Entradas de classe a esconder
-BookingJobFilter.JobMessageIds.description=IDs do msgstringtable dos nomes de classe a deixar em branco (1629 e acima, p. ex. 1632 Archer, 1640 Hunter).
+BookingJobFilter.JobMessageIds.description=IDs do msgstringtable dos nomes de classe a deixar em branco (1629 e acima, p. ex. 1631 Archer, 1639 Hunter).
 
 # CaseInsensitiveSearch
 CaseInsensitiveSearch.description=As pesquisas por nome de item ignoram maiúsculas/minúsculas na janela de pesquisa do armazém e na Cash Shop.
@@ -1323,7 +1323,7 @@ HideFeatures.Roulette.description=Nem a janela da Roleta nem o seu botão de abr
 HideFeatures.GravityImages.label=Esconder as imagens da Gravity no início de sessão
 HideFeatures.GravityImages.description=O ecrã de início de sessão não mostra o logótipo da Gravity, a classificação etária nem imagens publicitárias.
 HideFeatures.ShowRoulette.label=Mostrar o botão da Roleta
-HideFeatures.ShowRoulette.description=Repõe o botão de abrir a Roleta que este cliente nunca cria, no canto superior direito do ecrã. Precisa de "Desativar a Roleta" desligado e da opção do jogo que mostra o botão da Roleta.
+HideFeatures.ShowRoulette.description=Repõe o botão de abrir a Roleta que este cliente nunca cria, no canto superior direito do ecrã. Precisa da opção do jogo que mostra o botão da Roleta.
 
 # HideWindows
 HideWindows.description=Nunca cria as janelas do jogo escolhidas: o mapa World View e qualquer janela por ID.
@@ -1900,7 +1900,7 @@ LiveResolution.description=Definições > Gráficos: uma nova resolução ou ecr
 LiveResolution.DragResize.label=Redimensionar arrastando as margens da janela
 LiveResolution.DragResize.description=Em janela, arraste uma margem ou canto para mudar o tamanho do jogo; "Forma da janela ao arrastar" decide se mantém as proporções. Precisa da opção "Moldura redimensionável com menu de sistema" do WindowFrame.
 LiveResolution.DragShape.label=Forma da janela ao arrastar
-LiveResolution.DragShape.description=Com "Redimensionar arrastando as margens da janela" ligado: se a janela mantém as proporções. A janela nunca fica mais baixa do que o jogo aceita da próxima vez que for aberto.
+LiveResolution.DragShape.description=Se a janela mantém as proporções. A janela nunca fica mais baixa do que o jogo aceita no próximo arranque.
 LiveResolution.DragShape.KeepRatio.label=Manter proporções
 LiveResolution.DragShape.KeepRatio.description=Margens e cantos mantêm as proporções atuais; maximizar dá a maior janela com elas.
 LiveResolution.DragShape.Corners.label=Cantos mantêm proporções

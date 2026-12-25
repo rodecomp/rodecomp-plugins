@@ -1,6 +1,11 @@
+// Chat category, and the chat window the other scenes report in. RO_PREVIEW_SETTING selects the situation the edited
+// setting changes. Every line goes through the game's own receive handlers, edits and commands.
 #include "ChatDemo.h"
+#include "CameraDemo.h"
+#include "CharacterDemo.h"
 #include "RoPlugin.h"
 
+#include "Archive/PakRegistry.h"
 #include "Client/Input/Mouse.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/CLoginMode.h"
@@ -11,8 +16,10 @@
 #include "Contents/Configuration/ServiceConfiguration.h"
 #include "Contents/Configuration/ServiceEnums.h"
 #include "Contents/Configuration/ServiceOptions.h"
+#include "Contents/Guild/GuildInfo.h"
 #include "Contents/Jobs/JobId.h"
 #include "Contents/Pet/PetEnums.h"
+#include "Contents/Tables/ForbiddenWords.h"
 #include "Contents/World/World.h"
 #include "File/CommonObject.h"
 #include "Network/Connection/Connection.h"
@@ -26,6 +33,7 @@
 #include "UI/Dialogs/UISayDialogWnd.h"
 #include "UI/Edit/UIEditCtrl.h"
 #include "UI/GameSettings/TalkType.h"
+#include "UI/Lists/UIChatHisBox.h"
 #include "UI/Text/UITagTextViewer.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
@@ -35,9 +43,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace {
-  unsigned step, next;
+  unsigned step, next, lastElapsed;
+  char setting[40];
+  bool Edited(const char* key) { return std::strcmp(setting, key) == 0; }
   constexpr unsigned kOther = 0x7f000021;
   constexpr unsigned kPet = 0x7f000022;
   constexpr unsigned kGM = 0x7f000023;
@@ -120,13 +132,32 @@ namespace {
     routing = false;
   }
 
-  // GrfSlashCommand's archive. PakRegistry::Add keeps an archive it failed to open at the front of the search list,
-  // where every later lookup trips over it, so the command may only run when the file exists.
-  bool ArchiveExists() {
-    char grf[MAX_PATH];
-    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_CHAT_GRF", grf, sizeof(grf));
-    return length && length < sizeof(grf) && GetFileAttributesA(grf) != INVALID_FILE_ATTRIBUTES;
-  }
+  // An archive GrfSlashCommand names that the client folder lacks: the folder's smallest one opens in its place.
+  bool sampleArchives;  // only for GrfSlashCommand
+  bool (PakRegistry::*addArchive)(const char*);
+  struct Archives : PakRegistry {
+    bool AddDetour(const char* name) {
+      if (!sampleArchives || !name || GetFileAttributesA(name) != INVALID_FILE_ATTRIBUTES) return (this->*addArchive)(name);
+      WIN32_FIND_DATAA found;
+      const HANDLE search = FindFirstFileA("*.grf", &found);
+      if (search == INVALID_HANDLE_VALUE) return (this->*addArchive)(name);
+      std::string smallest;
+      std::uint64_t least = UINT64_MAX;
+      do {
+        const std::uint64_t size = (static_cast<std::uint64_t>(found.nFileSizeHigh) << 32) | found.nFileSizeLow;
+        if (size && size < least) {
+          least = size;
+          smallest = found.cFileName;
+        }
+      } while (FindNextFileA(search, &found));
+      FindClose(search);
+      if (smallest.empty()) return (this->*addArchive)(name);
+      char line[160];
+      std::snprintf(line, sizeof(line), "%.60s is not in the client folder: %.60s stands in for it.", name, smallest.c_str());
+      Notice(line);
+      return (this->*addArchive)(smallest.c_str());
+    }
+  };
 
   void Prefixes(CGameMode& mode) {
     // One temporary party member enables party routing on the otherwise solo replay character.
@@ -138,18 +169,17 @@ namespace {
       RouteLine(mode, sample);
     }
     g_session.m_partyMembers.pop_back();
-    g_windowMgr.chatWnd->m_chatEdit->SetText("%Meet at the gate!");
   }
 
   // Substitute a harmless test word at the file-token boundary. The game's real manner.txt loader,
   // ChatFilters' decision to skip it, and the incoming message masking path are unchanged.
   bool (CCommonObject::*loadTokens)(std::vector<char*>&, const char*, int);
   bool sampleWords;  // only for ChatFilters
+  char sampleWord[] = "poring";
   struct WordList : CCommonObject {
     bool LoadTokensDetour(std::vector<char*>& tokens, const char* name, int mode) {
       if (sampleWords && name && !_stricmp(name, "manner.txt")) {
-        static char word[] = "poring";
-        tokens.assign(1, word);
+        tokens.assign(1, sampleWord);
         return true;
       }
       return (this->*loadTokens)(tokens, name, mode);
@@ -168,14 +198,38 @@ namespace {
     return window;
   }
 
-  void Filters(CGameMode& mode) {
-    Notice("Sample filter word: poring");
-    Chat(mode, ID_ZC_NOTIFY_CHAT_PARTY, "Mira : I found a poring by the gate!", kOther);
-    Notice("Friend: Lily   /   Incoming whisper: LiIy");
-    g_session.m_friends.emplace_back().name = "Lily";
+  // A whisper from "LiIy" (a capital i) to a player who knows a Lily.
+  void Lookalike(bool guild) {
     char whisper[] = "LiIy : Are you still in town?";
-    Whisper("LiIy", whisper);
-    g_session.m_friends.pop_back();
+    if (guild) {
+      Notice("Guild member: Lily. The whisper comes from LiIy, spelled with a capital i.");
+      g_guildInfo.m_members.emplace_back().name = "Lily";
+      Whisper("LiIy", whisper);
+      g_guildInfo.m_members.pop_back();
+    } else {
+      Notice("Friend: Lily. The whisper comes from LiIy, spelled with a capital i.");
+      g_session.m_friends.emplace_back().name = "Lily";
+      Whisper("LiIy", whisper);
+      g_session.m_friends.pop_back();
+    }
+  }
+
+  void Filters(CGameMode& mode) {
+    if (!Edited("NoLookalikeWarning")) {
+      Notice("Sample filter word: poring");
+      Chat(mode, ID_ZC_NOTIFY_CHAT_PARTY, "Mira : I found a poring by the gate!", kOther);
+    }
+    if (!Edited("NoSwearFilter")) Lookalike(step % 2 != 0);
+  }
+
+  // The input line, open and with the keyboard, as after Enter.
+  void ShowInput(const char* text) {
+    auto* chat = g_windowMgr.chatWnd;
+    g_windowMgr.inputSuggestionsEnabled = 1;
+    chat->ApplyInputLayout();
+    g_windowMgr.SetFocus(chat->m_chatEdit);
+    chat->m_chatEdit->SetText(text);
+    chat->m_chatEdit->MoveCursorToEnd();
   }
 
   void Style(CGameMode& mode) {
@@ -187,10 +241,7 @@ namespace {
     Conversation(mode);
     char whisper[] = "Mira : I'll bring extra potions.";
     Whisper("Mira", whisper);
-    auto* input = g_windowMgr.chatWnd->m_chatEdit;
-    g_windowMgr.SetFocus(input);
-    input->SetText("Meet you at the gate!");
-    input->MoveCursorToEnd();
+    ShowInput("Meet you at the gate!");
   }
 
   void WorldClick(CGameMode& mode) {
@@ -219,21 +270,31 @@ namespace {
     char line[80];
     std::snprintf(line, sizeof(line), "%s: %u characters accepted", label, unsigned(edit->text.size()));
     Notice(line);
+    // A box shows only the end of a long line: the edited one's whole text goes to the chat as well.
+    if (setting[0]) Notice(edit->text.c_str());
   }
 
   void BoxLimits() {
-    auto* room = static_cast<UIChatRoomWnd*>(g_windowMgr.EnsureWindow(WID_CHATROOMWND));
-    room->Move(12, 42);
+    const bool all = !setting[0];
     char greeting[] = "Mira : Recruiting for the Poring hunt!";
-    g_windowMgr.SendNotice(UIM_PUSH_INTO_CHATROOM, reinterpret_cast<std::intptr_t>(greeting), 0x222222, 0, 0, 0);
-    auto* whisper = Whisper("Mira", greeting);
-    auto* npc = static_cast<UINpcTextEditDialogWnd*>(g_windowMgr.EnsureWindow(WID_NPCTEXTEDITDIALOGWND));
-    npc->Move((g_renderer->viewport.width - npc->geometry.width) / 2, 180);
-    g_windowMgr.SetFocus(nullptr);
-    Fill(g_windowMgr.chatWnd->m_chatEdit, "Main chat");
-    Fill(room->edit, "Chat room");
-    if (whisper) Fill(whisper->m_edit, "Whisper");
-    Fill(npc->edit, "NPC input");
+    if (all || Edited("ChatBox")) {
+      ShowInput("");
+      Fill(g_windowMgr.chatWnd->m_chatEdit, "Main chat");
+    }
+    if (all || Edited("ChatRoomBox")) {
+      auto* room = static_cast<UIChatRoomWnd*>(g_windowMgr.EnsureWindow(WID_CHATROOMWND));
+      room->Move(12, 42);
+      if (!step) g_windowMgr.SendNotice(UIM_PUSH_INTO_CHATROOM, reinterpret_cast<std::intptr_t>(greeting), 0x222222, 0, 0, 0);
+      Fill(room->edit, "Chat room");
+    }
+    if (all || Edited("WhisperBox")) {
+      if (auto* whisper = Whisper("Mira", greeting)) Fill(whisper->m_edit, "Whisper");
+    }
+    if (all || Edited("NpcInputBox")) {
+      auto* npc = static_cast<UINpcTextEditDialogWnd*>(g_windowMgr.EnsureWindow(WID_NPCTEXTEDITDIALOGWND));
+      npc->Move((g_renderer->viewport.width - npc->geometry.width) / 2, all ? 180 : 60);
+      Fill(npc->edit, "NPC input");
+    }
   }
 
   void Dialog() {
@@ -249,8 +310,11 @@ namespace {
     packet.id = ID_ZC_SAY_DIALOG;
     packet.size = static_cast<unsigned short>(sizeof(packet));
     packet.npc = 501;
-    constexpr char sentence[] = "The old road follows the river past the mill. Cross the bridge and take the south path to the hunting grounds. ";
-    for (unsigned i = 0; i < sizeof(packet.text); ++i) packet.text[i] = sentence[i % (sizeof(sentence) - 1)];
+    // Numbered, so the end tells how much of the text was shown.
+    std::string story;
+    for (int part = 1; story.size() < sizeof(packet.text); ++part)
+      story += "Part " + std::to_string(part) + ": the old road follows the river past the mill, over the bridge and on to the hunting grounds. ";
+    std::memcpy(packet.text, story.data(), sizeof(packet.text));
     connection.Prepend(sizeof(packet), &packet);
     unsigned short bytes;
     if (!connection.ReadPacket(&packet, &bytes)) return;
@@ -262,6 +326,9 @@ namespace {
     auto* dialog = g_windowMgr.sayDialogWnd;
     if (dialog && !dialog->m_viewer->m_texts.empty()) {
       dialog->Move((g_renderer->viewport.width - dialog->geometry.width) / 2, 32);
+      dialog->m_viewer->Layout();
+      dialog->m_viewer->m_scrollPos = INT_MAX;  // UpdateScroll stops at the end of the text
+      dialog->m_viewer->UpdateScroll();
       char line[80];
       std::snprintf(line, sizeof(line), "NPC dialog: %u bytes displayed", unsigned(dialog->m_viewer->m_texts.back().size()));
       Notice(line);
@@ -288,14 +355,25 @@ namespace {
     std::memcpy(packet, &id, 2);
     std::memcpy(packet + 2, &kPet, 4);
     std::memcpy(packet + 6, &data, 4);
+    // The Korean service expects the table's names scrambled. A client folder with a plain one (a translation) is read
+    // as the other services do, or the pet would find no line.
+    const int service = g_serviceType;
+    if (g_session.m_petTalkTable.FindChild("monster_talk_table")) g_serviceType = ServiceAmerica;
     mode.ReceivePetAct(packet);
+    g_serviceType = service;
   }
 
   void Slash(CGameMode& mode) {
-    Notice("/buildinfo");
-    mode.ExecuteTalkType(TT_SHOW_BUILD_INFO, nullptr);
-    Notice("/who  (sample count, China service)");
-    Notice(GetUserCountText(375));
+    const bool all = !setting[0];
+    if (all || Edited("HideBuildInfo")) {
+      Notice("/buildinfo");
+      mode.ExecuteTalkType(TT_SHOW_BUILD_INFO, nullptr);
+    }
+    if (all || Edited("Who")) {
+      Notice("/who  (sample count, China service)");
+      Notice(GetUserCountText(375));
+    }
+    if (!all && !Edited("UnknownCommands")) return;
     const char command[] = "/meetparty";
     Notice(command);
     std::string parts[3];
@@ -303,7 +381,6 @@ namespace {
     g_session.GetTalkType(command, &type, parts);
     if (type == TT_NORMAL) RouteLine(mode, command);
     else if (type == TT_UNKNOWN) mode.ExecuteTalkType(type, parts);
-    g_windowMgr.chatWnd->m_chatEdit->SetText(command);
   }
 
   void ToggleArchive() {
@@ -314,24 +391,36 @@ namespace {
       Notice("GRF command is not active.");
       return;
     }
-    auto* edit = g_windowMgr.chatWnd->m_chatEdit;
-    edit->SetText(command);
-    if (std::strcmp(command, edit->text.c_str()) != 0) {
+    ShowInput(command);
+    if (std::strcmp(command, g_windowMgr.chatWnd->m_chatEdit->text.c_str()) != 0) {
       Notice("Command exceeds the chat input limit.");
       return;
     }
-    if (!ArchiveExists()) {
-      Notice("The configured GRF is not in the client folder, so the command is shown but not run.");
-      return;
-    }
+    Notice(command);
+    const std::size_t archives = g_pakRegistry.m_archives.size();
     int type;
     std::string parts[3];
     g_session.GetTalkType(command, &type, parts);
     if (type == TT_UNKNOWN) Notice("Command not recognized.");
+    char line[64];
+    std::snprintf(line, sizeof(line), "Archives put on top of the game's list: %u", unsigned(g_pakRegistry.m_archives.size() - archives));
+    Notice(line);
+  }
+
+  // The game keeps detached chats from map to map, and their tabs with them.
+  void CloseDetachedChats() {
+    while (!g_windowMgr.retainedWindows.empty()) g_windowMgr.ReleaseRetainedWindow(g_windowMgr.retainedWindows.begin()->first);
+    g_session.m_subChatWnds.clear();
+  }
+
+  void ClearChat() {
+    for (auto* tab : g_windowMgr.chatWnd->m_tabs) tab->ResetContents();
   }
 
   void OpenChat() {
     chatScene = true;
+    g_windowMgr.CloseWindow(WID_MINIMAPZOOMWND);
+    CloseDetachedChats();
     Replay::Instance().header.options.Set(ReplayRecordOption::Chatting, 1);
     ServiceOptions::Set(TT_NOTALKMSG_ON_OFF, false);
     ServiceOptions::Set(TT_NOTALKMSG2_ON_OFF, false);
@@ -346,6 +435,8 @@ namespace {
     }
     g_windowMgr.SendNotice(UIM_OPENCHATWND, 0, 0, 0, 0, 0);
     auto* chat = g_windowMgr.chatWnd;
+    chat->Show(1);
+    ClearChat();
     chat->ResizeRows(7);
     chat->Move((g_renderer->viewport.width - chat->geometry.width) / 2,
                g_renderer->viewport.height - chat->geometry.height - 12);
@@ -354,13 +445,20 @@ namespace {
 
 namespace preview {
   void ResetChatDemo() {
-    step = next = 0;
+    step = next = lastElapsed = 0;
+    if (GetEnvironmentVariableA("RO_PREVIEW_SETTING", setting, sizeof(setting)) >= sizeof(setting)) setting[0] = 0;
     OpenChat();
   }
 
+  void ShowChat() { OpenChat(); }
+  void ChatNotice(const char* line) { Notice(line); }
+  void LookalikeWhisper(bool guild) { Lookalike(guild); }
+
   bool InstallChatDemo(const RoHostApi* host) {
     return ro::Hook(host, &CCommonObject::LoadTokens, &WordList::LoadTokensDetour, loadTokens, "PreviewScene") &&
-           ro::HookVirtual<&CGameMode::SendMsg>(host, &Route::SendMsgDetour, sendMsg, "PreviewScene");
+           ro::Hook(host, &PakRegistry::Add, &Archives::AddDetour, addArchive, "PreviewScene") &&
+           ro::HookVirtual<&CGameMode::SendMsg>(host, &Route::SendMsgDetour, sendMsg, "PreviewScene") &&
+           InstallCharacterDemo(host);
   }
 
   bool BeginTyping() {
@@ -368,12 +466,6 @@ namespace preview {
     if (!chatScene || !chat || !g_windowMgr.modalWindows.empty()) return false;
     const auto* focus = g_windowMgr.GetHoverWindow();
     if (focus && focus->parent != chat) return false;
-    char command[256];
-    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_CHAT_COMMAND", command, sizeof(command));
-    if (length && length < sizeof(command) && !_strnicmp(chat->m_chatEdit->Text(), command, length) && !ArchiveExists()) {
-      Notice("The configured GRF is not in the client folder, so the command is not run.");
-      return false;
-    }
     g_session.m_partyMembers.emplace_back();  // party routing, as in Prefixes
     typing = true;
     return true;
@@ -397,46 +489,59 @@ namespace preview {
   }
 
   void StartChatDemo(const char* plugin) {
+    StartCharacterDemo(plugin);
     chatScene = false;
     g_windowMgr.inputSuggestionsEnabled = 0;  // the input line starts closed, whatever the last scene's user did
+    CloseDetachedChats();
+    sampleArchives = std::strcmp(plugin, "GrfSlashCommand") == 0;
+    // The leaving plugin has put the game's words back by now. The new one decides whether the sample is loaded.
+    std::erase_if(g_forbiddenWords.words, [](const ForbiddenWord& word) { return word.text == sampleWord; });
     sampleWords = std::strcmp(plugin, "ChatFilters") == 0;
+    if (sampleWords) g_forbiddenWords.Load("manner.txt");
   }
 
   void ChatDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
-    if (elapsedMs < next || !mode->scene || !mode->scene->player) return;
-    next = UINT_MAX;
-    if (!std::strcmp(plugin, "ChatColors")) Conversation(*mode);
-    else if (!std::strcmp(plugin, "AllianceChatKey")) Prefixes(*mode);
-    else if (!std::strcmp(plugin, "ChatFilters")) Filters(*mode);
-    else if (!std::strcmp(plugin, "SlashCommands")) Slash(*mode);
+    if (!mode->scene || !mode->scene->player) return;
+    if (elapsedMs < lastElapsed) ResetChatDemo();  // the scene restarted for another setting
+    lastElapsed = elapsedMs;
+    if (elapsedMs < next) return;
+    // The windows are the user's from the first click or key on.
+    if (next && UserInControl()) return;
+    next = elapsedMs + 4000;
+    const auto again = [] { if (step) ClearChat(); };
+    if (!std::strcmp(plugin, "ChatColors")) again(), Conversation(*mode);
+    else if (!std::strcmp(plugin, "AllianceChatKey")) again(), Prefixes(*mode);
+    else if (!std::strcmp(plugin, "ChatFilters")) again(), Filters(*mode);
+    else if (!std::strcmp(plugin, "SlashCommands")) again(), Slash(*mode);
     else if (!std::strcmp(plugin, "PetTalkMarker")) {
       Pet(*mode, step);
-      next = elapsedMs + 4200;
     } else if (!std::strcmp(plugin, "ChatWindowStyle")) {
-      if (!step) {
-        Style(*mode);
-        next = elapsedMs + 1500;
-      } else WorldClick(*mode);
-    } else if (!std::strcmp(plugin, "ChatBoxLimits")) {
-      if (!step) {
-        BoxLimits();
-        next = elapsedMs + 4500;
-      } else Dialog();
-    } else if (!std::strcmp(plugin, "GrfSlashCommand")) {
-      // On, then off again after 3.2 s: two toggles, never one per frame.
-      ToggleArchive();
-      if (!step) next = elapsedMs + 3200;
-      else if (step > 1) next = UINT_MAX;
-    } else if (!std::strcmp(plugin, "ChatRepeat")) {
-      const bool refused = CGameMode::ShowRestrictedNotice(static_cast<int>(step));
-      if (!refused) {
-        Chat(*mode, ID_ZC_NOTIFY_PLAYERCHAT, "Preview : Looking for a healer!");
-        if (step < 127) next = elapsedMs + (step < 5 ? 500 : 100);
+      if (!step) Style(*mode);
+      else if (!setting[0] || Edited("KeepFocus")) {
+        if (step % 2) WorldClick(*mode);
+        else ShowInput("Meet you at the gate!");
       }
-      if (next == UINT_MAX) {
+      next = elapsedMs + 1500;
+    } else if (!std::strcmp(plugin, "ChatBoxLimits")) {
+      again();
+      if (Edited("NpcDialog")) Dialog();
+      else BoxLimits();
+    } else if (!std::strcmp(plugin, "GrfSlashCommand")) {
+      // On, then off. Not in a loop: each use puts one more archive on the game's list.
+      ToggleArchive();
+      next = step ? UINT_MAX : elapsedMs + 1200;
+    } else if (!std::strcmp(plugin, "ChatRepeat")) {
+      if (!step) ClearChat();
+      const bool refused = CGameMode::ShowRestrictedNotice(static_cast<int>(step));
+      if (!refused) Chat(*mode, ID_ZC_NOTIFY_PLAYERCHAT, "Preview : Looking for a healer!");
+      if (!refused && step < 129) next = elapsedMs + (step < 5 ? 200 : 0);
+      else {
         char summary[72];
-        std::snprintf(summary, sizeof(summary), "%u identical lines accepted.", step + (refused ? 0u : 1u));
+        std::snprintf(summary, sizeof(summary), refused ? "%u identical lines accepted." : "%u identical lines accepted, none refused.",
+                      step + (refused ? 0u : 1u));
         Notice(summary);
+        step = 0;
+        return;
       }
     }
     ++step;

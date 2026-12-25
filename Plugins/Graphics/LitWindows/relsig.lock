@@ -6,7 +6,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z 419b3ede2da61589
-# source ad2746e9ae949efd
+# source 1766be1dac3d949e
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAHAAVCGameMode@@@Z 23cabb89eed6f91a
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCGameMode@@H@Z fe34d49f6af1a748
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAHAAVCGameMode@@@Z eed0b06889b95622
@@ -607,7 +607,8 @@
 @ ?DrawWindows@litwindows@@YAXABURenderLayerFrame@@ABUWindowFrame@1@@Z 97830317a04f5aae
 @ ?DumpMaterials@litwindows@@YAXPAU_iobuf@@@Z a71ac36082dcf8d6
 @ ?DumpOcclusion@litwindows@@YAXAAVCWorld@@ABUWindow@1@PAU_iobuf@@@Z c6f03a6ebb219082
-@ ?Install@litwindows@@YA_NXZ 83368c9615b0071e
+@ ?Install@litwindows@@YA_NXZ c1d6b5826509f04f
+@ ?Interactive@preview@@YA_NXZ 4d0dceb8e6df1abe
 @ ?Length@litwindows@@YAMUVec@1@@Z 4e930ffba1572fe2
 @ ?Live@litwindows@@YA?AULiveSettings@1@XZ b18364019570ecf6
 @ ?MaskFor@litwindows@@YAABV?$shared_ptr@$$CBUWindowMask@litwindows@@@std@@PBVCTexture@@@Z 319410d831821a87

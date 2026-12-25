@@ -1,12 +1,12 @@
 name = "MagicPowerGlow"
 category = "Graphics"
-version = "1.2.0"
+version = "1.2.1"
 unload = "live"
 description = "Makes the weapon glow while Mystical Amplification is active, as in older clients."
 
 [[preview]]
 type = "live"
-scene = "combat"
+scene = "sparring"
 
 [settings.Glow]
 type = "bool"

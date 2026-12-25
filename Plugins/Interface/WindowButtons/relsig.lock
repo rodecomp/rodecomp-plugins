@@ -14,7 +14,8 @@
 ?SendMsg@UIStatusWnd@@UAEHPAVUIWindow@@HHHHH@Z bc38d64b25e8249b
 ?SetOrientation@CUITextButton@@QAEXH@Z 47a96fccbb126d88
 ?SetText@CUITextButton@@QAEXABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z ec6594e1ca95aecf
-# source 32ae76289486463d
+?TextWidth@UIWindow@@QAEHPBDIHHEE@Z ae0fcdd4ba883a60
+# source 42978fcbf02f64de
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CUIEquipmentPropertiesWnd@@AEXHH@Z@ro@@YAPAXP8CUIEquipmentPropertiesWnd@@AEXHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@Z@ro@@YAPAXP8CUIItemEquipmentPropertiesLine@EquipmentPropertiesWnd@@AEXHH@Z@Z 93e56a5b52f24625
@@ -136,8 +137,8 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 3da9e9d564d43fdf
-@ _RoPlugin_Shutdown 51f6eb0eca776d49
+@ _RoPlugin_Init 8fabb1b826308eec
+@ _RoPlugin_Shutdown 4d1b56d7e7c63674
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6
 @ __vsprintf_l b21d07dc306b8679
@@ -161,7 +162,7 @@
 @ static:?OnCreateDetour@PropertiesLineHook@?A@@QAEXHH@Z dca7b7075d45c8f8
 @ static:?OnCreateDetour@StatusHook@?A@@QAEXHH@Z 6ec9f38146aab9b2
 @ static:?PaintDetour@PartyHook@?A@@QAEXXZ aa32ea1504a40303
-@ static:?Rewrite@?A@@YAXPAVUIWindow@@_NAAH2AAPBDPAX@Z 4a93dc86bc8de224
+@ static:?Rewrite@?A@@YAXPAVUIWindow@@_NAAH2AAPBDPAX@Z 161f909267412540
 @ static:?SendMsgDetour@EquipHook@?A@@QAEHPAVUIWindow@@HHHHH@Z 210b49525e712f14
 @ static:?SendMsgDetour@StatusHook@?A@@QAEHPAVUIWindow@@HHHHH@Z 06aa0bcbf47ccba2
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac

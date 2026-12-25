@@ -6,7 +6,7 @@
 ?Instance@ResourceMgr@@SAAAV1@XZ 5590d0e9fb60c3ec
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Remove@ResourceMgr@@QAEXPAVCRes@@@Z cfe14035460b1872
-# source b7d8615a935bb29e
+# source e54ba4a0f5fd1b11
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__3@@CAHAAVCGameMode@@@Z 0ec20e3b025296e9
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAXAAVCGameMode@@H@Z 286d8f985d83a113
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__5@@CAHAAVCGameMode@@@Z 968d40f6c3ac1d31
@@ -550,6 +550,7 @@
 @ ?DrawLeaves@trees@@YA_NABURenderLayerDraw@@ABULeafFrame@1@ABULeafLook@1@@Z 58d40640a12a7e66
 @ ?Format@CTexture@@QBEHXZ 78e4fbf1d9d96d3d
 @ ?InstallTrees@trees@@YA_NPBURoHostApi@@@Z a44629ea860dd1f5
+@ ?Interactive@preview@@YA_NXZ 4d0dceb8e6df1abe
 @ ?Leafy@trees@@YA_NPBIHH@Z f4a94b7bd9ca2523
 @ ?Looks@Settings@trees@@QBE_NXZ 4a2abeff9cb91fb0
 @ ?PackRimeAndCaps@trees@@YAMMM@Z 19220037de314f68
@@ -877,7 +878,7 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 163fb90a1e5e2355
 @ _GameControl_PageV1 42d20aeaf9a5aa4f
-@ _RoPlugin_Init 578e25b4ae7c3b89
+@ _RoPlugin_Init 84d23d8961963448
 @ _RoPlugin_Shutdown 6119621e2d61aaf4
 @ _Trees_Crowns a25b3eef57842f74
 @ ___local_stdio_printf_options a431d737766799e3
@@ -988,13 +989,13 @@
 @ static:?IsLeafy@?A@trees@@YA_NPBVCTexture@@@Z 0c93f06307811e63
 @ static:?IsLeaves@?A@trees@@YA_NPBXPAX@Z bce790bfcac075c2
 @ static:?Looks@Published@?A@trees@@QBEABV?$unordered_map@PBURenderCommand@@ULeafLook@trees@@U?$hash@PBURenderCommand@@@std@@U?$equal_to@PBURenderCommand@@@5@V?$allocator@U?$pair@QBURenderCommand@@ULeafLook@trees@@@std@@@5@@std@@XZ c0289d8d3ad30426
-@ static:?MonthNow@?A@trees@@YAHXZ 263eea7a9dcb805d
+@ static:?MonthNow@?A@trees@@YAHXZ 9f1b6e83950e48a2
 @ static:?Noise@?A@trees@@YAMMMMI@Z bcc12eca73583172
 @ static:?NoteCrown@?A@trees@@YAXABURenderCommand@@MMMM@Z 35fbced1c2030ac6
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Prepare@?A@trees@@YA_NABURenderLayerFrame@@@Z bae73969707a3c94
 @ static:?Publish@?A@trees@@YAXPAX@Z 424172c05b02741c
-@ static:?ReadInputs@?A@trees@@YAXXZ 3aab3ae1646cecf8
+@ static:?ReadInputs@?A@trees@@YAXXZ cee125175713916a
 @ static:?Release@?A@trees@@YAXPAUdevice@api@reshade@@PAX@Z dcb1cfaf81942e88
 @ static:?Remember@?A@trees@@YAXABURenderCommand@@MMMM@Z e5ea8979c41b1e0f
 @ static:?Restore@?A@trees@@YAXAAVCGameMode@@H@Z 1c8d93f3b9d7213f
@@ -1004,7 +1005,7 @@
 @ static:?SetLeaf@trees@@YAXABURenderLayerFrame@@ABULeafFrame@1@ABUEdgeDraw@?A@1@@Z d0b5d1561435c002
 @ static:?StartsWith@?A@trees@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PBD@Z 522abba95b1a228d
 @ static:?Status@?A@trees@@YAXAAVCGameMode@@PA_WI@Z 673330d79f218720
-@ static:?Treat@?A@trees@@YAXABVC3dActor@@I@Z 09191b09b23ac6d9
+@ static:?Treat@?A@trees@@YAXABVC3dActor@@I@Z 34a764d075d26386
 @ static:?Wanted@?A@trees@@YA_NXZ b015de206684faa8
 @ static:?_Calculate_growth@?$vector@UEdgeDraw@?A@trees@@V?$allocator@UEdgeDraw@?A@trees@@@std@@@std@@ABEII@Z 902dd41b7b2367e2
 @ static:?_Change_array@?$vector@UEdgeDraw@?A@trees@@V?$allocator@UEdgeDraw@?A@trees@@@std@@@std@@AAEXQAUEdgeDraw@?A@trees@@II@Z 7918ca2afb6d3991

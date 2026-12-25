@@ -7,7 +7,7 @@
 ?SetItemId@ITEM_INFO@@QAEXH@Z a7cb6a6ce4a94cba
 ?TetraVortexPillar@CRagEffect@@QAEXD@Z 50f2202ec7c97d72
 ?WrapRichText@@YAXPBDAAV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@H_N@Z 1b209f875b7f0828
-# source 481663555e44239c
+# source 0d91fc08be2d7801
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0ABV?$allocator@D@std@@$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@ABV?$allocator@D@1@@Z 489ac091883789ae
 @ ??$?0PBD$0A@@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD0ABV?$allocator@D@1@@Z 8b3c3a2b532c5dda
@@ -181,7 +181,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init a68f67b89cdbe039
+@ _RoPlugin_Init 36199fe74049d6f3
 @ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CRagEffect@@AEXD@ZP8RagEffectHook@?A@@AEXD@Z@ro@@YA_NPBURoHostApi@@P8CRagEffect@@AEXD@ZP8RagEffectHook@?A@@AEXD@ZAAP82@AEXD@ZPBD@Z 3b9af102a5b8e0b1
@@ -189,7 +189,7 @@
 @ static:?AppendRange@?A@@YAXAAV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@PBD1@Z b83fe2301c569463
 @ static:?HexColorToken@?A@@YA_NPBD0@Z 2d7662d1992f87c5
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
-@ static:?TetraVortexPillarDetour@RagEffectHook@?A@@QAEXD@Z 091e6003f77a3b9c
+@ static:?TetraVortexPillarDetour@RagEffectHook@?A@@QAEXD@Z 0c41cec7219138f6
 @ static:?WrapRichTextDetour@?A@@YAXPBDAAV?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@H_N@Z 30d76ec486f93d2d
 @ static:__catch$??$_Emplace_reallocate@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@?$vector@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@V?$allocator@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@@std@@QAEPAV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@QAV21@$$QAV21@@Z$0 675ce6063528783f
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac

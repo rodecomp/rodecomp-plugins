@@ -26,6 +26,7 @@
 #include "Render/Renderer.h"
 #include "Resource/Sprites/ActionResource.h"
 #include "Resource/World/TerrainResource.h"
+#include "UI/Gauges/UIPcGage.h"
 #include "UI/Window/UIWindowMgr.h"
 #include <algorithm>
 #include <cmath>
@@ -37,6 +38,7 @@ namespace {
   float yaw, distance, pitch, pan;
   bool fixYaw, fixDistance, fixPitch;
   bool interactive, hideHud, freeCamera, scripted;
+  bool showBars;  // HealthBars' preview: its bars are game windows, drawn even without the HUD
   // The manager's last View: only what it changes is applied, so its HUD switch keeps the view the user dragged.
   struct Commanded { unsigned rotation, zoom, tilt; } commanded;
   constexpr Commanded kNothing = {~0u, ~0u, ~0u};
@@ -107,6 +109,7 @@ namespace {
   void ReadScene() {
     char id[sizeof(sceneId)]{};
     const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_PROVIDER", id, 80);
+    showBars = !std::strcmp(id, "HealthBars");
     if (length < 80) GetEnvironmentVariableA("RO_PREVIEW_REPLAY", id + length, sizeof(id) - length);
     scripted = GetEnvironmentVariableA("RO_PREVIEW_STEPS", nullptr, 0) > 1;
     dragged = -1;
@@ -233,15 +236,27 @@ namespace {
         else view->Move(g_mouse.deltaX, g_mouse.deltaY);
       }
       if (world && g_mouse.wheel) {
-        distance = std::clamp(distance * std::pow(0.9f, g_mouse.wheel / static_cast<float>(WHEEL_DELTA)), 100.0f, 800.0f);
+        distance = std::clamp(distance * std::pow(0.9f, g_mouse.wheel / static_cast<float>(WHEEL_DELTA)), 50.0f, 800.0f);
       }
     }
   };
   struct MapInfoHook : CMapInfoMgr {
     void DrawMapNameDetour() { if (!hideHud) (this->*mapName)(); }
   };
+  // As UIWindowMgr::DrawWindows draws a gauge.
+  void DrawBar(UIWindow* bar) {
+    if (!bar || !bar->geometry.visible) return;
+    bar->Update(0);
+    bar->geometry.surface->Draw(bar->geometry.x, bar->geometry.y, bar->geometry.width, bar->geometry.height, bar->Color());
+  }
   struct Windows : UIWindowMgr {
-    void WindowsDetour() { if (!hideHud || !g_modeMgr.GetGameMode()) (this->*::windows)(); }
+    void WindowsDetour() {
+      auto* game = g_modeMgr.GetGameMode();
+      if (!hideHud || !game) return (this->*::windows)();
+      if (!showBars || !game->scene) return;
+      for (CGameActor* actor : game->scene->actors) DrawBar(actor->hpGaugeWindow);
+      DrawBar(game->playerGaugeWindow);
+    }
     void BackgroundDetour() { if (!hideHud || !g_modeMgr.GetGameMode()) (this->*background)(); }
     // Windows hidden with the HUD are not drawn but still there: they must not take the mouse from the world. The
     // original still runs, for its window bookkeeping.
@@ -259,7 +274,7 @@ namespace {
 
 // PreviewScene calls this only from the game thread. No second camera hook or dependency on GameControl.
 RO_PLUGIN_EXPORT bool BenchmarkScene_ViewV1(unsigned rotation, unsigned zoom, unsigned tilt, bool hud) {
-  if (!interactive || rotation >= 360 || zoom < 100 || zoom > 800 || tilt < 10 || tilt > 89) return false;
+  if (!interactive || rotation >= 360 || zoom < 50 || zoom > 800 || tilt < 10 || tilt > 89) return false;
   hideHud = !hud;
   // Camera plugins own the camera in their preview; only the HUD toggle applies.
   if (freeCamera) return true;

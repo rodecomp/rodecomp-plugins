@@ -1,6 +1,6 @@
 name = "CamAngle"
 category = "Camera"
-version = "3.2.0"
+version = "3.2.1"
 unload = "live"
 description = "Starts every map without view parameters at the chosen camera angle, and sets how far Shift+right-drag can tilt the camera."
 libs = ["user32.lib"]

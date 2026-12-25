@@ -66,12 +66,12 @@ def _check_choices(choices, values):
 
 
 def _check_when_shape(when):
-    """Why a `when` (one setting key -> a value or a non-empty list of values) is malformed, or None."""
+    """Why a `when` (one setting key -> an enum value, a non-empty list of them or a bool) is malformed, or None."""
     if not isinstance(when, dict) or len(when) != 1:
         return "when must be a table with exactly one key"
     ((key, values),) = when.items()
-    if not (isinstance(values, str) or (_is_strings(values) and values)):
-        return f"when.{key} must be a string or a non-empty list of strings"
+    if not (isinstance(values, (str, bool)) or (_is_strings(values) and values)):
+        return f"when.{key} must be a string, a non-empty list of strings or a bool"
     return None
 
 
@@ -80,12 +80,12 @@ def when_values(declaration: dict):
     if "when" not in declaration:
         return None
     ((key, values),) = declaration["when"].items()
-    return key, [values] if isinstance(values, str) else values
+    return key, values if isinstance(values, list) else [values]
 
 
 def check_conditions(settings: dict):
-    """Why a `when` of valid [settings.K] declarations refers to something else than values of another enum setting
-    of the same plugin, or None."""
+    """Why a `when` of valid [settings.K] declarations refers to something else than values of another enum or bool
+    setting of the same plugin, or None."""
     for name, declaration in settings.items():
         condition = when_values(declaration)
         if not condition:
@@ -94,11 +94,11 @@ def check_conditions(settings: dict):
         target = settings.get(key)
         if target is None or key == name:
             return f"setting {name}: when: {key} is not another setting"
-        if target["type"] != "enum":
-            return f"setting {name}: when: {key} is not an enum"
+        if target["type"] not in ("enum", "bool"):
+            return f"setting {name}: when: {key} is not an enum or a bool"
         for value in values:
-            if value not in target["values"]:
-                return f'setting {name}: when: "{value}" is not one of the values of {key}'
+            if not (isinstance(value, bool) if target["type"] == "bool" else value in target["values"]):
+                return f"setting {name}: when: {_value(value)} is not one of the values of {key}"
     return None
 
 

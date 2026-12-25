@@ -12,6 +12,8 @@
 #include "MeshOverlay.h"
 
 #include "RoPlugin.h"
+#include "../PreviewScene/OverlayApi.h"
+#include "../PreviewScene/ProviderApi.h"
 #include "Client/Application/ApplicationWindow.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMessage.h"
@@ -347,7 +349,7 @@ void Submit() {
     cmd->vertexCount = count * 4;
     cmd->indexCount = count * 6;
     cmd->texture = g_texMgr.Default();
-    g_renderer->noDepthCustomBlendQueue.push_back({1.f, cmd});
+    modeldebug::Draw(cmd);
   }
 }
 
@@ -395,6 +397,20 @@ constexpr COLORREF chrome = RGB(24, 24, 24), editor = RGB(31, 31, 31), line = RG
                    accentLine = RGB(0, 120, 212), orange = RGB(255, 152, 0), sectionBg = RGB(37, 37, 38),
                    xTag = RGB(176, 60, 52), yTag = RGB(104, 160, 52), zTag = RGB(52, 108, 176), hoverBg = RGB(45, 46, 48);
 HFONT g_font, g_bold, g_mono, g_title, g_small;
+// The manager's preview has no inspector window: PreviewScene draws the same page inside the frame (OverlayApi.h).
+bool g_embedded, g_dirty;
+struct Canvas {
+  HDC dc;
+  HBITMAP image;
+  HGDIOBJ previous;
+  std::uint32_t* pixels;
+  int dpi, x, y;
+  unsigned revision;
+} g_canvas;
+void Redraw() {
+  if (g_embedded) g_dirty = true;
+  else InvalidateRect(g_window, nullptr, FALSE);
+}
 int g_listScroll, g_inspectorScroll, g_dpi = 96;
 constexpr int kVisibleRows = (H - kListTop) / kRow, kTrackHeight = H - kListTop, kTrackLeft = kSplit - 15;
 int g_dragOffset = -1;
@@ -594,7 +610,7 @@ void Paint(HDC dc) {
   const int maxScroll = std::max(0, content - (H - kTitle));
   if (g_inspectorScroll > maxScroll) {
     g_inspectorScroll = maxScroll;
-    InvalidateRect(g_window, nullptr, FALSE);
+    Redraw();
   }
   SelectClipRgn(dc, nullptr);
   DeleteObject(clip);
@@ -602,31 +618,89 @@ void Paint(HDC dc) {
 
 void Select(C3dActor* actor);
 
+int HitPoint(POINT p) {
+  for (int i = int(g_buttons.size()) - 1; i >= 0; --i) if (PtInRect(&g_buttons[i].box, p)) return i;
+  return -1;
+}
+
+// The inspector's mouse, in logical pixels, for its window and the manager's preview. The scroll thumb keeps
+// g_dragOffset set until the caller ends the capture.
+void Pointer(UINT msg, WPARAM wp, POINT p) {
+  switch (msg) {
+  case WM_MOUSEMOVE: {
+    if (g_dragOffset >= 0) {
+      DragThumb(p.y);
+      break;
+    }
+    const int h = HitPoint(p);
+    const Button next = h >= 0 ? g_buttons[h] : Button{};
+    if (Hovered(next.hit, next.value)) return;
+    g_hover = next;
+    break;
+  }
+  case WM_LBUTTONUP:
+  case WM_CANCELMODE:
+  case WM_CAPTURECHANGED:
+    if (g_dragOffset < 0) return;
+    g_dragOffset = -1;
+    break;
+  case WM_MOUSELEAVE: g_hover = {}; break;
+  case WM_LBUTTONDOWN: {
+    const int h = HitPoint(p);
+    if (h < 0) return;
+    const auto b = g_buttons[h];
+    switch (b.hit) {
+    case Hit::Close: Show(false); break;
+    case Hit::Boxes: g_boxes = b.value; break;
+    case Hit::Labels: g_labels = !g_labels; break;
+    case Hit::Vertices: g_showVertices = !g_showVertices; break;
+    case Hit::Faces: g_showFaces = !g_showFaces; break;
+    case Hit::Track:
+    case Hit::Thumb:
+      g_dragOffset = b.hit == Hit::Thumb ? p.y - b.box.top : ThumbHeight() / 2;
+      if (b.hit == Hit::Track) DragThumb(p.y);
+      break;
+    case Hit::Texture: g_previewRequest = b.value; break;
+    case Hit::Back: ClearPreview(); break;
+    case Hit::Copy: CopyInspector(); break;
+    case Hit::Row: Select(g_snap.rows[b.value].actor); break;
+    default: break;
+    }
+    break;
+  }
+  case WM_MOUSEWHEEL: {
+    const int notches = GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
+    if (p.x < kSplit) g_listScroll = std::clamp(g_listScroll - notches * 3, 0, MaxScroll());
+    else if (g_preview.index < 0) g_inspectorScroll = std::max(0, g_inspectorScroll - notches * 66);
+    break;
+  }
+  default: return;
+  }
+  Redraw();
+}
+
+void PaintScaled(HDC dc) {
+  SetMapMode(dc, MM_ANISOTROPIC);
+  SetWindowExtEx(dc, W, H, nullptr);
+  SetViewportExtEx(dc, Px(W), Px(H), nullptr);
+  Paint(dc);
+  SetMapMode(dc, MM_TEXT);
+}
+
 LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
-  const auto point = [&](LPARAM p) { return POINT{Logical(short(LOWORD(p))), Logical(short(HIWORD(p)))}; };
-  const auto hit = [&](POINT p) {
-    for (int i = int(g_buttons.size()) - 1; i >= 0; --i) if (PtInRect(&g_buttons[i].box, p)) return i;
-    return -1;
-  };
+  const POINT at = {Logical(short(LOWORD(lp))), Logical(short(HIWORD(lp)))};
   switch (msg) {
   case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
   case WM_NCHITTEST: {
     POINT p = {short(LOWORD(lp)), short(HIWORD(lp))};
     ScreenToClient(window, &p);
     const POINT q = {Logical(p.x), Logical(p.y)};
-    return q.y < kTitle && hit(q) < 0 ? HTCAPTION : HTCLIENT;
+    return q.y < kTitle && HitPoint(q) < 0 ? HTCAPTION : HTCLIENT;
   }
   case WM_MOUSEMOVE: {
-    if (g_dragOffset >= 0) {
-      DragThumb(point(lp).y);
-      InvalidateRect(window, nullptr, FALSE);
-      return 0;
-    }
-    const int h = hit(point(lp));
-    const Button next = h >= 0 ? g_buttons[h] : Button{};
-    if (!Hovered(next.hit, next.value)) {
-      g_hover = next;
-      InvalidateRect(window, nullptr, FALSE);
+    const Button before = g_hover;
+    Pointer(msg, wp, at);
+    if (!Hovered(before.hit, before.value)) {
       TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, window, 0};
       TrackMouseEvent(&track);
     }
@@ -637,53 +711,28 @@ LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
       POINT p;
       GetCursorPos(&p);
       ScreenToClient(window, &p);
-      const int h = hit({Logical(p.x), Logical(p.y)});
+      const int h = HitPoint({Logical(p.x), Logical(p.y)});
       SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(h >= 0 || g_dragOffset >= 0 ? 32649 : 32512)));
       return TRUE;
     }
     break;
   case WM_LBUTTONUP:
   case WM_CANCELMODE:
-  case WM_CAPTURECHANGED:
-    if (g_dragOffset >= 0) {
-      g_dragOffset = -1;
-      if (GetCapture() == window) ReleaseCapture();
-      InvalidateRect(window, nullptr, FALSE);
-    }
-    return 0;
-  case WM_MOUSELEAVE: g_hover = {}; InvalidateRect(window, nullptr, FALSE); return 0;
-  case WM_LBUTTONDOWN: {
-    const int h = hit(point(lp));
-    if (h < 0) return 0;
-    const auto b = g_buttons[h];
-    switch (b.hit) {
-    case Hit::Close: Show(false); break;
-    case Hit::Boxes: g_boxes = b.value; break;
-    case Hit::Labels: g_labels = !g_labels; break;
-    case Hit::Vertices: g_showVertices = !g_showVertices; break;
-    case Hit::Faces: g_showFaces = !g_showFaces; break;
-    case Hit::Track:
-    case Hit::Thumb:
-      g_dragOffset = b.hit == Hit::Thumb ? point(lp).y - b.box.top : ThumbHeight() / 2;
-      SetCapture(window);
-      if (b.hit == Hit::Track) DragThumb(point(lp).y);
-      break;
-    case Hit::Texture: g_previewRequest = b.value; break;
-    case Hit::Back: ClearPreview(); break;
-    case Hit::Copy: CopyInspector(); break;
-    case Hit::Row: Select(g_snap.rows[b.value].actor); break;
-    default: break;
-    }
-    InvalidateRect(window, nullptr, FALSE);
+  case WM_CAPTURECHANGED: {
+    const bool dragged = g_dragOffset >= 0;
+    Pointer(msg, wp, at);
+    if (dragged && GetCapture() == window) ReleaseCapture();
     return 0;
   }
+  case WM_MOUSELEAVE: Pointer(msg, wp, at); return 0;
+  case WM_LBUTTONDOWN:
+    Pointer(msg, wp, at);
+    if (g_dragOffset >= 0) SetCapture(window);
+    return 0;
   case WM_MOUSEWHEEL: {
     POINT p = {short(LOWORD(lp)), short(HIWORD(lp))};
     ScreenToClient(window, &p);
-    const int notches = GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
-    if (Logical(p.x) < kSplit) g_listScroll = std::clamp(g_listScroll - notches * 3, 0, MaxScroll());
-    else if (g_preview.index < 0) g_inspectorScroll = std::max(0, g_inspectorScroll - notches * 66);
-    InvalidateRect(window, nullptr, FALSE);
+    Pointer(msg, wp, {Logical(p.x), Logical(p.y)});
     return 0;
   }
   case WM_ERASEBKGND: return 1;
@@ -692,11 +741,7 @@ LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     HDC target = BeginPaint(window, &ps), dc = CreateCompatibleDC(target);
     HBITMAP image = CreateCompatibleBitmap(target, Px(W), Px(H));
     auto old = SelectObject(dc, image);
-    SetMapMode(dc, MM_ANISOTROPIC);
-    SetWindowExtEx(dc, W, H, nullptr);
-    SetViewportExtEx(dc, Px(W), Px(H), nullptr);
-    Paint(dc);
-    SetMapMode(dc, MM_TEXT);
+    PaintScaled(dc);
     BitBlt(target, 0, 0, Px(W), Px(H), dc, 0, 0, SRCCOPY);
     SelectObject(dc, old);
     DeleteObject(image);
@@ -709,7 +754,23 @@ LRESULT CALLBACK Proc(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
   return DefWindowProcW(window, msg, wp, lp);
 }
 
+void CreateFonts() {
+  if (g_font) return;
+  const auto font = [](int weight, const wchar_t* family, int size) {
+    return CreateFontW(-size, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, family);
+  };
+  g_font = font(FW_NORMAL, L"Segoe UI", 13);
+  g_bold = font(FW_SEMIBOLD, L"Segoe UI", 13);
+  g_mono = font(FW_NORMAL, L"Consolas", 13);
+  g_title = font(FW_SEMIBOLD, L"Segoe UI", 19);
+  g_small = font(FW_NORMAL, L"Segoe UI", 11);
+}
+
 bool CreateInspector() {
+  if (g_embedded) {
+    CreateFonts();
+    return g_dirty = true;
+  }
   if (g_window) return true;
   WNDCLASSW cls = {};
   cls.lpfnWndProc = Proc;
@@ -737,14 +798,46 @@ bool CreateInspector() {
     g_host->Log("%s: inspector window creation failed (%lu)", kName, GetLastError());
     return false;
   }
-  const auto font = [](int weight, const wchar_t* family, int size) {
-    return CreateFontW(-size, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, family);
-  };
-  g_font = font(FW_NORMAL, L"Segoe UI", 13);
-  g_bold = font(FW_SEMIBOLD, L"Segoe UI", 13);
-  g_mono = font(FW_NORMAL, L"Consolas", 13);
-  g_title = font(FW_SEMIBOLD, L"Segoe UI", 19);
-  g_small = font(FW_NORMAL, L"Segoe UI", 11);
+  CreateFonts();
+  return true;
+}
+
+void ReleaseCanvas() {
+  if (g_canvas.dc) {
+    if (g_canvas.image) SelectObject(g_canvas.dc, g_canvas.previous);
+    DeleteDC(g_canvas.dc);
+  }
+  if (g_canvas.image) DeleteObject(g_canvas.image);
+  g_canvas = {};
+}
+
+bool Embedded(int viewportWidth, int viewportHeight, preview::Overlay& out) {
+  const int fit = std::min({96, 96 * viewportWidth / W, 96 * viewportHeight / H});
+  if (!g_shown || fit <= 0) return false;
+  if (fit != g_canvas.dpi) {
+    const unsigned revision = g_canvas.revision;
+    ReleaseCanvas();
+    g_canvas.revision = revision;
+    g_dpi = fit;
+    BITMAPINFO info = {};
+    info.bmiHeader = {sizeof(BITMAPINFOHEADER), Px(W), -Px(H), 1, 32};
+    g_canvas.dc = CreateCompatibleDC(nullptr);
+    g_canvas.image = CreateDIBSection(g_canvas.dc, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&g_canvas.pixels), nullptr, 0);
+    if (!g_canvas.image) return false;
+    g_canvas.previous = SelectObject(g_canvas.dc, g_canvas.image);
+    g_canvas.dpi = fit;
+    g_dirty = true;
+  }
+  if (g_dirty) {
+    g_dirty = false;
+    PaintScaled(g_canvas.dc);
+    GdiFlush();
+    for (int i = 0; i < Px(W) * Px(H); ++i) g_canvas.pixels[i] |= 0xFF000000;
+    ++g_canvas.revision;
+  }
+  g_canvas.x = (viewportWidth - Px(W)) / 2;
+  g_canvas.y = (viewportHeight - Px(H)) / 2;
+  out = {g_canvas.x, g_canvas.y, Px(W), Px(H), g_canvas.pixels, Px(W), g_canvas.revision};
   return true;
 }
 
@@ -803,6 +896,7 @@ void Rebuild(CGameMode& game) {
 
 bool Install(const RoHostApi* host) {
   g_host = host;
+  g_embedded = preview::Interactive();
   for (int q = 0; q < kChunk; ++q) {
     constexpr int order[] = {0, 1, 2, 2, 1, 3};
     for (int k = 0; k < 6; ++k) g_indices[q * 6 + k] = static_cast<std::uint16_t>(q * 4 + order[k]);
@@ -820,13 +914,19 @@ void Uninstall() {
     if (*font) DeleteObject(*font);
     *font = nullptr;
   }
+  ReleaseCanvas();
+}
+void Draw(RenderCommand* command) {
+  // The interface, with the inspector among it, is already in the second queue.
+  if (g_embedded) g_renderer->noDepthAlphaQueue.insert(g_renderer->noDepthAlphaQueue.begin(), {1.f, command});
+  else g_renderer->noDepthCustomBlendQueue.push_back({1.f, command});
 }
 bool Shown() { return g_shown; }
 void Show(bool shown) {
   g_shown = shown && CreateInspector();
   if (!g_shown) {
     ClearPreview();
-    if (g_dragOffset >= 0 && GetCapture() == g_window) ReleaseCapture();
+    if (g_window && g_dragOffset >= 0 && GetCapture() == g_window) ReleaseCapture();
     g_dragOffset = -1;
   }
   if (g_window) ShowWindow(g_window, g_shown ? SW_SHOWNOACTIVATE : SW_HIDE);
@@ -918,7 +1018,7 @@ void Frame(CGameMode& game) {
     // Bring a model picked in the game into view in the hierarchy.
     if (g_snap.selectedRow >= 0 && (g_snap.selectedRow < g_listScroll || g_snap.selectedRow >= g_listScroll + kVisibleRows) && g_altWasDown)
       g_listScroll = std::clamp(g_snap.selectedRow - kVisibleRows / 2, 0, MaxScroll());
-    InvalidateRect(g_window, nullptr, FALSE);
+    Redraw();
   }
 }
 
@@ -1026,7 +1126,7 @@ J Query(CGameMode& game, std::string_view id, const J& args) {
       g_listScroll = int(std::min<uint64_t>(args.at("hierarchy_scroll").as<uint64_t>(), MaxScroll()));
     }
   }
-  if (g_shown && (id == "gizmos" || id == "preview_texture")) InvalidateRect(g_window, nullptr, FALSE);
+  if (g_shown && (id == "gizmos" || id == "preview_texture")) Redraw();
   J result(obj, {{"shown", g_shown}, {"boxes", boxIds[g_boxes].data()}, {"labels", g_labels}, {"models", models.size()},
                  {"vertices", g_showVertices}, {"faces", g_showFaces}, {"hierarchy_scroll", g_listScroll},
                  {"hierarchy_visible_rows", kVisibleRows}, {"preview_texture", g_preview.index}, {"preview_loaded", g_preview.loaded}});
@@ -1044,3 +1144,13 @@ J Query(CGameMode& game, std::string_view id, const J& args) {
   return result;
 }
 }  // namespace modeldebug
+
+RO_PLUGIN_EXPORT bool PreviewOverlayV1(int index, int viewportWidth, int viewportHeight, preview::Overlay* out) {
+  return index == 0 && modeldebug::Embedded(viewportWidth, viewportHeight, *out);
+}
+RO_PLUGIN_EXPORT bool PreviewOverlayInputV1(int index, unsigned message, std::uintptr_t wParam, int x, int y) {
+  using namespace modeldebug;
+  if (index < 0) return false;
+  Pointer(message, wParam, {Logical(x - g_canvas.x), Logical(y - g_canvas.y)});
+  return true;
+}

@@ -19,7 +19,7 @@
 ?StoreInfo@UIShortCutWnd@@UAEXXZ 2e2f883e7145e893
 ?TranslateHotkey@UIWindowMgr@@QAEHHH@Z 5e7cfc70fd02221e
 ?isNull@Value@Json@@QBE_NXZ 4e9c5e4ec17eae03
-# source 3b654044b483b9d8
+# source 8220d9e978ffb12c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@_W@std@@V?$_String_val@U?$_Simple_types@_W@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAV?$allocator@_W@std@@$$V@?$_Compressed_pair@V?$allocator@_W@std@@V?$_String_val@U?$_Simple_types@_W@std@@@2@$00@std@@QAE@U_One_then_variadic_args_t@1@AAV?$allocator@_W@1@@Z 489ac091883789ae
@@ -267,7 +267,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 4ea5a8d546d34bf9
+@ _RoPlugin_Init 21d278a16a740b13
 @ _RoPlugin_Shutdown f0b246c757496ebd
 @ _wmemcpy 5bcc5c06d718b520
 @ _wmemset 1d9180b527567bab
@@ -351,7 +351,7 @@
 @ static:__ehhandler$?substr@?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@std@@QBE?AV12@II@Z b57a75ec341a959a
 @ static:__ehhandler$?to_wstring@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@1@H@Z bb9da46224e38038
 @ static:__ehhandler$?to_wstring@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@1@I@Z f039ded7d8aeca58
-@ static:__ehhandler$_RoPlugin_Init ed83cca58374e356
+@ static:__ehhandler$_RoPlugin_Init 7c7426aa12b58e39
 @ static:__unwindfunclet$??$?H_WU?$char_traits@_W@std@@V?$allocator@_W@1@@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@0@$$QAV10@0@Z$0 6da552091e3fc752
 @ static:__unwindfunclet$??$?H_WU?$char_traits@_W@std@@V?$allocator@_W@1@@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@0@$$QAV10@QB_W@Z$0 0c3e9501cb812424
 @ static:__unwindfunclet$??$?H_WU?$char_traits@_W@std@@V?$allocator@_W@1@@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@0@ABV10@QB_W@Z$0 62c20dd7f2e87875
@@ -393,6 +393,6 @@
 @ static:__unwindfunclet$?to_wstring@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@1@H@Z$1 bb9da46224e38038
 @ static:__unwindfunclet$?to_wstring@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@1@I@Z$0 f039ded7d8aeca58
 @ static:__unwindfunclet$?to_wstring@std@@YA?AV?$basic_string@_WU?$char_traits@_W@std@@V?$allocator@_W@2@@1@I@Z$1 f039ded7d8aeca58
-@ static:__unwindfunclet$_RoPlugin_Init$0 ed83cca58374e356
-@ static:__unwindfunclet$_RoPlugin_Init$3 ed83cca58374e356
-@ static:__unwindfunclet$_RoPlugin_Init$4 ed83cca58374e356
+@ static:__unwindfunclet$_RoPlugin_Init$0 7c7426aa12b58e39
+@ static:__unwindfunclet$_RoPlugin_Init$3 7c7426aa12b58e39
+@ static:__unwindfunclet$_RoPlugin_Init$4 7c7426aa12b58e39

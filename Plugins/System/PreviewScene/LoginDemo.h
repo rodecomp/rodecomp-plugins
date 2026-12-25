@@ -4,7 +4,8 @@ class CLoginMode;
 struct RoHostApi;
 
 namespace preview {
-  // Keeps every login-screen preview offline and away from the player's saved IDs, selected slot and account files.
+  // Keeps every login-screen preview offline and open, and away from the player's saved IDs, selected slot, account
+  // files, browser and replays, whatever the user clicks.
   bool InstallLoginDemo(const RoHostApi* host);
   // Before each scene, also after an in-place switch.
   void StartLoginDemo();

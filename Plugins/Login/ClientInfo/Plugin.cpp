@@ -139,6 +139,7 @@ namespace {
 
   XmlDocument* g_document;
   XmlNode* g_root;
+  XmlNode* g_servers;  // the <clientinfo> whose <connection> entries are listed: g_root, or a preview's sample
   std::string g_address;
   std::string g_port;
   std::string g_domain;
@@ -215,10 +216,10 @@ namespace {
   }
 
   XmlNode* Connection(int index) {
-    if (g_root == nullptr) {
+    if (g_servers == nullptr) {
       return nullptr;
     }
-    XmlNode* connection = g_root->FindChild("connection");
+    XmlNode* connection = g_servers->FindChild("connection");
     for (; connection != nullptr && index > 0; --index) {
       connection = connection->FindSibling("connection");
     }
@@ -293,35 +294,35 @@ namespace {
     }
   }
 
+  // A preview's login screens (no replay): one worker shows every login plugin in turn, whichever it started with.
   bool PreviewServerList() {
-    if (!GetEnvironmentVariableA("RO_PREVIEW_PARENT", nullptr, 0) || !g_host->PluginVersion("PreviewScene")) return false;
-    char plugin[96];
-    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_PROVIDER", plugin, sizeof(plugin));
-    return length && length < sizeof(plugin) && (!std::strcmp(plugin, kName) || !std::strcmp(plugin, "LoginFlow"));
+    return GetEnvironmentVariableA("RO_PREVIEW_PARENT", nullptr, 0) && !GetEnvironmentVariableA("RO_PREVIEW_REPLAY", nullptr, 0) &&
+           g_host->PluginVersion("PreviewScene");
+  }
+
+  // Exercise the real list, tooltips and Cancel button even on a single-server installation, without the player's
+  // server names. The game itself is set up from the player's file.
+  void UseSampleServers() {
+    constexpr char sample[] =
+        "<clientinfo>"
+        "<connection><display>Preview - Prontera</display><balloon>Prontera</balloon></connection>"
+        "<connection><display>Preview - Izlude</display><balloon>Izlude</balloon></connection>"
+        "</clientinfo>";
+    static XmlDocument* document = new XmlDocument();
+    document->Parse(sample, sample + sizeof(sample) - 1);
+    g_servers = document->FindChild("clientinfo");
   }
 
   void LoadDocument() {
-    if (PreviewServerList()) {
-      // Exercise the real list, tooltips and Cancel button even on a single-server installation. No endpoints
-      // or personal server names are needed for these local, display-only connections.
-      constexpr char sample[] =
-          "<clientinfo>"
-          "<connection><display>Preview - Prontera</display><balloon>Prontera</balloon></connection>"
-          "<connection><display>Preview - Izlude</display><balloon>Izlude</balloon></connection>"
-          "</clientinfo>";
-      g_document = new XmlDocument();
-      g_document->Parse(sample, sample + sizeof(sample) - 1);
-    } else {
-      CFile file;
-      if (!file.Open("clientinfo.xml", 0, true, false)) {
-        return;
-      }
-      g_document = new XmlDocument();
-      const char* data = static_cast<const char*>(file.GetData());
-      g_document->Parse(data, data + file.GetSize());
-      file.Close();
+    CFile file;
+    if (!file.Open("clientinfo.xml", 0, true, false)) {
+      return;
     }
-    g_root = g_document->FindChild("clientinfo");
+    g_document = new XmlDocument();
+    const char* data = static_cast<const char*>(file.GetData());
+    g_document->Parse(data, data + file.GetSize());
+    file.Close();
+    g_root = g_servers = g_document->FindChild("clientinfo");
   }
 
   void InitializeServiceStringsDetour(char* protection) {
@@ -345,6 +346,9 @@ namespace {
                 g_root == nullptr ? "no clientinfo.xml" : "clientinfo.xml read", g_serviceType,
                 g_hasAddress ? g_address.c_str() : "(game's)", g_hasPort ? g_port.c_str() : "(game's)",
                 static_cast<unsigned>(g_adminAccountIds.size()), static_cast<unsigned>(g_monsterJobs.size()));
+    if (PreviewServerList()) {
+      UseSampleServers();
+    }
   }
 
   // Copies `text` without ^RRGGBB colour codes, at most capacity - 1 characters.

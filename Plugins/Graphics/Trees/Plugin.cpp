@@ -5,6 +5,8 @@
 // projected vertices (every renderer, Sway) and remember each leafy command's crown look. The look is drawn through
 // RenderLayer's draw callback (DirectX 9 and 12; LeafEffect.cpp): Volume, LeafLight, Tints, TreeSeasons, Seasons,
 // Blossom. The sway's clock is Foliage's, the one the grass sways by.
+// In the plugin manager's preview the edited season setting picks a month that shows it (and Blossom turns Seasons on,
+// which it needs): by the calendar most of the year shows nothing. The game itself never does this.
 // Not ported (3D view only, this client's camera looks from above): the sway scaled by a tree's depth for a wide lens,
 // denser crowns (copies turned about the crown) and stood-up leaf copies.
 #include "RoPlugin.h"
@@ -12,14 +14,17 @@
 #include "Crowns.h"
 #include "Trees.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <algorithm>
+#include <cstring>
 #include <cwchar>
 #include <iterator>
 
 namespace trees {
   const RoHostApi* g_host;
   Settings g_settings;
+  int g_previewMonth;
 
   namespace {
     bool g_installed, g_looks;  // g_looks: the crown shader was prepared at startup
@@ -81,6 +86,19 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_settings.treeSeasons = g_settings.tints && host->SettingBool(kName, "TreeSeasons");
   g_settings.seasons = host->SettingBool(kName, "Seasons");
   g_settings.blossom = host->SettingBool(kName, "Blossom");
+  g_previewMonth = 0;
+  if (preview::Interactive()) {
+    char edited[40];
+    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_SETTING", edited, sizeof(edited));
+    if (length && length < sizeof(edited)) {
+      if (!std::strcmp(edited, "TreeSeasons")) g_previewMonth = 10;
+      else if (!std::strcmp(edited, "Seasons")) g_previewMonth = 1;
+      else if (!std::strcmp(edited, "Blossom")) {
+        g_previewMonth = 4;
+        g_settings.seasons = true;
+      }
+    }
+  }
   if (g_settings.swing <= 0.0f && !g_settings.Looks()) {
     host->Log("%s: sway and crowns off, nothing to do", kName);
     return true;

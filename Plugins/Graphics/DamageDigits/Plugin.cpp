@@ -265,6 +265,13 @@ namespace {
     }
   }
 
+  // The game's sprite atlas caches Prism digits by the addresses of their image and palette, which Rebuild bakes in
+  // place: without this it would go on drawing the previous ones. Only between frames, as for Rebuild; the game
+  // refills the atlas as sprites are drawn.
+  void DropCachedDigits() {
+    if (g_glyphsBaked && g_renderer) g_renderer->atlas.Clear();
+  }
+
   // Same strip order and blend as DrawQuad, with UVs into a shared 4x3 sheet rather than a texture per digit.
   void Submit(CTexture* texture, int index, float x, float y, float unit, float rhw, unsigned color, bool flip, int flags,
               float start = 0.f, float end = 1.f) {
@@ -475,6 +482,7 @@ namespace {
     g_custom = true;
     g_config = g_startup;
     Rebuild();
+    DropCachedDigits();
   }
   const gamecontrol::PanelControl controls[] = {
     {L"Custom digits",ControlKind::Toggle,nullptr,0,1,[](CGameMode&){return int(g_custom);},[](CGameMode&,int v){g_custom=v!=0;}},
@@ -503,11 +511,13 @@ RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int val
   }
   if (!key || !Set(g_config, key, value)) return false;
   Rebuild();
+  DropCachedDigits();
   return true;
 }
 
 // Frees the uploaded digit atlases (as the TextureCache::Clear detour does) and resets the skins and panel state.
 RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
+  DropCachedDigits();  // the plugin loaded again can get the same addresses
   for (auto& skin : skins) {
     delete skin.texture;
     skin = {};

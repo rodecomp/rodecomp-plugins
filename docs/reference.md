@@ -201,11 +201,12 @@ max = 1.0
   List = { label = "My list", description = "The archives in GRF archives below." }
   DataGrf = { label = "data.grf only", description = "Only data.grf, like the original game." }
   ```
-- `when` (optional) makes a setting apply only for some values of an enum setting of the same plugin:
-  `when = { Source = "List" }` or `when = { Mode = ["Beep", "Icon"] }`. Exactly one key, naming another enum
-  setting; every listed value must be one of its `values` (the build and the manager check this, the host the
-  shape). The manager hides the setting while the enum holds another value and shows it right after that enum, so
-  its description needs no "With X:" prefix. The plugin must ignore it then; its stored `value` is kept.
+- `when` (optional) makes a setting apply only for some values of an enum or bool setting of the same plugin:
+  `when = { Source = "List" }`, `when = { Mode = ["Beep", "Icon"] }` or `when = { ShowBar = true }`. Exactly one key,
+  naming another enum or bool setting; every listed value must be one of its values (the build and the manager check
+  this, the host the shape). The manager hides the setting while the other one holds another value and shows it right
+  after that one, so its description needs no "With X:" prefix. The plugin must ignore it then; its stored `value` is
+  kept.
 
 The build writes `build/plugins/<Name>.toml`, the same file with every range normalised to comparator sets
 (`RendererDX12 = ">=1.1.0 <2.0.0-0"`). The user sets a setting by adding `value = ...` under its `[settings.<Key>]`

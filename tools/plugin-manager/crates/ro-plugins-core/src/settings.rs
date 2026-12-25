@@ -222,12 +222,12 @@ impl Kind {
     }
 }
 
-/// `when = { <key> = "<value>" }` or `{ <key> = ["<value>", …] }`: the setting applies, and is shown, only while the
-/// enum setting `key` of the same plugin holds one of `values`.
+/// `when = { <key> = "<value>" }`, `{ <key> = ["<value>", …] }` or `{ <key> = true }`: the setting applies, and is
+/// shown, only while the enum or bool setting `key` of the same plugin holds one of `values`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Condition {
     pub key: String,
-    pub values: Vec<String>,
+    pub values: Vec<Value>,
 }
 
 impl Condition {
@@ -237,9 +237,10 @@ impl Condition {
         let (Some((key, values)), None) = (entries.next(), entries.next()) else {
             return Err("when: expected exactly one setting".to_owned());
         };
-        let values = match values.as_str() {
-            Some(value) => vec![value.to_owned()],
-            None => strings(values).map_err(|why| format!("when.{key}: {why}"))?,
+        let values = match (values.as_str(), values.as_bool()) {
+            (Some(value), _) => vec![Value::Str(value.to_owned())],
+            (_, Some(value)) => vec![Value::Bool(value)],
+            _ => strings(values).map_err(|why| format!("when.{key}: {why}"))?.into_iter().map(Value::Str).collect(),
         };
         if values.is_empty() {
             return Err(format!("when.{key}: must not be empty"));
@@ -248,7 +249,7 @@ impl Condition {
     }
 }
 
-/// Checks that each setting's `when` names another enum setting of `settings` and only values of it.
+/// Checks that each setting's `when` names another enum or bool setting of `settings` and only values of it.
 pub(crate) fn check_conditions(settings: &[Setting]) -> Result<(), String> {
     for setting in settings {
         let Some(condition) = &setting.when else { continue };
@@ -257,11 +258,17 @@ pub(crate) fn check_conditions(settings: &[Setting]) -> Result<(), String> {
             .iter()
             .find(|other| other.key == condition.key && other.key != *key)
             .ok_or_else(|| format!("settings.{key}: when: {} is not another setting", condition.key))?;
-        let Kind::Enum(choices) = &target.kind else {
-            return Err(format!("settings.{key}: when: {} is not an enum", condition.key));
+        if !matches!(target.kind, Kind::Enum(_) | Kind::Bool) {
+            return Err(format!("settings.{key}: when: {} is not an enum or a bool", condition.key));
+        }
+        let fits = |value: &Value| match (&target.kind, value) {
+            (Kind::Enum(choices), Value::Str(value)) => choices.iter().any(|choice| &choice.value == value),
+            (Kind::Bool, Value::Bool(_)) => true,
+            _ => false,
         };
-        if let Some(value) = condition.values.iter().find(|value| !choices.iter().any(|choice| &choice.value == *value)) {
-            return Err(format!("settings.{key}: when: \"{value}\" is not one of the values of {}", condition.key));
+        if let Some(value) = condition.values.iter().find(|value| !fits(value)) {
+            let value = value.to_toml().to_string();
+            return Err(format!("settings.{key}: when: {} is not one of the values of {}", value.trim(), condition.key));
         }
     }
     Ok(())
@@ -313,9 +320,7 @@ impl Setting {
     /// else while the controlling setting holds one of the listed values.
     pub fn is_shown<'a>(&self, value_of: impl Fn(&str) -> Option<&'a Value>) -> bool {
         self.when.as_ref().is_none_or(|condition| {
-            value_of(&condition.key)
-                .and_then(Value::as_str)
-                .is_some_and(|value| condition.values.iter().any(|shown| shown == value))
+            value_of(&condition.key).is_some_and(|value| condition.values.contains(value))
         })
     }
 
@@ -595,9 +600,11 @@ mod tests {
     #[test]
     fn parses_conditions() {
         let one = declared("type = \"int\"\ndefault = 1\nwhen = { Mode = \"Beep\" }").unwrap();
-        assert_eq!(one.when, Some(Condition { key: "Mode".into(), values: vec!["Beep".into()] }));
+        assert_eq!(one.when, Some(Condition { key: "Mode".into(), values: vec![Value::Str("Beep".into())] }));
         let two = declared("type = \"int\"\ndefault = 1\n[when]\nMode = [\"Beep\", \"Icon\"]").unwrap();
-        assert_eq!(two.when, Some(Condition { key: "Mode".into(), values: vec!["Beep".into(), "Icon".into()] }));
+        assert_eq!(two.when, Some(Condition { key: "Mode".into(), values: vec![Value::Str("Beep".into()), Value::Str("Icon".into())] }));
+        let on = declared("type = \"int\"\ndefault = 1\nwhen = { Bar = true }").unwrap();
+        assert_eq!(on.when, Some(Condition { key: "Bar".into(), values: vec![Value::Bool(true)] }));
         for (text, error) in [
             ("type = \"int\"\ndefault = 1\nwhen = \"Mode\"", "when: expected a table, got a string"),
             ("type = \"int\"\ndefault = 1\nwhen = {}", "when: expected exactly one setting"),
@@ -613,8 +620,13 @@ mod tests {
             ("[settings.N]\ntype = \"int\"\ndefault = 1\nwhen = { N = \"Beep\" }\n", "settings.N: when: N is not another setting"),
             (
                 "[settings.B]\ntype = \"bool\"\ndefault = true\n[settings.N]\ntype = \"int\"\ndefault = 1\nwhen = { B = \"true\" }\n",
-                "settings.N: when: B is not an enum",
+                "settings.N: when: \"true\" is not one of the values of B",
             ),
+            (
+                "[settings.I]\ntype = \"int\"\ndefault = 1\n[settings.N]\ntype = \"int\"\ndefault = 1\nwhen = { I = true }\n",
+                "settings.N: when: I is not an enum or a bool",
+            ),
+            ("[settings.N]\ntype = \"int\"\ndefault = 1\nwhen = { Mode = true }\n", "settings.N: when: true is not one of the values of Mode"),
             ("[settings.N]\ntype = \"int\"\ndefault = 1\nwhen = { Mode = \"Loud\" }\n", "settings.N: when: \"Loud\" is not one of the values of Mode"),
         ] {
             let text = format!("{MODE}{text}");
@@ -635,6 +647,9 @@ mod tests {
         let icon = Value::Str("Icon".into());
         assert!(settings[2].is_shown(|key| (key == "Mode").then_some(&icon)));
         assert!(!settings[2].is_shown(|_| None));
+        let settings = plugin("[settings.Bar]\ntype = \"bool\"\ndefault = false\n[settings.Height]\ntype = \"int\"\ndefault = 1\nwhen = { Bar = true }\n").unwrap();
+        assert!(settings[1].is_shown(|_| Some(&Value::Bool(true))));
+        assert!(!settings[1].is_shown(|_| Some(&Value::Bool(false))));
     }
 
     #[test]

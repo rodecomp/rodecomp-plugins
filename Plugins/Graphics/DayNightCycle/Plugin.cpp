@@ -1,7 +1,9 @@
 // Every client computes the same hour from UTC. RealTime follows daylight in a fixed time zone; Cycle counts
 // DayMinutes-long days from 1970-01-01. The sun's elevation sets the light, sky and shadows together.
 // In the plugin manager's preview a day passes in 24 seconds (Cycle, and Off until a setting is edited), as neither the
-// mode's own pace nor a sky left alone shows what the plugin does. The game itself never does this.
+// mode's own pace nor a sky left alone shows what the plugin does; Cycle's DayMinutes makes that day longer or shorter.
+// While the place on Earth is edited, RealTime shows a June evening in Paris, when each place has another light.
+// The game itself never does this.
 // Skylight adds weather-dependent scattering through the same GraphicsCore sky callback.
 #include "GraphicsCoreApi.h"
 #include "../../System/GameControl/GameControlApi.h"
@@ -194,19 +196,21 @@ namespace daynight {
     }
 
     // The preview's time-lapse: starts in the afternoon, so dusk and the lit night follow within seconds.
-    constexpr double kLapseSeconds = 24.0, kLapseStart = 15.0;
+    constexpr double kLapseSeconds = 24.0, kLapseStart = 16.5, kLapseDayMinutes = 120.0;
+    double g_lapseSeconds = kLapseSeconds;
+    double g_previewUtc;  // the moment RealTime shows, 0: now
     bool g_lapse;
     ULONGLONG g_lapseFrom;
 
     float LapseHour() {
-      return static_cast<float>(std::fmod(kLapseStart + (GetTickCount64() - g_lapseFrom) / 1000.0 / kLapseSeconds * 24.0, 24.0));
+      return static_cast<float>(std::fmod(kLapseStart + (GetTickCount64() - g_lapseFrom) / 1000.0 / g_lapseSeconds * 24.0, 24.0));
     }
 
     float CurrentHour() {
       if (g_lapse) return LapseHour();
       if (g_config.fixedMinutes >= 0) return g_config.fixedMinutes / 60.0f;
       const double utc = UtcSeconds();
-      if (g_config.realTime) return RealHour(utc);
+      if (g_config.realTime) return RealHour(g_previewUtc > 0.0 ? g_previewUtc : utc);
       const double day = g_config.dayMinutes * 60.0;
       return static_cast<float>(std::fmod(utc, day) / day * 24.0);
     }
@@ -290,6 +294,7 @@ namespace daynight {
       g_config.realTime = mode == 1;
       g_config.fixedMinutes = mode == 3 ? saved.minutes : -1;
       g_lapse = mode == 2;
+      g_lapseFrom = GetTickCount64();
       configured = mode != 0;
     }
     constexpr const wchar_t* presets[] = {L"Configured",L"Dawn",L"Noon",L"Sunset",L"Night",L"Custom"};
@@ -510,8 +515,17 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   // Only in its own preview: other plugins' scenes load it as a companion and keep the mode they set.
   char provider[32];
   const DWORD named = GetEnvironmentVariableA("RO_PREVIEW_PROVIDER", provider, sizeof(provider));
-  g_lapse = interactive && named && named < sizeof(provider) && !std::strcmp(provider, kName) && !g_config.realTime &&
-            g_config.fixedMinutes < 0;
+  const bool shown = interactive && named && named < sizeof(provider) && !std::strcmp(provider, kName);
+  g_lapse = shown && !g_config.realTime && g_config.fixedMinutes < 0;
+  // The square root keeps the shortest day watchable and the longest one moving.
+  g_lapseSeconds = kLapseSeconds * (g_config.dayMinutes > 0 ? std::sqrt(g_config.dayMinutes / kLapseDayMinutes) : 1.0);
+  g_previewUtc = 0.0;
+  if (shown && g_config.realTime) {
+    char edited[40];
+    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_SETTING", edited, sizeof(edited));
+    if (length && length < sizeof(edited) && (!std::strcmp(edited, "Latitude") || !std::strcmp(edited, "Longitude")))
+      g_previewUtc = DaysFromCivil(2026, 6, 21) * 86400.0 + 20.4 * 3600.0;  // just after sunset in Paris
+  }
   g_lapseFrom = GetTickCount64();
   configured |= g_lapse;
   g_start = {g_config.realTime, g_lapse, g_config.fixedMinutes, configured, saved};

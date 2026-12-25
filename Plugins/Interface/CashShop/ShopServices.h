@@ -216,12 +216,17 @@ namespace {
 }
 
 namespace {
-bool installShopServices(const RoHostApi* host) {
+// `sample`: the preview of MoveIcon shows another place while IconX and IconY are the game's own.
+bool installShopServices(const RoHostApi* host, bool sample) {
   const bool moveIcon = host->SettingBool(kName, "MoveIcon");
   const bool previewShop = host->SettingBool(kName, "PreviewInShop");
   const bool previewTrader = host->SettingBool(kName, "PreviewInTrader");
   g_iconX = static_cast<int>(host->SettingInt(kName, "IconX"));
   g_iconY = static_cast<int>(host->SettingInt(kName, "IconY"));
+  if (sample && g_iconX == -187 && g_iconY == 16) {
+    g_iconX = -400;
+    g_iconY = 180;
+  }
   g_buyLimit = static_cast<int>(host->SettingInt(kName, "BuyLimit"));
   const bool buyLimit = g_buyLimit > 0 && g_buyLimit != 100;
   return (!moveIcon ||

@@ -15,7 +15,7 @@
 ?Render@CView@@UAEXXZ 37903a80aaf08814
 ?Smooth@CView@@QAEXXZ 4034158ac26b2635
 ?Update@CView@@UAEXXZ 37b3e3e9f3122455
-# source e0f6ef84dc67a679
+# source 658f291182dcf764
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?RABMABM@?$less@X@std@@QBE_NABM0@Z 35c0aba5c941a6bf
 @ ??$Address@P8CGameMode@@AEXH@Z@ro@@YAPAXP8CGameMode@@AEXH@Z@Z 93e56a5b52f24625
@@ -151,10 +151,10 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _BenchmarkScene_FreeCameraV1 743383b3a28e63b2
+@ _BenchmarkScene_FreeCameraV1 a6accc67984e1a50
 @ _BenchmarkScene_ResetViewV1 74f89af631b0ed33
-@ _BenchmarkScene_ViewV1 b910ee44bc3f9fd4
-@ _RoPlugin_Init 6de0c34a0e10f0a1
+@ _BenchmarkScene_ViewV1 fd6726834affd2a2
+@ _RoPlugin_Init 2ced7523c4990431
 @ _RoPlugin_Shutdown a1e928dac7d269cb
 @ _fabsf 840e1bbeeb6ca6a6
 @ _fmodf 436f43de9520038b
@@ -172,6 +172,7 @@
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?BackgroundDetour@Windows@?A@@QAEXXZ a1e5e9a41603a2fc
 @ static:?BuildSpiral@?A@@YAXXZ b8ffc88b62f16881
+@ static:?DrawBar@?A@@YAXPAVUIWindow@@@Z de79ec6d054d6879
 @ static:?DrawMapNameDetour@MapInfoHook@?A@@QAEXXZ 1eec8edfc8ad2cde
 @ static:?MiniMapDetour@Mode@?A@@QAEXXZ 43552ce98a068515
 @ static:?MouseDetour@Windows@?A@@QAEHXZ a5a1f72f0e366059
@@ -180,14 +181,14 @@
 @ static:?Orbit@View@?A@@QAEXHH@Z 4dc4cba9eac34fd9
 @ static:?Read@?A@@YA_NPBDAAM@Z 4cada86337022046
 @ static:?ReadCount@?A@@YA_NPBDAAI@Z 236869572bb0ef73
-@ static:?ReadScene@?A@@YAXXZ 54cd21cb22092fea
+@ static:?ReadScene@?A@@YAXXZ 4c6e3693638e80e5
 @ static:?RenderDetour@View@?A@@QAEXXZ 7997574a5fdb338d
 @ static:?RightDragDetour@Mode@?A@@QAEXXZ 7fc23ccba6ae5446
 @ static:?SmoothDetour@View@?A@@QAEXXZ fbdfc2274f1b7c87
 @ static:?Status@?A@@YAX_N@Z ce1045627abc6dfb
 @ static:?UpdateDetour@View@?A@@QAEXXZ 11d71f5f7cd30d3c
-@ static:?WheelDetour@Mode@?A@@QAEXH@Z 1c58e793a1d6de21
-@ static:?WindowsDetour@Windows@?A@@QAEXXZ 21133d59dfd1ca71
+@ static:?WheelDetour@Mode@?A@@QAEXH@Z 0447a36d5d107ec9
+@ static:?WindowsDetour@Windows@?A@@QAEXXZ 9952107a1487db6a
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab
 @ static:__ehhandler$??0bad_alloc@std@@QAE@ABV01@@Z 1e676d94890876ae

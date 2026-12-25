@@ -16,7 +16,7 @@
 ?RenderSegmentSprites2@CEffectPrim@@QAEXAAUmatrix@@@Z 216f41a04ffa2802
 ?ScaleByMaster@CEffectPrim@@QBEXAAM@Z 602dc0c9ad0d55c0
 ?ScaleDistance@CRenderer@@QBEMM@Z 9022ab13d91e79e0
-# source 1e826d888cf3c88b
+# source 44edfecb24fc9170
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAHAAVCGameMode@@@Z 6510bd9579a24252
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCGameMode@@H@Z 8cc806f6a0e68ae3
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAHAAVCGameMode@@@Z 256eaa733e5813a2
@@ -762,7 +762,7 @@
 @ ?ImageHeight@CTexture@@QBEIXZ dd3bc0f2a0b9cae2
 @ ?ImageWidth@CTexture@@QBEIXZ 14f7f5722e261c4a
 @ ?InstallLightmap@torchfire@@YA_NPBURoHostApi@@@Z 1767701ed6aec323
-@ ?OnHolder@torchfire@@YA_NAAVCGameMode@@IQAM@Z 411073b13d94dce9
+@ ?OnHolder@torchfire@@YA_NAAVCGameMode@@IQAM@Z 9eb4d10270ea0bac
 @ ?OutOfWall@torchfire@@YAXABVGroundGeometry@@QAM@Z e7725e243e62d34e
 @ ?PrepareTorches@torchfire@@YAXXZ 5cf4722c98d6fe5a
 @ ?ReleaseTorches@torchfire@@YAXPAUdevice@api@reshade@@@Z 1b0d5a53c294f0a4
@@ -1212,7 +1212,7 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 d681b6300b8ae674
 @ _GameControl_PageV1 0b8d49c6a9ea8e5a
-@ _PreviewSettingV1 41419830b7b97973
+@ _PreviewSettingV1 0a4aa6ba85750af2
 @ _RoPlugin_Init 7ed652fe550fbd08
 @ _RoPlugin_Shutdown efb4ca05d6769184
 @ _TorchFire_Flames 844e2fc88221957d
@@ -1484,7 +1484,7 @@
 @ static:?Corners@PrimHook@?A@torchfire@@SA_NABUSpriteQuad@@QAUCorner@3@@Z df8bab5d19fc26a9
 @ static:?DrawFlames@?A@torchfire@@YAXABURenderLayerFrame@@Uresource_view@api@reshade@@@Z 35570a3154b3392f
 @ static:?Fail@?A@torchfire@@YA_NABURenderLayerFrame@@PBD@Z be8f3eeec0d69e59
-@ static:?Find@?A@torchfire@@YAXAAVCGameMode@@ABVCWorld@@@Z 0ffc607c9cf1a461
+@ static:?Find@?A@torchfire@@YAXAAVCGameMode@@ABVCWorld@@@Z db02f6160ea161d5
 @ static:?Forget@?A@torchfire@@YAXXZ fdcb0f1bd3154764
 @ static:?HeightAt@?A@torchfire@@YA_NABVGroundGeometry@@MMAAM@Z 710a8793cb68bd1a
 @ static:?HeightAtRow@?A@torchfire@@YA_NQBM0ABUProjection@2@MAAM@Z 3564cf8eb51e83b1

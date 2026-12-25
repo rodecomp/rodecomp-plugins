@@ -1,6 +1,6 @@
 name = "Auras"
 category = "Graphics"
-version = "1.4.1"
+version = "1.4.2"
 unload = "live"
 description = "Max level aura textures, the job / level ranges that show which aura, and the costume aura effects 1325-1346."
 

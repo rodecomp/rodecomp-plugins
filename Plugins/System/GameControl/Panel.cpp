@@ -993,6 +993,13 @@ void UpdatePanel(CGameMode* game,ULONGLONG now) {
 }
 namespace {
 POINT embeddedAt;
+// Without Enabled the game has no panel. The scene shows that only while that setting is the one being edited: the
+// panel is what the plugin is about, and Enabled is off by default.
+bool PanelOff() {
+  char setting[16];
+  const DWORD length=GetEnvironmentVariableA("RO_PREVIEW_SETTING",setting,sizeof(setting));
+  return length==7 && !strcmp(setting,"Enabled") && !hostApi->SettingBool(kName,"Enabled");
+}
 // The palette where Toggle puts it over the game, without a window or the server. It shows each page in turn until
 // the user takes over.
 bool EmbeddedPalette(int viewportWidth,int viewportHeight,preview::Overlay& out) {
@@ -1004,7 +1011,7 @@ bool EmbeddedPalette(int viewportWidth,int viewportHeight,preview::Overlay& out)
   static ULONGLONG turn;
   Refresh();
   const int fit=std::min({96,96*viewportWidth/width,96*viewportHeight/height});
-  if(embeddedHidden || fit<=0) return false;
+  if(embeddedHidden || fit<=0 || PanelOff()) return false;
   if(!regular) {CreateFonts();snapshot.reserve(capacity);}
   if(fit!=shownDpi) {
     if(!dc) dc=CreateCompatibleDC(nullptr);
@@ -1043,7 +1050,7 @@ bool EmbeddedPalette(int viewportWidth,int viewportHeight,preview::Overlay& out)
 }
 bool EmbeddedInput(int index,UINT msg,WPARAM wp,int x,int y) {
   if(index<0) {
-    if(!PanelKey(msg,wp)) return false;
+    if(!PanelKey(msg,wp) || PanelOff()) return false;
     if(msg==WM_KEYDOWN && !(x&(1L<<30))) {
       embeddedTouched=true;
       if(embeddedHidden) {embeddedHidden=false;refresh=0;Redraw();} else Hide();

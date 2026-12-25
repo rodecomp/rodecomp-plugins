@@ -61,6 +61,9 @@
 #include <charconv>
 #include <windows.h>
 
+extern char s_hourlyBannerState;
+extern int s_hourlyBannerAlpha;
+
 // Launcher.cpp exports this function but Launcher.h does not declare it.
 int InitApp(HINSTANCE instance, int showCommand);
 std::pair<bool, std::string> InitializeManagers();
@@ -210,6 +213,8 @@ namespace {
   // is between modes (the replay restart path), so no plugin detour is on the stack when the host unloads it.
   bool g_switchPending;
   bool g_switchLeaving;  // the mode still has to be left (LeaveForSwitch)
+  char g_previousSetting[96];  // the focused setting before the switch
+  bool g_skipView;  // the manager's first View after a switch would undo the view the user keeps
   char g_switchPlugins[8192];
   ULONGLONG g_switchStarted;  // when the manager's Switch arrived, until the next scene is ready
   bool ReadSwitch();
@@ -242,7 +247,7 @@ namespace {
   bool HoldsCursor() { return IsDemo("ThirdPerson"); }
   // What these change happens between the game's 15.6 ms clock steps: the usual frame cap would hide it.
   bool NeedsEveryFrame() {
-    return preview::FpsCounterShown() || IsDemo("SmoothMapAnimations") || IsDemo("SmoothSprites");
+    return preview::FpsCounterShown() || IsDemo("SmoothMapAnimations") || IsDemo("SmoothSprites") || IsDemo("FixCameraShakeFps");
   }
   // Ends what the click began: the plugins see the game in the background again (ForegroundWindow). The cursor is
   // freed here as well, since a hidden or closing scene runs no further frame of the plugin that clipped it.
@@ -348,15 +353,26 @@ namespace {
     g_mouse.SetY(-100);
   }
 
-  // A live edit of another setting: the demo starts over with the events that show that one. List items arrive as
-  // "<Key>.<index>".
+  // A live edit of another setting: the demo starts over with the events that show that one. A graphics demo starts over
+  // for each new value too, so that every value shows the same events. List items arrive as "<Key>.<index>".
   void FocusSetting(const char* key) {
     char name[40], current[40] = "";
     std::snprintf(name, sizeof(name), "%.*s", static_cast<int>(std::strcspn(key, ".")), key);
-    if (GetEnvironmentVariableA("RO_PREVIEW_SETTING", current, sizeof(current)) < sizeof(current) && !std::strcmp(name, current)) return;
-    SetEnvironmentVariableA("RO_PREVIEW_SETTING", name);
+    const bool same = GetEnvironmentVariableA("RO_PREVIEW_SETTING", current, sizeof(current)) < sizeof(current) && !std::strcmp(name, current);
+    if (same && !InCategory("Graphics")) return;
+    if (!same) SetEnvironmentVariableA("RO_PREVIEW_SETTING", name);
     preview::InstallGraphicsDemo(g_host);
     g_demoStart = GetTickCount64();
+  }
+
+  // The windows every map opens. A scene starts without them and its demo shows the ones its plugin changes. Hidden,
+  // not closed: the game uses some of them (the replay controls) without checking that they exist.
+  void HideDefaultWindows() {
+    g_windowMgr.ShowWindowsWithId(WID_REPLAYCONTROLWND, 0);
+    if (IsDemo("CustomUI") || IsDemo("Fonts")) return;  // these change every window
+    for (int id : {WID_BASICINFOWND, WID_SHORTCUTWND, WID_QUIKSLOTWND, WID_QUESTDISPLAY, WID_NCASH_CALLWND, WID_MENUICONWND})
+      g_windowMgr.ShowWindowsWithId(id, 0);
+    if (!InCategory("Chat") && !IsDemo("SoundSettings")) g_windowMgr.ShowWindowsWithId(WID_CHATWND, 0);
   }
 
   void PumpPreview() {
@@ -374,6 +390,7 @@ namespace {
       if (game && game->scene && game->scene->pending == 0) {
         g_loadingWorld = false;
         g_sceneReady = true;
+        HideDefaultWindows();
         // Input from here on. Created disabled: that also rejected WinMain's unconditional SetFocus(hWnd).
         EnableWindow(hWnd, TRUE);
         ShowWindow(hWnd, SW_SHOWNOACTIVATE);
@@ -406,6 +423,9 @@ namespace {
       g_nextFrame = GetTickCount64() + (IsIconic(GetAncestor(g_container, GA_ROOT)) ? 200 : NeedsEveryFrame() ? 0 : 33);
     }
     if (g_sceneReady && !g_modalImmediate) {
+      // The game's Korean age rating and play time banner appears when the PC's clock reaches a full hour. Only
+      // KoreanNotices' scene is about it.
+      if (!IsDemo("KoreanNotices")) s_hourlyBannerState = s_hourlyBannerAlpha = 0;
       const unsigned elapsed = static_cast<unsigned>(GetTickCount64() - g_demoStart);
       if (g_recording[0]) {
         RunTimeline();
@@ -471,13 +491,17 @@ namespace {
       }
     } else if (command == View) {
       // Tilt, with bit 30 for Reset view and bit 31 for the HUD.
-      if (g_sceneReady && g_resetView && (request[5] & 0x40000000)) g_resetView();
-      if (!g_sceneReady || !g_setView || !g_setView(request[3], request[4], request[5] & 0x3fffffff, (request[5] >> 31) != 0)) error = 1;
+      const bool reset = (request[5] & 0x40000000) != 0;
+      if (g_sceneReady && g_resetView && reset) g_resetView();
+      if (g_sceneReady && std::exchange(g_skipView, false) && !reset) {}
+      else if (!g_sceneReady || !g_setView || !g_setView(request[3], request[4], request[5] & 0x3fffffff, (request[5] >> 31) != 0)) error = 1;
       else g_hud = (request[5] >> 31) != 0;
     } else if (command == Shutdown) {
       ReleaseInput();
       g_modalImmediate = 1;
     } else if (command == Switch) {
+      if (GetEnvironmentVariableA("RO_PREVIEW_SETTING", g_previousSetting, sizeof(g_previousSetting)) - 1 >= sizeof(g_previousSetting) - 1)
+        g_previousSetting[0] = 0;
       if (g_host->version < 8 || !g_sceneReady || !ReadSwitch()) {
         error = 1;
         g_host->Log("%s: switch rejected, scene ready %d, last error %lu", kName, g_sceneReady, GetLastError());
@@ -572,7 +596,7 @@ namespace {
   // cursor, and closing it saves account data and opens a browser. The manager owns activation; a replay scene gets
   // the mouse over it, and the keyboard once clicked.
   LRESULT CALLBACK PreviewProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    const bool live = g_sceneReady && g_recording[0];
+    const bool live = g_sceneReady && (g_recording[0] || *g_provider);
     // Without the click, a plugin that holds the cursor would turn its view with every move over the scene.
     const bool idle = HoldsCursor() && !g_engaged;
     switch (message) {
@@ -800,7 +824,7 @@ namespace {
 
   Scenario SelectDemo() {
     if (InCategory("Camera")) return preview::CameraDemo;
-    if (InCategory("Window")) return preview::WindowDemo;
+    if (InCategory("Window") || InCategory("System")) return preview::WindowDemo;
     if (InCategory("Character")) return preview::CharacterDemo;
     if (InCategory("Interface")) return preview::InterfaceDemo;
     if (InCategory("Graphics")) return preview::GraphicsDemo;
@@ -884,7 +908,15 @@ namespace {
     g_graphicsSetting = nullptr;
     g_setView = nullptr;
     g_resetView = nullptr;
-    preview::ReleaseCameraControl();
+    // Another value of the same setting in the same scene: the scenario plays again, seen from where the user looks.
+    const auto same = [](const char* key, const char* previous) {
+      char value[96];
+      const DWORD size = GetEnvironmentVariableA(key, value, sizeof(value));
+      return size && size < sizeof(value) && !std::strcmp(value, previous);
+    };
+    g_skipView = preview::UserHasView() && same("RO_PREVIEW_PROVIDER", g_provider) && same("RO_PREVIEW_REPLAY", g_recording) &&
+                 same("RO_PREVIEW_SETTING", g_previousSetting);
+    preview::ReleaseCameraControl(g_skipView);
     RestoreStartCamera();  // after the leaving plugins put back what they had saved
     g_generated = false;
     g_nextStep = 0;
@@ -962,6 +994,8 @@ namespace {
         g_sceneReady = true;
         g_demoStart = GetTickCount64();
         if (InCategory("Interface")) preview::InterfaceLoginDemo(g_provider);
+        // LoginDemo keeps a plugin's login scene offline, so the user can use its windows.
+        if (*g_provider) EnableWindow(hWnd, TRUE);
         ShowWindow(hWnd, SW_SHOWNOACTIVATE);
         if (g_switchStarted) {
           g_host->Log("%s: switch to ready in %llu ms", kName, GetTickCount64() - g_switchStarted);
@@ -992,6 +1026,31 @@ namespace {
     case MB_ABORTRETRYIGNORE: return IDIGNORE;
     default: return IDCANCEL;
     }
+  }
+
+  // The user can click everything in a world scene: its ways out are closed, as LoginDemo closes the login screens'.
+  // The manager ends a preview through g_modalImmediate and restarts one with MM_RESTART_REPLAY.
+  decltype(&CGameMode::SendMsg) g_worldEvent;
+  struct StayInWorld : CGameMode {
+    int SendMsgDetour(int event, int a, int b, int c, int d) {
+      if (!g_modalImmediate) {
+        switch (event) {
+        case MM_QUIT:
+        case MM_QUIT_GAME:
+        case MM_RESTART:
+        case MM_EXIT_REPLAY:
+        case MM_QUIT_TO_IDENTRY:
+          g_host->Log("%s: the preview stays open (event %d)", kName, event);
+          return 0;
+        }
+      }
+      return (this->*g_worldEvent)(event, a, b, c, d);
+    }
+  };
+  decltype(&::ShellExecuteA) g_openPage;
+  HINSTANCE WINAPI OpenNoPage(HWND, LPCSTR, LPCSTR file, LPCSTR, LPCSTR, INT) {
+    g_host->Log("%s: opened no page: %s", kName, file ? file : "");
+    return reinterpret_cast<HINSTANCE>(33);  // above 32: opened
   }
 
   // Without an audio output (a monitor's speakers go away while it sleeps) WinMain shows "Audio System Init Failed" and
@@ -1095,7 +1154,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
             ro::Hook(host, &CRenderer::SetSize, &ViewportShape::SetSizeDetour, g_setSize, kName) &&
             ro::HookSystem(host, "advapi32.dll", "RegCreateKeyExA", &CreateKey, g_createKey, kName) &&
             ro::HookSystem(host, "user32.dll", "GetForegroundWindow", &ForegroundWindow, g_foreground, kName) &&
-            (!length || ro::HookVirtual<&CGameMode::Initialize>(host, &WorldPreview::InitializeDetour, g_gameInitialize, kName)) &&
+            (!length || (ro::HookVirtual<&CGameMode::Initialize>(host, &WorldPreview::InitializeDetour, g_gameInitialize, kName) &&
+                         ro::HookVirtual<&CGameMode::SendMsg>(host, &StayInWorld::SendMsgDetour, g_worldEvent, kName) &&
+                         ro::HookSystem(host, "shell32.dll", "ShellExecuteA", &OpenNoPage, g_openPage, kName))) &&
             SuppressSave(&CSession::SaveMiniPartyInfo) && SuppressSave(&UIWindowMgr::SaveShortcutItems) &&
             SuppressSave(&CSession::SaveOptionInfo) && SuppressSave(&UIWindowMgr::SaveUIRectInfo) &&
             SuppressSave(&CNavigationManager::SaveSettings) &&

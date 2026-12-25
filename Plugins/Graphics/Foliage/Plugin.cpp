@@ -51,7 +51,8 @@ namespace {
   // Under the open sky, by the map's name: fields and towns, and green open maps whose names read like rooms.
   bool Outdoors(const std::string& map) {
     if (map.empty()) return false;
-    if (map == "ro_lab_grass" || map == "ro_lab_wind" || map == "ro_lab_water" || map == "ro_lab") return true;  // outdoor preview habitats
+    if (map == "ro_lab_grass" || map == "ro_lab_wind" || map == "ro_lab_water" || map == "ro_lab" ||
+        map == "ro_lab_far" || map == "ro_lab_wood") return true;  // outdoor preview habitats
     if (map == "new_zone02") return false;  // the novice academy's hall
     if (map == "comodo") return false;      // the town lies in a cave
     static const char* const kOpenPrefixes[] = {"mjolnir_", "new_zone0"};
@@ -137,7 +138,7 @@ extern "C" {
     const bool outdoors = Outdoors(map);
     static const char* const kSand[] = {"moc_fild", "morocc", "moc_ruins", "ve_fild", "veins", "cmd_fild07"};
     static const char* const kSnow[] = {"xmas", "ice_dun", "ra_fild12"};
-    static const char* const kUnder[] = {"iz_dun", "iz_ac2", "dew_dun"};
+    static const char* const kUnder[] = {"iz_dun", "iz_ac2", "dew_dun", "ro_lab_sea"};
     static const char* const kDry[] = {"moc_pryd", "alde_dun", "c_tower", "lhz_dun", "thor_v", "mag_dun", "ice_dun",
                                        "moc_", "tha_", "kh_", "jupe"};
     static const char* const kSwamp[] = {"um_fild", "bra_fild", "bra_dun", "dew_fild", "ma_fild"};
@@ -146,7 +147,7 @@ extern "C" {
     p.underwater = StartsWithAny(map, kUnder);
     p.cave = !p.underwater && !outdoors &&
              (Has(map, "dun") || Has(map, "sew") || StartsWith(map, "anthell") || StartsWith(map, "orcsdun") ||
-              StartsWith(map, "abyss") || StartsWith(map, "bossnia_")) &&
+              StartsWith(map, "abyss") || StartsWith(map, "bossnia_") || map == "ro_lab_cave") &&
              !StartsWithAny(map, kDry);
     p.swamp = StartsWithAny(map, kSwamp);
     if (outdoors && !p.sand && !p.snow) {

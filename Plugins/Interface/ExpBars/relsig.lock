@@ -12,15 +12,15 @@
 ?GetMaxJobLevel@CSession@@QBEHH@Z 751b5c372b81ee8e
 ?IsTreeGroupThree@CSession@@QBE_NH@Z eaf03eac7c837a9c
 ?Measure@TextContext@@QAEXPBDHPAUtagSIZE@@@Z 314c744c89a98e1c
-?Paint@UIBasicInfoWnd@@UAEXXZ e1d2340439675f5c
 ?SetAlpha@CDCBitmap@@QAEXE@Z 5d2b1d992dbb1ccc
 ?SetColor@TextContext@@QAEXK@Z e45b7c81347ec533
 ?SetFont@TextContext@@QAEXHHEE@Z f88a0fb3f40ac9bc
-# source 79cf0900caf41106
+?Update@UIWindow@@UAE_NH@Z de812a3fe5e6a0bd
+# source 0fc8c7e0cf0e49e6
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CMapInfoMgr@@AEXXZ@ro@@YAPAXP8CMapInfoMgr@@AEXXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@BEHH@Z@ro@@YAPAXP8CSession@@BEHH@Z@Z 93e56a5b52f24625
-@ ??$Address@P8UIBasicInfoWnd@@AEXXZ@ro@@YAPAXP8UIBasicInfoWnd@@AEXXZ@Z 93e56a5b52f24625
+@ ??$Address@P8UIWindow@@AE_NH@Z@ro@@YAPAXP8UIWindow@@AE_NH@Z@Z 93e56a5b52f24625
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
 @ ??$_Allocate_manually_vector_aligned@U_Default_allocate_traits@std@@@std@@YAPAXI@Z bdedce37a59133e9
 @ ??$_Construct_in_place@PADABQAD@std@@YAXAAPADABQAD@Z 074ae1766f7197f8
@@ -126,7 +126,7 @@
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 696c675ed9bde601
 @ _GameControl_PageV1 426fd88062a9c7d6
-@ _RoPlugin_Init 153695076fe9f7a4
+@ _RoPlugin_Init 7a3cf3bbe2c9e84f
 @ _RoPlugin_Shutdown 037ba4ea8d070263
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vsnprintf_l 35357b6c05e7a4b6
@@ -145,7 +145,7 @@
 @ static:?<lambda_invoker_cdecl>@_Closure_wrapper__8@@CAXAAVCGameMode@@H@Z 0fe1f1d1a8fada19
 @ static:??$Hook@P8CMapInfoMgr@@AEXXZP8MapInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CMapInfoMgr@@AEXXZP8MapInfoHook@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CSession@@BEHH@ZP8SessionHook@?A@@BEHH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BEHH@ZP8SessionHook@?A@@BEHH@ZAAP82@BEHH@ZPBD@Z 3b9af102a5b8e0b1
-@ static:??$HookVirtual@$MP8UIBasicInfoWnd@@AEXXZ1??_91@$BFA@AEP8BasicInfoHook@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8BasicInfoHook@?A@@AEXXZAAP8UIBasicInfoWnd@@AEXXZPBD@Z 4e4fc3bfde44ff4e
+@ static:??$HookVirtual@$MP8UIWindow@@AE_NH@Z1??_91@$BKE@AEP8WindowHook@?A@@AE_NH@Z@ro@@YA_NPBURoHostApi@@P8WindowHook@?A@@AE_NH@ZAAP8UIWindow@@AE_NH@ZPBD@Z 1e6adc48fd3863dc
 @ static:??$_Copy_memmove@PAULimit@?A@@PAU12@@std@@YAPAULimit@?A@@PAU12@00@Z b935f3b100ac084b
 @ static:??$_Destroy_range@V?$allocator@ULimit@?A@@@std@@@std@@YAXPAULimit@?A@@QAU12@AAV?$allocator@ULimit@?A@@@0@@Z a1e928dac7d269cb
 @ static:??$_Emplace_back@ULimit@?A@@@?$_Uninitialized_backout_al@V?$allocator@ULimit@?A@@@std@@@std@@QAEX$$QAULimit@?A@@@Z 3d44e2911bd31f61
@@ -190,7 +190,7 @@
 @ static:?Argb@?A@@YAI_J@Z 329109e4bcd26353
 @ static:?BuildPanel@?A@@YAXXZ 5111e30b2a35d51a
 @ static:?DrawBottomBar@?A@@YAXXZ f06a5d0c10e75d62
-@ static:?DrawExp@BasicInfoHook@?A@@QAEXH_J0@Z 856e25e261a1f2f3
+@ static:?DrawExp@WindowHook@?A@@QAEXH_J0@Z 856e25e261a1f2f3
 @ static:?DrawMapNameDetour@MapInfoHook@?A@@QAEXXZ dfa143592e244b59
 @ static:?DrawValue@?A@@YAXAAVTextContext@@_J1HH@Z 6f7c265a3eef378c
 @ static:?Fill@?A@@YAH_J0H@Z 30ac3d10575fbc09
@@ -198,8 +198,8 @@
 @ static:?GetMaxBaseLevelDetour@SessionHook@?A@@QBEHH@Z 43737e6111ddecce
 @ static:?GetMaxJobLevelDetour@SessionHook@?A@@QBEHH@Z f248cf86be184573
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
-@ static:?PaintDetour@BasicInfoHook@?A@@QAEXXZ 15462156c470c18b
 @ static:?ParseLimit@?A@@YA_NPBDAAULimit@1@@Z 6a1c75c72fa3b643
+@ static:?UpdateDetour@WindowHook@?A@@QAE_NH@Z 65cd7fc0c5d09c11
 @ static:?UpdateText@?A@@YAXH@Z af3f7b959c91bea2
 @ static:?_Calculate_growth@?$vector@ULimit@?A@@V?$allocator@ULimit@?A@@@std@@@std@@ABEII@Z 387132b6756d9154
 @ static:?_Change_array@?$vector@ULimit@?A@@V?$allocator@ULimit@?A@@@std@@@std@@AAEXQAULimit@?A@@II@Z 5ad9dbaed2b7c2f3

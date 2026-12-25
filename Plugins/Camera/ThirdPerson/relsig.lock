@@ -25,7 +25,7 @@
 ?Update@CMouse@@QAEXXZ b0a6a95a7a37657d
 ?Update@CView@@UAEXXZ 37b3e3e9f3122455
 ?UpdateHpGauge@CGameActor@@QAEXXZ b937e310e6d6529d
-# source 9c8e1c0971dd7352
+# source 6dbe7533de5399c1
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@PAVC3dActor@@@std@@V?$_Vector_val@U?$_Simple_types@PAVC3dActor@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@UAimBox@behind@@@std@@V?$_Vector_val@U?$_Simple_types@UAimBox@behind@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -788,7 +788,7 @@
 @ static:?InitializeCameraDetour@GameModeHook@?A@@QAEXXZ 1d7e76b9f31fafeb
 @ static:?KeyDown@?A@@YA_NH@Z 8908e752cd99ebac
 @ static:?LeftPress@?A@@YA_NAAVCGameMode@@HH_N@Z f3e03056e99f7524
-@ static:?Look@?A@@YAXAAVCMouse@@@Z 0207459c5bddbef2
+@ static:?Look@?A@@YAXAAVCMouse@@@Z 4fe51221134bd1e5
 @ static:?ModelBox@?A@@YA_NABVC3dActor@@AAUBox@behind@@@Z 4b60a3ddf0b3e86a
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Place@?A@@YAXAAVCView@@AAVCWorld@@@Z 92a1ff5432689b4c
@@ -807,7 +807,7 @@
 @ static:?SetOn@?A@@YAXAAVCGameMode@@_N@Z d3e4e1740e12a9a9
 @ static:?StopWalking@?A@@YAXPAVCGameMode@@PAVCPlayer@@PAVC3dAttr@@@Z 17c2cc612aa875ff
 @ static:?Typing@?A@@YA_NXZ 4e996ee25a62cdcc
-@ static:?UpdateDetour@MouseHook@?A@@QAEXXZ f497fae25c09d2d2
+@ static:?UpdateDetour@MouseHook@?A@@QAEXXZ 9f08611006b901f5
 @ static:?UpdateDetour@ViewHook@?A@@QAEXXZ 7e1d335d08c021a9
 @ static:?UpdateHpGaugeDetour@ActorHook@?A@@QAEXXZ 8e4eab475db907e9
 @ static:?Walk@?A@@YAXPAVCGameMode@@@Z 561ebd17c2bf4aae

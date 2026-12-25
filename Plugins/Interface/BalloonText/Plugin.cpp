@@ -5,13 +5,19 @@
 // - UITransBalloonText::UITransBalloonText (tooltip-style balloons with a frame, achievements, character info):
 //   the same three plus m_borderColor (0x5C5C5C) and m_richText (0; 1 draws ^RRGGBB colour codes, NEMO's
 //   "decoration").
-// - UINameBalloonText::UINameBalloonText (names over characters) and UIVerticalNameBalloonText: nameWidth (0, the
-//   minimum width before SetName measures the text) and monsterType (the boss/MVP icon, 0 = none).
-// - UICharInfoBalloonText (character select's info balloon) has an inlined constructor: its values are applied after
-//   UISelCharForUServerWnd::UpdateCharInfoBalloon, the only place that creates it, the first time it exists.
+// - CMode::ShowTooltip sets the mouse tooltip's colours and colour codes on every call, after the constructor: the
+//   codes are passed as configured, and white text and the shadow are recoloured after it. Text the game colours itself
+//   keeps its colour.
+// - UINameBalloonText::SetName (names over characters) sets nameWidth and monsterType (the boss/MVP icon, 0 = none)
+//   each time: the detour passes the configured icon when the game has none, and widens a narrower box after it.
+// - UIVerticalNameBalloonText::UIVerticalNameBalloonText: nameWidth.
+// - UICharInfoBalloonText (character select's info balloon) has an inlined constructor, and
+//   UISelCharForUServerWnd::UpdateCharInfoBalloon sets its colours on every call: its values are applied after each.
+//   Its Paint draws neither the frame nor colour codes, so the detour adds the frame and draws the text with its codes.
 // - Name balloon font: g_nameBalloonFontHeight (13 on Korea/Indonesia, else 12) and g_serviceFlag06 (bold, same
 //   service types) are set by InitializeServiceStrings; they are overwritten after it.
-// A colour is "RRGGBB" text; empty keeps the game's. A number 0 keeps the game's (or -1 for the icon type).
+// A colour is "RRGGBB" text, kept as the 0xBBGGRR the game draws with; empty keeps the game's. A number 0 keeps the
+// game's (or -1 for the icon type).
 // Loaded into a running game, the name font changes at once and balloons as they are created; unloading puts the game's
 // name font back. A balloon belongs to its mode or window, so none outlives the scene it was made for.
 #include "RoPlugin.h"
@@ -59,7 +65,7 @@ namespace {
   int g_startFontHeight;  // after InitializeServiceStrings and the overrides
   bool g_startBold;
 
-  // "RRGGBB" (optional '#') as 0xRRGGBB, -1 for empty or invalid.
+  // "RRGGBB" (optional '#') as 0xBBGGRR, -1 for empty or invalid.
   long long ParseColor(const char* text) {
     if (text == nullptr) {
       return -1;
@@ -72,7 +78,7 @@ namespace {
     }
     char* end = nullptr;
     const unsigned long value = std::strtoul(text, &end, 16);
-    return *end == '\0' ? static_cast<long long>(value) : -1;
+    return *end == '\0' ? static_cast<long long>(RGB(value >> 16 & 0xFF, value >> 8 & 0xFF, value & 0xFF)) : -1;
   }
 
   void ApplyBase(UIBalloonText* balloon, const Look& look) {
@@ -103,9 +109,11 @@ namespace {
 
   UIBalloonText* (UIBalloonText::*g_balloonCtor)();
   UITransBalloonText* (UITransBalloonText::*g_transCtor)();
-  UINameBalloonText* (UINameBalloonText::*g_nameCtor)();
+  void (UINameBalloonText::*g_setName)(const CActorNameCard&, bool, unsigned char);
+  decltype(&CMode::ShowTooltip) g_showTooltip;
   UIVerticalNameBalloonText* (UIVerticalNameBalloonText::*g_verticalCtor)();
   void (UISelCharForUServerWnd::*g_updateCharInfo)(int, int, std::uint32_t);
+  void (UICharInfoBalloonText::*g_paintCharInfo)();
   decltype(&InitializeServiceStrings) g_initializeServiceStrings;
 
   struct BalloonHook : UIBalloonText {
@@ -124,16 +132,38 @@ namespace {
     }
   };
 
+  struct TooltipHook : CMode {
+    void ShowTooltipDetour(const char* value, int x, int y, std::uint32_t color, unsigned char richText, unsigned char convert) {
+      if (g_trans.richText >= 0) {
+        richText = static_cast<unsigned char>(g_trans.richText);
+      }
+      (this->*g_showTooltip)(value, x, y, color, richText, convert);
+      if (this->tooltip == nullptr) {
+        return;
+      }
+      const long long text = g_trans.text >= 0 ? g_trans.text : g_base.text;
+      const long long shadow = g_trans.shadow >= 0 ? g_trans.shadow : g_base.shadow;
+      if (text >= 0 && (color & 0xFFFFFF) == 0xFFFFFF) {
+        this->tooltip->m_textColor = static_cast<std::uint32_t>(text);
+      }
+      if (shadow >= 0) {
+        this->tooltip->m_outlineColor = static_cast<std::uint32_t>(shadow);
+      }
+    }
+  };
+
   struct NameHook : UINameBalloonText {
-    UINameBalloonText* CtorDetour() {
-      UINameBalloonText* self = (this->*g_nameCtor)();
-      if (g_nameWidth > 0) {
-        self->nameWidth = g_nameWidth;
+    void SetNameDetour(const CActorNameCard& card, bool stripHash, unsigned char type) {
+      if (type == MONSTER_BALLOON_NO_ICON && g_iconType > 0) {
+        type = static_cast<unsigned char>(g_iconType);
       }
-      if (g_iconType >= 0) {
-        self->monsterType = static_cast<unsigned char>(g_iconType);
+      (this->*g_setName)(card, stripHash, type);
+      if (this->nameWidth < g_nameWidth) {
+        const int added = g_nameWidth - this->nameWidth;
+        this->nameWidth = g_nameWidth;
+        this->Resize(this->geometry.width + added, this->geometry.height);
+        this->Invalidate();
       }
-      return self;
     }
   };
 
@@ -149,10 +179,32 @@ namespace {
 
   struct SelCharHook : UISelCharForUServerWnd {
     void UpdateCharInfoBalloonDetour(int x, int y, std::uint32_t color) {
-      const bool created = this->characterInfoBalloon == nullptr;
       (this->*g_updateCharInfo)(x, y, color);
-      if (created && this->characterInfoBalloon != nullptr) {
+      if (this->characterInfoBalloon != nullptr) {
         ApplyTrans(this->characterInfoBalloon, g_charInfo);
+      }
+    }
+  };
+
+  struct CharInfoHook : UICharInfoBalloonText {
+    void PaintDetour() {
+      if (this->m_richText == 0) {
+        (this->*g_paintCharInfo)();
+      } else {
+        // The original's two columns, with DrawColoredText in place of DrawShadowedText.
+        this->ClearSurface(0xFFFF00FF);
+        int y = 6;
+        for (std::size_t i = 0; i < this->m_lines.size(); ++i) {
+          const char* line = this->m_lines[i].c_str();
+          std::uint32_t color = this->m_textColor;
+          this->DrawColoredText(i & 1 ? 50 : 6, y, line, 0, color, 0, this->m_fontHeight, true);
+          if (i & 1) {
+            y += this->TextHeight(line, 0, 0, this->m_fontHeight, 0, 0) + 4;
+          }
+        }
+      }
+      if (g_charInfo.border >= 0) {
+        this->DrawRoundedOutline(0, 0, this->geometry.width, this->geometry.height, this->m_borderColor);
       }
     }
   };
@@ -244,7 +296,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   const bool base = Changes(g_base);
   const bool trans = Changes(g_trans);
   const bool charInfo = Changes(g_charInfo);
-  const bool name = g_nameWidth > 0 || g_iconType >= 0;
+  const bool name = g_nameWidth > 0 || g_iconType > 0;
+  const bool tooltip = g_base.text >= 0 || g_base.shadow >= 0 || g_trans.text >= 0 || g_trans.shadow >= 0 || g_trans.richText >= 0;
   const bool vertical = g_verticalNameWidth > 0;
   const bool font = g_nameFontSize > 0 || g_nameBold >= 0;
   if (!base && !trans && !charInfo && !name && !vertical && !font) {
@@ -254,12 +307,14 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   const bool hooked =
          (!base || ro::HookNamed(host, "??0UIBalloonText@@QAE@XZ", &BalloonHook::CtorDetour, g_balloonCtor, kName)) &&
          (!trans || ro::HookNamed(host, "??0UITransBalloonText@@QAE@XZ", &TransHook::CtorDetour, g_transCtor, kName)) &&
-         (!name || ro::HookNamed(host, "??0UINameBalloonText@@QAE@XZ", &NameHook::CtorDetour, g_nameCtor, kName)) &&
+         (!tooltip || ro::Hook(host, &CMode::ShowTooltip, &TooltipHook::ShowTooltipDetour, g_showTooltip, kName)) &&
+         (!name || ro::HookVirtual<&UINameBalloonText::SetName>(host, &NameHook::SetNameDetour, g_setName, kName)) &&
          (!vertical ||
           ro::HookNamed(host, "??0UIVerticalNameBalloonText@@QAE@XZ", &VerticalHook::CtorDetour, g_verticalCtor, kName)) &&
          (!charInfo ||
-          ro::Hook(host, &UISelCharForUServerWnd::UpdateCharInfoBalloon, &SelCharHook::UpdateCharInfoBalloonDetour, g_updateCharInfo,
-                   kName)) &&
+          (ro::Hook(host, &UISelCharForUServerWnd::UpdateCharInfoBalloon, &SelCharHook::UpdateCharInfoBalloonDetour, g_updateCharInfo,
+                    kName) &&
+           ro::HookVirtual<&UICharInfoBalloonText::Paint>(host, &CharInfoHook::PaintDetour, g_paintCharInfo, kName))) &&
          (!font ||
           (g_fontHooked = ro::Hook(host, &InitializeServiceStrings, &InitializeServiceStringsDetour, g_initializeServiceStrings, kName)));
   if (hooked && g_fontHooked && hWnd) {  // the game is running: its service strings are set

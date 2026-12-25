@@ -7,8 +7,9 @@
 //   nonsense position. The function is hooked with a copy without that loop that never calls the original (NEMO's jnz -> jmp), so brackets wrap
 //   like any other text.
 // - TetraVortexBlack: CRagEffect::TetraVortexPillar (kind 4) gives its frame-fade primitive the eight
-//   effect\tv-1..8.bmp textures; NEMO empties those names, which leaves the effect without them, as the black
-//   screen comes from those images. After the original, the primitive's texture count is set to 0.
+//   effect\tv-1..8.bmp textures; NEMO empties those names, as the black screen comes from those images. After the
+//   original, the primitive's only slot is ended, so nothing of it is drawn (without textures it would be a plain
+//   coloured rectangle).
 // - ActDelay: a .act's frame delay comes from CActRes as a float per action; NEMO FixActDelay drops one skipped
 //   comparison in old clients' CRenderObject::UpdateMotion. In this client the comparison is gone (the pattern is
 //   not found), so nothing is needed.
@@ -133,14 +134,14 @@ namespace {
   struct RagEffectHook : CRagEffect {
     void TetraVortexPillarDetour(char kind) {
       (this->*g_tetraVortexPillar)(kind);
-      if (kind == 4 && this->lastPrim != nullptr && this->lastPrim->state.totalTexture == 8) {
-        this->lastPrim->state.totalTexture = 0;
+      if (kind == 4 && this->lastPrim != nullptr) {
+        this->lastPrim->state.slots[0].life = 0;
       }
     }
   };
 }
 
-// Only the hooks, which the host removes; a Tetra Vortex effect already playing keeps its emptied texture count.
+// Only the hooks, which the host removes; a Tetra Vortex effect already playing stays without its images.
 RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {

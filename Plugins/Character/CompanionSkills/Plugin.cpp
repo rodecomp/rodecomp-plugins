@@ -3,6 +3,8 @@
 // - HomunSkills: CSession::IsHomunculusSkill (8000..8060) returns IsHomunSkill(id);
 // - MercenarySkills: CSession::IsMercenarySkill (8200..8241, 8400..8457) returns IsMercenarySkill(id);
 // - PlayerSkills: IsSupportSkill (the switch WARP's CustomPlayerSkills replaces) returns IsPlayerSkill(id) ~= 0.
+// CSession::LookupSkill and SkillLevel (the shortcut bar, dragging a skill) hold inlined copies of the first two checks:
+// with either setting they are reimplemented on the hooked functions.
 // A Lua function that is not defined leaves the client's own check, so a missing SkillType file changes nothing
 // (LuaScript::Call would show an error box for an undefined function).
 extern "C" {
@@ -13,6 +15,7 @@ extern "C" {
 #include "LuaFilesApi.h"
 
 #include "Client/Session/Session.h"
+#include "Contents/Skills/SkillId.h"
 #include "Contents/Skills/SkillInfo.h"
 #include "Script/LuaScript.h"
 
@@ -22,6 +25,8 @@ namespace {
   int (CSession::*g_isHomunculusSkill)(unsigned) const;
   int (CSession::*g_isMercenarySkill)(unsigned) const;
   bool (*g_isSupportSkill)(int);
+  CSkillInfo (CSession::*g_lookupSkill)(std::uint32_t);
+  int (CSession::*g_skillLevel)(int) const;
 
   // Lua's `function(id)` answer, or -1 when the function is not defined.
   int Ask(const char* function, unsigned id) {
@@ -49,6 +54,29 @@ namespace {
     int IsMercenarySkill(unsigned id) const {
       const int result = Ask("IsMercenarySkill", id);
       return result < 0 ? (this->*g_isMercenarySkill)(id) : result != 0;
+    }
+
+    CSkillInfo LookupSkill(std::uint32_t id) {
+      if (g_session.IsHomunculusSkill(id)) {
+        return g_session.LookupHomunSkill(id);
+      }
+      if (g_session.IsMercenarySkill(id)) {
+        return g_session.LookupMercSkill(id);
+      }
+      if (id >= GD_APPROVAL && id < GD_LAST) {
+        return g_session.LookupAdditionalSkill(id);
+      }
+      return g_session.m_skillBundle.Lookup(id);
+    }
+
+    int SkillLevel(int id) const {
+      if (g_session.IsHomunculusSkill(id)) {
+        return g_session.HomunSkillLevel(id);
+      }
+      if (g_session.IsMercenarySkill(id)) {
+        return g_session.MercSkillLevel(id);
+      }
+      return g_session.UseLevel(id);
     }
   };
 
@@ -82,6 +110,10 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   }
   if (mercenary) {
     ok = ok && ro::Hook(host, &CSession::IsMercenarySkill, &SessionHook::IsMercenarySkill, g_isMercenarySkill, kName);
+  }
+  if (homun || mercenary) {
+    ok = ok && ro::Hook(host, &CSession::LookupSkill, &SessionHook::LookupSkill, g_lookupSkill, kName) &&
+         ro::Hook(host, &CSession::SkillLevel, &SessionHook::SkillLevel, g_skillLevel, kName);
   }
   if (player) {
     ok = ok && ro::Hook(host, &IsSupportSkill, &IsSupportSkillDetour, g_isSupportSkill, kName);

@@ -12,6 +12,7 @@
 #include "Resource/ResourceMgr.h"
 #include "UI/Window/UIWindowMgr.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <cstdint>
 #include <cwchar>
@@ -45,6 +46,8 @@ namespace {
     }
 
     std::uint32_t FadeOutDetour(int showLogo) {
+      // The manager's preview changes scenes at once (PreviewScene's hook, behind this one) and shows the fade in the scene.
+      if (preview::Interactive()) return (this->*g_fadeOut)(showLogo);
       g_soundMgr->FadeOut();
       g_modeFadeTick = timeGetTime();
       if (g_delay == 0) {

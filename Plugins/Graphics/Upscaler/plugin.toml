@@ -1,12 +1,12 @@
 name = "Upscaler"
 category = "Graphics"
-version = "1.2.0"
+version = "1.2.1"
 unload = "live"
 description = "Improves enlarged sprites and scenery in DirectX 12. Change either setting while playing with GameControl."
 
 [[preview]]
 type = "live"
-scene = "town"
+scene = "village"
 
 [dependencies]
 RendererDX12 = "^5.7.0"

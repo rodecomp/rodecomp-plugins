@@ -46,17 +46,7 @@ namespace {
     void Limit() {
       int width = this->GetOptionInteger("WIDTH", g_minWidth);
       int height = this->GetOptionInteger("HEIGHT", g_minHeight);
-      if (static_cast<unsigned>(height) < static_cast<unsigned>(g_minHeight - kHeightMargin) ||
-          (g_checkWidth && width < g_minWidth)) {
-        width = g_minWidth;
-        height = g_minHeight;
-      }
-      if (g_maxWidth > 0 && width > g_maxWidth) {
-        width = g_maxWidth;
-      }
-      if (g_maxHeight > 0 && height > g_maxHeight) {
-        height = g_maxHeight;
-      }
+      MinResolution_Limit(&width, &height);
       g_gameWidth = g_configuredScreenWidth;
       g_gameHeight = g_configuredScreenHeight;
       g_configuredScreenWidth = g_limitedWidth = width;
@@ -71,6 +61,20 @@ MINRESOLUTION_API int MinResolution_SmallestHeight() {
 
 MINRESOLUTION_API int MinResolution_MinWidth() {
   return g_minWidth;
+}
+
+MINRESOLUTION_API void MinResolution_Limit(int* width, int* height) {
+  if (static_cast<unsigned>(*height) < static_cast<unsigned>(g_minHeight - kHeightMargin) ||
+      (g_checkWidth && *width < g_minWidth)) {
+    *width = g_minWidth;
+    *height = g_minHeight;
+  }
+  if (g_maxWidth > 0 && *width > g_maxWidth) {
+    *width = g_maxWidth;
+  }
+  if (g_maxHeight > 0 && *height > g_maxHeight) {
+    *height = g_maxHeight;
+  }
 }
 
 RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {

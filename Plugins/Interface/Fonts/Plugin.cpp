@@ -8,8 +8,10 @@
 // _setmbcp(949) before counting double-byte characters (replaced with the same count under the chosen codepage;
 // _setmbcp(65001) is not a valid multibyte codepage, so 65001 leaves the 949 call as it is, as WARP does).
 // TextLanguage: InitializeLanguage runs with g_serviceType set to the chosen language's service type and put back
-// after, so its switch picks that branch's g_language, g_textCodePage and g_serverLanguage (the language object that
-// splits and wraps text) as WARP TextEncoding's forced switch index does. CodePage, if set, still wins for the codepage.
+//   after, so its switch picks that branch's g_language, g_textCodePage and g_serverLanguage (the language object that
+//   splits and wraps text) as WARP TextEncoding's forced switch index does. CodePage, if set, still wins for the codepage.
+//   Russia has no language of its own there: TextContext::SetFont takes its Cyrillic font by g_serviceType, so for
+//   Cyrillic the detour sets the type for that call too.
 // Italic: every system font is created italic (the same CreateFontA detour; NEMO SetDrawingFontItalic). NEMO's
 // SetDrawingFontType is Charset, ResizeFontSizeMinL is HeightMode Limits, Enable/DisableOfficialCustomFonts are
 // TrueTypeFonts, and UseAsciiOnAllLangTypes targets a langtype check this client no longer has.
@@ -32,8 +34,10 @@
 #include "RoPlugin.h"
 
 #include "Client/Application/ApplicationWindow.h"
+#include "Client/Input/InputCharset.h"
 #include "Client/Session/Session.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
+#include "Contents/Configuration/ServiceEnums.h"
 #include "Network/TextEncoding.h"
 #include "Render/Text/EmbedFont.h"
 #include "Render/Text/FontCache.h"
@@ -42,6 +46,7 @@
 #include "UI/Window/UIWindowMgr.h"
 #include "Utility/Text/LanguageCharset.h"
 #include "Utility/Text/TextTokens.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -101,7 +106,11 @@ namespace {
   std::vector<EmbeddedFont> g_skippedFonts;  // embedded fonts the game asked for
   std::vector<std::string> g_addedFonts;
   std::vector<FontEntry> g_gameFonts;  // the fonts the game had created before a live load
+  // The language before this plugin changed it, put back on unload.
   bool g_languageChanged;
+  decltype(::g_language) g_savedLanguage;
+  decltype(::g_textCodePage) g_savedCodePage;
+  decltype(::g_serverLanguage) g_savedServerLanguage;
   unsigned char g_savedInlineCharset;  // InitializeLanguage sets it for some languages only
   int g_codePage = -1; // -1: unchanged
   int g_textServiceType = -1; // -1: unchanged
@@ -185,18 +194,27 @@ namespace {
     }
   };
 
-  void InitializeLanguageHook() {
-    const int serviceType = g_serviceType;
+  // From the language the game has set.
+  void ChangeLanguage() {
     g_languageChanged = true;
+    g_savedLanguage = g_language;
+    g_savedCodePage = g_textCodePage;
+    g_savedServerLanguage = g_serverLanguage;
     g_savedInlineCharset = g_inlineCharset;
     if (g_textServiceType >= 0) {
+      const int serviceType = g_serviceType;
       g_serviceType = g_textServiceType;
+      g_originalInitializeLanguage();
+      g_serviceType = serviceType;
     }
-    g_originalInitializeLanguage();
-    g_serviceType = serviceType;
     if (g_codePage >= 0) {
       g_textCodePage = static_cast<UINT>(g_codePage);
     }
+  }
+
+  void InitializeLanguageHook() {
+    g_originalInitializeLanguage();
+    ChangeLanguage();
   }
 
   unsigned LanguageCodePageHook(std::uint16_t) {
@@ -224,7 +242,14 @@ namespace {
 
   struct TextContextHook : TextContext {
     void SetFont(int family, int height, unsigned char bold, unsigned char italic) {
-      (this->*g_originalSetFont)(family, height, bold, italic);
+      if (g_textServiceType == ServiceRussia) {
+        const int serviceType = g_serviceType;
+        g_serviceType = ServiceRussia;
+        (this->*g_originalSetFont)(family, height, bold, italic);
+        g_serviceType = serviceType;
+      } else {
+        (this->*g_originalSetFont)(family, height, bold, italic);
+      }
       if (family < kFirstCustomFamily) {
         if (g_charset >= 0) {
           this->m_charset = static_cast<unsigned>(g_charset);
@@ -285,6 +310,29 @@ namespace {
     return g_originalCreateFontIndirectA(font);
   }
 
+  // The manager's preview of a mode whose own values still change nothing (their defaults): sample values show what the
+  // mode is for. Never outside a preview.
+  void SampleValues() {
+    char edited[40];
+    const DWORD size = GetEnvironmentVariableA("RO_PREVIEW_SETTING", edited, sizeof(edited));
+    if (!preview::Interactive() || !size || size >= sizeof(edited)) {
+      return;
+    }
+    if (std::strcmp(edited, "HeightMode") == 0) {
+      if (g_heightMode == HeightMode::Offset && g_heightOffset == 0) {
+        g_heightOffset = 4;
+      } else if (g_heightMode == HeightMode::Limits && g_heightMin == 10 && g_heightMax == 0) {
+        g_heightMax = 13;
+      }
+    } else if (std::strcmp(edited, "WeightMode") == 0) {
+      if (g_weightMode == WeightMode::Offset && g_weightOffset == 0) {
+        g_weightOffset = 300;
+      } else if (g_weightMode == WeightMode::Separate && g_normalWeight == FW_NORMAL && g_boldWeight == FW_BOLD) {
+        g_boldWeight = 550;
+      }
+    }
+  }
+
   template <class Mode, std::size_t N>
   Mode ParseMode(const char* text, const char* const (&names)[N]) {
     for (std::size_t index = 0; index < N; ++index) {
@@ -298,8 +346,10 @@ namespace {
 
 RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
   if (g_languageChanged) {
+    g_language = g_savedLanguage;
+    g_textCodePage = g_savedCodePage;
+    g_serverLanguage = g_savedServerLanguage;
     g_inlineCharset = g_savedInlineCharset;
-    g_originalInitializeLanguage();
   }
   // The fonts created meanwhile, as FontCache's destructor frees them.
   for (const FontEntry& entry : g_fontCache.m_fonts) {
@@ -340,6 +390,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_weightOffset = static_cast<int>(host->SettingInt(kName, "WeightOffset"));
   g_normalWeight = static_cast<int>(host->SettingInt(kName, "NormalWeight"));
   g_boldWeight = static_cast<int>(host->SettingInt(kName, "BoldWeight"));
+
+  SampleValues();
 
   const char* charset = host->SettingString(kName, "Charset");
   for (const Charset& entry : kCharsets) {
@@ -388,7 +440,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   const bool trueTypeFonts = host->SettingBool(kName, "TrueTypeFonts");
   const bool customFontsCharset = trueTypeFonts || host->SettingBool(kName, "CustomFontsCharset");
   g_customFontsCharset = customFontsCharset;
-  if ((customFontsCharset || g_charset >= 0) &&
+  if ((customFontsCharset || g_charset >= 0 || g_textServiceType == ServiceRussia) &&
       !ro::Hook(host, &TextContext::SetFont, &TextContextHook::SetFont, g_originalSetFont, kName)) {
     return false;
   }
@@ -401,7 +453,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
 
   if (hWnd) {  // the game is running: its language is set and it has created fonts
     if (g_textServiceType >= 0 || g_codePage >= 0) {
-      InitializeLanguageHook();
+      ChangeLanguage();
     }
     if (trueTypeFonts) {
       AddTrueTypeFonts();

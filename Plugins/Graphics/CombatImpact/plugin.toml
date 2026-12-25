@@ -1,12 +1,12 @@
 name = "CombatImpact"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Adds sparks and ripples to hits and shimmering air around spells. All effects are on by default."
 
 [[preview]]
 type = "live"
-scene = "combat"
+scene = "sparring"
 
 [dependencies]
 RenderLayer = "^0.8.12"

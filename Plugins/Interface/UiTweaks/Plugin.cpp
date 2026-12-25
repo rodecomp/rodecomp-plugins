@@ -3,7 +3,8 @@
 //   After the original Paint the detour recomputes m_tax with the setting, which the send checks read, and redraws the
 //   tax box and the zeny field colour over the original's.
 // - GuildExpLimit: UIGuildPositionManageWnd::SendMsg clamps a position's tax (exp donation) to 0..50; the detour handles
-//   that edit (UM_COMMAND, ID_PAYRATE_EDIT) with the setting as limit, then runs the original's common tail.
+//   that edit (UM_COMMAND, ID_PAYRATE_EDIT) with the setting as limit, then runs the original's common tail. OnCreate
+//   makes the fields two digits long; a limit of 100 needs three.
 // - AgencyLevelRange: the adventurer agency windows fill their level boxes with level-5..level+5. UIRegisterPartyWnd
 //   (OnCreate, NormalizeLevels) and UIAdvenPartyBoardWnd (OnCreate, then reset and search in SendMsg; ResetSearch and
 //   Search are inlined) get the setting's offsets instead.
@@ -139,8 +140,15 @@ namespace {
 
   // ---- GuildExpLimit ----
   int (UIGuildPositionManageWnd::*g_guildSendMsg)(UIWindow*, int, std::intptr_t, std::intptr_t, std::intptr_t, std::intptr_t);
+  void (UIGuildPositionManageWnd::*g_guildOnCreate)(int, int);
 
   struct GuildPositionHook : UIGuildPositionManageWnd {
+    void OnCreateDetour(int width, int height) {
+      (this->*g_guildOnCreate)(width, height);
+      for (UIEditCtrl* edit : this->taxEdits) {
+        if (edit) edit->maximum = 3;
+      }
+    }
     int SendMsgDetour(UIWindow* sender, int message, std::intptr_t a1, std::intptr_t a2, std::intptr_t a3, std::intptr_t a4) {
       if (message != UM_COMMAND || a1 != ID_PAYRATE_EDIT) {
         return (this->*g_guildSendMsg)(sender, message, a1, a2, a3, a4);
@@ -398,6 +406,27 @@ namespace {
   };
 
   struct ShopHook : UIMerchantShopMakeWnd {
+    // The focused edit reads its text back from the input buffer, which only SetText changes.
+    static void SetPrice(UIEditCtrl* edit, const char* text) {
+      if (g_windowMgr.GetHoverWindow() != edit) {
+        edit->text = text;
+        return;
+      }
+      edit->SetText(text);
+      edit->SetCursor(edit->Length());
+    }
+
+    // OnProcess has work only when another edit got the focus or the focused price changed length.
+    bool PriceChanged() {
+      int focused = -1;
+      for (int index = 0; index < this->slotCount && index < 13; ++index) {
+        if (this->priceEdits[index] == g_windowMgr.GetHoverWindow()) {
+          focused = index;
+          break;
+        }
+      }
+      return focused != this->editIndex || (focused != -1 && this->priceEdits[focused]->Length() != this->previousPriceLength);
+    }
     SwappedPrices SwapHighPrices() {
       SwappedPrices swapped;
       if (this->mode != kVendingMode) {
@@ -417,7 +446,7 @@ namespace {
         if (price > kClientVendingLimit && price <= g_vendingLimit) {
           swapped.edits[swapped.count] = edit;
           swapped.texts[swapped.count++] = edit->Text();
-          edit->text = "1000000000";
+          SetPrice(edit, "1000000000");
         }
       }
       return swapped;
@@ -426,6 +455,10 @@ namespace {
     void Restore(const SwappedPrices& swapped) {
       for (int i = 0; i < swapped.count; ++i) {
         UIEditCtrl* edit = swapped.edits[i];
+        const char* const left = edit->Text();
+        if (std::strcmp(left, "1000000000") != 0 && std::strcmp(left, "1,000,000,000") != 0) {
+          continue;  // the player refused the price: the game put 0
+        }
         char text[24] = {};
         std::strncpy(text, swapped.texts[i].c_str(), sizeof(text) - 1);
         g_session.IsNumberWithCommas(text);
@@ -434,16 +467,20 @@ namespace {
         edit->TextColor(GetRValue(colors.primary), GetGValue(colors.primary), GetBValue(colors.primary), colors.secondary);
         char grouped[32];
         FormatGroupedInteger(price, grouped, sizeof(grouped));
-        edit->text = grouped;
+        SetPrice(edit, grouped);
         if (this->previousPriceText == "1,000,000,000" || this->previousPriceText == "1000000000") {
           this->previousPriceText = grouped;
-          this->previousPriceLength = static_cast<int>(edit->text.size());
+          this->previousPriceLength = edit->Length();
         }
         edit->Invalidate();
       }
     }
 
     void OnProcessDetour() {
+      if (!this->PriceChanged()) {
+        (this->*g_shopOnProcess)();
+        return;
+      }
       const SwappedPrices swapped = this->SwapHighPrices();
       (this->*g_shopOnProcess)();
       this->Restore(swapped);
@@ -567,6 +604,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
           ro::HookVirtual<&UIRodexComposeWnd::Paint>(host, &RodexHook::PaintDetour, g_rodexPaint, kName)) &&
          (g_guildExpLimit == kClientGuildExpLimit ||
           ro::HookVirtual<&UIGuildPositionManageWnd::SendMsg>(host, &GuildPositionHook::SendMsgDetour, g_guildSendMsg, kName)) &&
+         (g_guildExpLimit < 100 ||
+          ro::HookVirtual<&UIGuildPositionManageWnd::OnCreate>(host, &GuildPositionHook::OnCreateDetour, g_guildOnCreate, kName)) &&
          (!agency ||
           (ro::HookVirtual<&UIRegisterPartyWnd::OnCreate>(host, &RegisterPartyHook::OnCreateDetour, g_registerOnCreate, kName) &&
            ro::Hook(host, &UIRegisterPartyWnd::NormalizeLevels, &RegisterPartyHook::NormalizeLevelsDetour, g_normalizeLevels, kName) &&

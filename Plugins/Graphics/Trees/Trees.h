@@ -9,6 +9,8 @@
 struct RoHostApi;
 
 namespace trees {
+  // The month (1-12) the crowns show instead of the calendar's, 0: the calendar's. Only the preview sets it.
+  extern int g_previewMonth;
   constexpr const char* kName = "Trees";
   extern const RoHostApi* g_host;
 

@@ -31,7 +31,7 @@ namespace behind {
   constexpr unsigned kOrbitBackMs = 250;
   constexpr float kFaceKeep = 30.0f;
   constexpr float kCatch = 0.064f;          // the catch zone round the crosshair, a share of the screen's height
-  constexpr float kPullReach = 0.045f, kLockReach = 0.14f;
+  constexpr float kPullReach = 0.1f, kLockReach = 0.14f;  // AimPull's, wider than kCatch
   constexpr unsigned kLockLostMs = 5000;
   constexpr float kSightStep = 3.0f, kSightEnds = 4.0f, kSightMargin = 0.5f;
   constexpr float kHideShare = 0.8f, kThinWallHalf = 3.0f, kThinWallLeastHalfHigh = 8.0f;

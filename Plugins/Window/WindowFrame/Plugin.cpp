@@ -21,8 +21,11 @@
 //     restore) and maximize (SC_MAXIMIZE, a double-click on the title bar) go to their callbacks.
 // - Title: InitApp passes g_windowName as the title, so after creation a non-empty Title replaces it.
 // Restart-only: the main window's style, size and title are set when InitApp creates it at startup, and SetProcessDPIAware cannot be undone.
+// In a preview the switches also change live (PreviewSettingV1): PreviewScene creates a window like InitApp's for each picture of the frame.
 #include "RoPlugin.h"
 #include "WindowFrameApi.h"
+
+#include "../../System/PreviewScene/ProviderApi.h"
 
 #include "Client/Application/ApplicationWindow.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
@@ -40,6 +43,10 @@ namespace {
   bool g_miniTitle;
   bool g_sysMenu;
   bool g_borderless;
+  struct Switches {
+    bool miniTitle, sysMenu, borderless;
+  } g_initial;             // as the settings gave them, for a preview's Restore
+  unsigned g_previewEdit;  // counts a preview's live changes
 
   decltype(&::CreateWindowExA) g_originalCreate;
   decltype(&WindowProc) g_originalWindowProc;
@@ -233,6 +240,31 @@ WINDOWFRAME_API void WindowFrame_RemoveAll() {
   }
 }
 
+RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode*, const char* key, int value, bool reset) {
+  if (reset) {
+    g_miniTitle = g_initial.miniTitle;
+    g_sysMenu = g_initial.sysMenu;
+    g_borderless = g_initial.borderless;
+  } else if (!key || value < 0 || value > 1) {
+    return false;
+  } else if (!std::strcmp(key, "MiniTitle")) {
+    g_miniTitle = value != 0;
+  } else if (!std::strcmp(key, "SysMenu")) {
+    g_sysMenu = value != 0;
+  } else if (!std::strcmp(key, "Borderless")) {
+    g_borderless = value != 0;
+  } else {
+    return false;
+  }
+  ++g_previewEdit;
+  return true;
+}
+
+// PreviewScene takes a new picture of the frame when this changes.
+RO_PLUGIN_EXPORT unsigned WindowFrame_PreviewEdit() {
+  return g_previewEdit;
+}
+
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
@@ -242,14 +274,16 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_miniTitle = host->SettingBool(kName, "MiniTitle");
   g_sysMenu = host->SettingBool(kName, "SysMenu");
   g_borderless = host->SettingBool(kName, "Borderless");
-  if (!g_title[0] && !g_miniTitle && !g_sysMenu && !g_borderless) {
+  g_initial = {g_miniTitle, g_sysMenu, g_borderless};
+  const bool frame = g_sysMenu || preview::Interactive();
+  if (!g_title[0] && !g_miniTitle && !frame && !g_borderless) {
     host->Log("%s: Title is empty and MiniTitle, SysMenu and Borderless are off, nothing to do", kName);
     return true;
   }
   if (g_title[0]) {
     host->Log("%s: title \"%s\"", kName, g_title);
   }
-  if (g_sysMenu) {
+  if (frame) {
     g_getRenderSystemHolder = reinterpret_cast<RenderSystemHolder* (*)()>(host->Resolve("?GetRenderSystemHolder@@YAPAURenderSystemHolder@@XZ"));
     if (!g_getRenderSystemHolder) {
       host->Log("%s: no exe function named GetRenderSystemHolder", kName);
@@ -257,5 +291,5 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     }
   }
   return ro::HookSystem(host, "user32.dll", "CreateWindowExA", &CreateWindowExHook, g_originalCreate, kName) &&
-         (!g_sysMenu || ro::Hook(host, &WindowProc, &WindowProcHook, g_originalWindowProc, kName));
+         (!frame || ro::Hook(host, &WindowProc, &WindowProcHook, g_originalWindowProc, kName));
 }

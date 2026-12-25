@@ -10,16 +10,22 @@
 //   shows SecondJob instead of 4218.
 // - HairStyles / SecondHairLimit: UINewMakeCharWnd::SendMsg handles MAKECHAR_BUTTON_HAIR_STYLE itself and
 //   UIHairStyleButton::SendMsg handles UM_SETCURITEM for both races, with the limits raised. Above 23 human styles the
-//   grid pages: cells 0-22 show page*23 + cell, cell 23 shows img_hairStyle99.bmp and advances the page.
+//   grid pages: cells 0-22 show page*23 + cell, cell 23 shows img_hairStyle99.bmp and advances the page. A style without
+//   its thumbnail shows an empty cell and a missing img_hairStyle99.bmp the window's own turn arrow. A style without
+//   a readable head sprite is refused, and a sex change that loses the sprite goes back to the first style: the client
+//   would report the file and crash drawing it. The archive lists some (43 to 45) that are still encrypted at this
+//   point, so the files are opened, not only looked up.
 // - HairColourGuard / HairColours: UINewMakeCharWnd::SendMsg handles the hair colour swatches (ID_RADIOBTN, 0x1EF)
 //   itself. The guard refuses a colour whose head palette (CSession::GetHeadPalName) does not exist, and after every
 //   command resets a colour the new style/sex/race has no palette for, so Paint never loads a missing palette. Above 9
-//   colours OnCreate adds a tenth swatch (color99) that pages the nine swatches through the colours.
+//   colours OnCreate adds a tenth swatch (color99) that pages the nine swatches through the colours; without that
+//   image there is no tenth swatch, since the client crashes drawing a button that has no size.
 #include "RoPlugin.h"
 
 #include "Client/Mode/CLoginMode.h"
 #include "Client/Session/Session.h"
 #include "Contents/Tables/MessageTable.h"
+#include "File/File.h"
 #include "Render/DeviceContext/DCSurface.h"
 #include "Render/DeviceContext/DeviceContext.h"
 #include "Render/Renderer.h"
@@ -56,6 +62,7 @@ namespace {
   constexpr int kPagerStyle = 98;     // draws img_hairStyle99.bmp
   constexpr int kColoursPerPage = 9;
   constexpr const char* kArtDir = "유저인터페이스\\make_character_ver2\\";
+  constexpr const char* kNoStyle = "유저인터페이스\\make_character_ver2\\img_hairStyle_none.bmp";
   constexpr int kColourValue = 0x1EF;
 
   bool g_center;
@@ -71,6 +78,7 @@ namespace {
   bool g_styleHook;   // MAKECHAR_BUTTON_HAIR_STYLE and UM_SETCURITEM handled here
   bool g_colourHook;  // the colour swatches handled here
 
+  const RoHostApi* g_host;
   int g_hairPage;
   int g_colourPage;
   UIBmpRadioBtn* g_colourPager;
@@ -105,12 +113,16 @@ namespace {
       return this->m_style;
     }
 
-    void ShowPreview(const char* name) {
+    void ShowPreview(const char* name, const char* missing) {
       this->m_preview->Enable(1);
-      this->m_preview->SetBitmap(name, 0, 0);
+      // A button keeps its last image when the new one does not exist.
+      if (!this->m_preview->SetBitmap(name, 0, 0)) {
+        name = missing;
+        this->m_preview->SetBitmap(name, 0, 0);
+      }
       this->m_preview->SetBitmap(name, 1, 0);
       this->m_preview->SetBitmap(name, 2, 0);
-      this->m_preview->SetBitmap("유저인터페이스\\make_character_ver2\\img_hairStyle_none.bmp", 3, 0);
+      this->m_preview->SetBitmap(kNoStyle, 3, 0);
       this->InvalidateChildren();
     }
 
@@ -126,6 +138,7 @@ namespace {
         return (this->*g_buttonSendMsg)(sender, message, a, b, c, d);
       }
       char name[128] = {};
+      const char* missing = kNoStyle;
       const int cell = this->m_style;
       if (this->m_race == 0) {
         int style = cell;
@@ -135,6 +148,9 @@ namespace {
         if (style != kPagerStyle && (style >= g_hairStyles || (!StylePaging() && cell >= kStylesPerPage))) {
           this->HidePreview();
           return 0;
+        }
+        if (style == kPagerStyle) {
+          missing = "유저인터페이스\\make_character_ver2\\bt_rightTurn_normal.bmp";
         }
         sprintf_s(name, this->m_sex != 0 ? "유저인터페이스\\make_character_ver2\\img_hairStyle%02d.bmp"
                                          : "유저인터페이스\\make_character_ver2\\img_hairStyle_girl%02d.bmp",
@@ -148,7 +164,7 @@ namespace {
                                          : "유저인터페이스\\make_character_ver2\\img_hairStyle_doramBoy%02d.bmp",
                   cell + 1);
       }
-      this->ShowPreview(name);
+      this->ShowPreview(name, missing);
       return 0;
     }
   };
@@ -165,6 +181,14 @@ namespace {
       const std::string name =
           g_session.GetHeadPalName(this->m_character.head, this->m_character.job, this->m_character.sex, colour);
       return ResourceMgr::Instance().Exists(name.c_str());
+    }
+
+    bool StyleExists(int head) {
+      int drawn = head;  // the client replaces a head it has no name for
+      const std::string sprite = "sprite\\" + g_session.GetHeadSprName(this->m_character.job, this->m_character.sex, &drawn);
+      const std::string action = "sprite\\" + g_session.GetHeadActName(this->m_character.job, this->m_character.sex, &drawn);
+      CFile spriteFile, actionFile;
+      return drawn == head && spriteFile.Open(sprite.c_str(), 0, true, false) && actionFile.Open(action.c_str(), 0, true, false);
     }
 
     void RefreshSwatches() {
@@ -212,6 +236,9 @@ namespace {
       }
       const int style = human && StylePaging() ? g_hairPage * kStylesPerPage + cell : cell;
       if (human ? (style >= g_hairStyles || cell >= kStylesPerPage) : style >= g_secondHairLimit) {
+        return;
+      }
+      if (!this->StyleExists(style + 1)) {
         return;
       }
       for (int index = 0; index < kStyleCells; ++index) {
@@ -262,7 +289,15 @@ namespace {
       }
       if (g_hairColours > kColoursPerPage) {
         UIBmpRadioBtn* pager = new UIBmpRadioBtn();
-        pager->SetBitmap("유저인터페이스\\make_character_ver2\\color99_off.bmp", 0);
+        if (!pager->SetBitmap("유저인터페이스\\make_character_ver2\\color99_off.bmp", 0)) {
+          delete pager;
+          static bool reported;
+          if (!reported) {
+            g_host->Log("%s: no color99_off.bmp in the client's data, only the first %d hair colours are offered", kName, kColoursPerPage);
+          }
+          reported = true;
+          return;
+        }
         pager->SetBitmap("유저인터페이스\\make_character_ver2\\color99_over.bmp", 1);
         pager->SetBitmap("유저인터페이스\\make_character_ver2\\color99_on.bmp", 2);
         static_cast<RadioAccess*>(pager)->SetValue(kColourValue);
@@ -290,6 +325,12 @@ namespace {
       const int result = (this->*g_sendMsg)(sender, message, a, b, c, d);
       if (a == ID_SLOT && g_secondJob != kDoramJob && this->m_race == 1 && this->m_character.job == kDoramJob) {
         this->m_character.job = static_cast<short>(g_secondJob);
+        this->UpdatePreviewResources();
+      }
+      if (g_styleHook && a == MAKECHAR_BUTTON_GENDER && !this->StyleExists(this->m_character.head)) {
+        this->m_character.head = 1;
+        g_hairPage = 0;
+        this->RefreshStyles();
         this->UpdatePreviewResources();
       }
       if (g_guard && a != ID_OK && a != ID_CANCEL) {
@@ -432,6 +473,7 @@ namespace {
 RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_host = host;
   if (host->version < 6) {
     host->Log("%s: needs RoPluginHost API 6 for settings, found %u", kName, host->version);
     return false;

@@ -331,8 +331,6 @@ struct Hook : CMode {
     auto* game=g_modeMgr.GetGameMode();
     if(!game || game!=static_cast<CMode*>(this) || !game->scene || !game->scene->ground || !game->scene->terrain || !game->camera) return;
     modeldebug::Frame(*game);
-    static const bool preview = GetEnvironmentVariableW(L"RO_PREVIEW_PRIVATE_REPLAY", nullptr, 0) != 0;
-    if (preview && overlay.layer == Off) overlay = {Water, 0, 0, 6, true, game->MapName()};
     static bool held=false;
     const bool down=(GetAsyncKeyState(VK_F8)&GetAsyncKeyState(VK_CONTROL)&GetAsyncKeyState(VK_SHIFT)&0x8000)!=0;
     if(down && !held) {
@@ -411,7 +409,7 @@ struct Hook : CMode {
     auto* cmd=g_renderer->AcquireCommand();
     cmd->vertices=vertices;cmd->indices=indices;cmd->vertexCount=count*4;cmd->indexCount=count*6;
     cmd->texture=g_texMgr.Default();
-    g_renderer->noDepthCustomBlendQueue.push_back({1.f,cmd});
+    modeldebug::Draw(cmd);
   }
 };
 }

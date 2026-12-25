@@ -1,6 +1,6 @@
 name = "HideFeatures"
 category = "Interface"
-version = "2.3.0"
+version = "2.3.1"
 unload = "live"
 description = "Disables the Cash Shop and/or the Roulette: their windows are never created and their buttons and hotkey do nothing; hides the login screen's Gravity logo, age rating and ads."
 
@@ -29,5 +29,6 @@ default = true
 [settings.ShowRoulette]
 type = "bool"
 label = "Show the Roulette button"
-description = "Brings back the Roulette open button this client never creates, at the top right of the screen. Needs \"Disable the Roulette\" off, and the game option that shows the Roulette button."
+when = { Roulette = false }
+description = "Brings back the Roulette open button this client never creates, at the top right of the screen. Needs the game option that shows the Roulette button."
 default = false

@@ -1,9 +1,9 @@
 name = "DamageNumbers"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Floating damage and heal numbers show their full value instead of stopping at 999999 when the game's extended damage display is off."
 
 [[preview]]
 type = "live"
-scene = "combat"
+scene = "sparring"

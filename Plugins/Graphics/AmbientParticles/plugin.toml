@@ -1,12 +1,12 @@
 name = "AmbientParticles"
 category = "Graphics"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Glowing specks drift in the wind and change colour with the surroundings and time of day. On by default."
 
 [[preview]]
 type = "live"
-scene = "meadow"
+scene = "far"
 
 [dependencies]
 RenderLayer = "^0.8.12"

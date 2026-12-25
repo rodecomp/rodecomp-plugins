@@ -34,6 +34,9 @@ namespace torchfire {
     // The flame keeps the effect's height when the holder's top is further than this above or below it (a model
     // that is not the holder: a wall, a roof over the torch).
     constexpr float kMostRise = 30.0f;
+    // A flame that keeps the effect's height is drawn this far over the effect (CRagEffect::Torch lifts the sprite by
+    // 10; the flame's base lies 0.9 under that at the effect's full size).
+    constexpr float kFlameLift = 9.1f;
 
     struct Holder {
       float x, y, z;
@@ -92,13 +95,13 @@ namespace torchfire {
         }
         if (!best) {
           ++kept;
-          places.insert(places.end(), {p.x, p.y, p.z});
+          places.insert(places.end(), {p.x, p.y - kFlameLift, p.z});
           continue;
         }
         Holder h{(best->minimum[0] + best->maximum[0]) * 0.5f, best->minimum[1], (best->minimum[2] + best->maximum[2]) * 0.5f};
         if (!(std::fabs(h.y - p.y) <= kMostRise)) h.y = p.y;  // up is -y: the top is the box's least y
         g_map.holders.emplace(seed, h);
-        places.insert(places.end(), {h.x, h.y, h.z});
+        places.insert(places.end(), {h.x, h.y == p.y ? h.y - kFlameLift : h.y, h.z});
         ++snapped;
         farthest = std::max(farthest, bestDistance);
       }

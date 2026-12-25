@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-692650083f22
 ?GetOptionInteger@CSession@@QAEHPBDH@Z 90ac9828f0a588c5
 ?LoadOptionInfo@CSession@@QAEXXZ 311af83e68775463
-# source 054a5505cb90cd9d
+# source 55393d9b5fd1a6c9
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CSession@@AEXXZ@ro@@YAPAXP8CSession@@AEXXZ@Z 93e56a5b52f24625
 @ ??$_Allocate@$07U_Default_allocate_traits@std@@$0A@@std@@YAPAXI@Z 792ccef319c22ac1
@@ -107,6 +107,7 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
+@ _MinResolution_Limit 1869654ec4876945
 @ _MinResolution_MinWidth 181fe5fd9b1c2d90
 @ _MinResolution_SmallestHeight f0edc72b9c4f517d
 @ _RoPlugin_Init c6ac1fdb92804e5b

@@ -20,6 +20,7 @@
 #include "RoPlugin.h"
 #include "../../System/PreviewScene/ProviderApi.h"
 #include "../../System/GameControl/GameControlApi.h"
+#include <cstring>
 #include <cwchar>
 #include <iterator>
 
@@ -302,6 +303,8 @@ RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
 }
 
 RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
+  // Most of the light is baked into the ground as the map loads (Lightmap.cpp): the preview loads the scene again for it.
+  if (!reset && key && !std::strcmp(key, "Light")) return false;
   static constexpr const char* keys[] = {"Flame", "FlameBrightness", "Glow", "Light", "Flicker"};
   return torchfire::g_renderSprites && preview::Apply(keys, torchfire::controls, game, key, value, reset);
 }

@@ -118,6 +118,7 @@ namespace trees {
     }
 
     int MonthNow() {
+      if (g_previewMonth) return g_previewMonth;
       const std::time_t now = std::time(nullptr);
       std::tm t;
       return localtime_s(&t, &now) == 0 ? t.tm_mon + 1 : 1;

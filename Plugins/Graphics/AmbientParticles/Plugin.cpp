@@ -4,6 +4,7 @@
 #include "FoliageApi.h"
 #include "GraphicsCoreApi.h"
 #include "RenderLayerApi.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Contents/Camera/Camera.h"
@@ -15,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -194,8 +196,17 @@ RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) return false;
   g_host = host;
-  const auto density = host->SettingInt(kName, "Density");
-  const auto brightness = host->SettingInt(kName, "Brightness");
+  auto density = host->SettingInt(kName, "Density");
+  auto brightness = host->SettingInt(kName, "Brightness");
+  if (preview::Interactive()) {
+    // In the plugin manager's preview the setting that is not being edited is at its strongest, so the edited one reads.
+    char edited[40];
+    const DWORD length = GetEnvironmentVariableA("RO_PREVIEW_SETTING", edited, sizeof(edited));
+    if (length && length < sizeof(edited)) {
+      if (!std::strcmp(edited, "Density")) brightness = 200;
+      else if (!std::strcmp(edited, "Brightness")) density = 200;
+    }
+  }
   if (!density || !brightness) {
     host->Log("%s: particles off, nothing to do", kName);
     return true;

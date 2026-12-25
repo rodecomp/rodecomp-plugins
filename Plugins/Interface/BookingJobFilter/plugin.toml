@@ -1,6 +1,6 @@
 name = "BookingJobFilter"
 category = "Interface"
-version = "1.1.0"
+version = "1.1.1"
 unload = "live"
 description = "Blanks chosen jobs in the party booking window's job filter."
 
@@ -12,5 +12,5 @@ scene = "interface"
 type = "list"
 of = "int"
 label = "Job entries to hide"
-description = "msgstringtable IDs of the job names to blank (1629 and up, e.g. 1632 Archer, 1640 Hunter)."
+description = "msgstringtable IDs of the job names to blank (1629 and up, e.g. 1631 Archer, 1639 Hunter)."
 default = []

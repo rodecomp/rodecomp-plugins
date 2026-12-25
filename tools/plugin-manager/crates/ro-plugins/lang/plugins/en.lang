@@ -1117,7 +1117,7 @@ BerserkChat.description=Lets you chat on every channel while Berserk is active; 
 # BookingJobFilter
 BookingJobFilter.description=Blanks chosen jobs in the party booking window's job filter.
 BookingJobFilter.JobMessageIds.label=Job entries to hide
-BookingJobFilter.JobMessageIds.description=msgstringtable IDs of the job names to blank (1629 and up, e.g. 1632 Archer, 1640 Hunter).
+BookingJobFilter.JobMessageIds.description=msgstringtable IDs of the job names to blank (1629 and up, e.g. 1631 Archer, 1639 Hunter).
 
 # CaseInsensitiveSearch
 CaseInsensitiveSearch.description=Item name searches ignore upper/lower case in the storage search window and the Cash Shop.
@@ -1323,7 +1323,7 @@ HideFeatures.Roulette.description=Neither the Roulette window nor its open butto
 HideFeatures.GravityImages.label=Hide the Gravity login images
 HideFeatures.GravityImages.description=The login screen shows no Gravity logo, age-rating or advertisement image.
 HideFeatures.ShowRoulette.label=Show the Roulette button
-HideFeatures.ShowRoulette.description=Brings back the Roulette open button this client never creates, at the top right of the screen. Needs "Disable the Roulette" off, and the game option that shows the Roulette button.
+HideFeatures.ShowRoulette.description=Brings back the Roulette open button this client never creates, at the top right of the screen. Needs the game option that shows the Roulette button.
 
 # HideWindows
 HideWindows.description=Never creates chosen in-game windows: the World View map and any window by ID.
@@ -1900,7 +1900,7 @@ LiveResolution.description=Settings > Graphics: a new resolution or full screen 
 LiveResolution.DragResize.label=Resize by dragging the window edges
 LiveResolution.DragResize.description=In a window, drag an edge or corner to resize the game; "Window shape when dragging" decides whether it keeps its proportions. Needs WindowFrame's "Resizable frame with system menu".
 LiveResolution.DragShape.label=Window shape when dragging
-LiveResolution.DragShape.description=With "Resize by dragging the window edges" on: whether the window keeps its proportions. The window is never made shorter than the game accepts at its next start.
+LiveResolution.DragShape.description=Whether the window keeps its proportions. The window is never made shorter than the game accepts at its next start.
 LiveResolution.DragShape.KeepRatio.label=Keep proportions
 LiveResolution.DragShape.KeepRatio.description=Edges and corners keep the current proportions; maximize gives the largest window of them.
 LiveResolution.DragShape.Corners.label=Corners keep proportions

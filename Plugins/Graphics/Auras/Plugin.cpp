@@ -2,6 +2,7 @@
 // - AuraSprites: after CLevel99Effect::Open (which loads pikapika2.bmp for the floating sparkles and, through
 //   AddRings, its only caller, ring_blue.tga for the rings), the sparkles get effect\auraring.bmp and the rings
 //   effect\aurafloat.tga, WARP's mapping. The warp portal and other effects load the stock textures from their own code.
+//   A client without one of these files keeps the stock texture: the cache would load a transparent one instead.
 //   The Open hook is always installed (cheap, runs once per aura spawn) so the GameControl "Auras" panel can switch
 //   it; while the setting is off the detour only calls the original.
 // - AuraLimits: CGameActor::UpdateMaxLevelAura is reimplemented from the list: the first entry whose job range holds
@@ -27,6 +28,7 @@
 #include "Contents/Configuration/ServiceOptions.h"
 #include "Contents/Effects/Particles/Particle.h"
 #include "Contents/Effects/Skills/Level99Effect.h"
+#include "Resource/ResourceMgr.h"
 #include "UI/GameSettings/TalkType.h"
 #include "../../System/GameControl/GameControlApi.h"
 
@@ -59,12 +61,14 @@ namespace {
       if (!g_auraSprites) {
         return;
       }
-      for (CParticle* particle : this->sparkles) {
-        particle->SetTexture("effect\\auraring.bmp");
-      }
-      for (CParticle* particle : this->sprites) {
-        particle->SetTexture("effect\\aurafloat.tga");
-      }
+      Retexture(this->sparkles, "effect\\auraring.bmp");
+      Retexture(this->sprites, "effect\\aurafloat.tga");
+    }
+
+    template<class Particles>
+    static void Retexture(const Particles& particles, const char* name) {
+      if (!ResourceMgr::Instance().Exists(name)) return;
+      for (CParticle* particle : particles) particle->SetTexture(name);
     }
   };
 

@@ -617,7 +617,7 @@ namespace {
     return found != g_plugins.end() && found->second.state == State::Loaded ? found->second.versionText.c_str() : nullptr;
   }
 
-  constexpr const char* kHostVersion = "1.11.1";
+  constexpr const char* kHostVersion = "1.12.0";
   std::string g_started;  // header fields fixed at RoHost_Start
   std::string g_exeName;  // file name of the running exe, so tools find the game process
   std::string g_status;   // the last status.txt written
@@ -692,8 +692,8 @@ namespace {
     return array && std::all_of(array->begin(), array->end(), [](const toml::node& entry) { return entry.is_string(); });
   }
 
-  // Why a setting's `when` (exactly one setting key -> a string or a non-empty list of strings) is malformed, or
-  // empty; absent is valid. Only the manager uses it (to show the setting), so the host checks its shape alone.
+  // Why a setting's `when` (exactly one setting key -> a string, a non-empty list of strings or a bool) is malformed,
+  // or empty; absent is valid. Only the manager uses it (to show the setting), so the host checks its shape alone.
   std::string CheckWhen(const toml::node* node) {
     if (!node) {
       return {};
@@ -703,8 +703,8 @@ namespace {
       return "when must be a table with exactly one key";
     }
     const auto& [key, values] = *when->begin();
-    if (!values.is_string() && (!IsStringArray(&values) || values.as_array()->empty())) {
-      return "when." + std::string(key.str()) + " must be a string or a non-empty list of strings";
+    if (!values.is_string() && !values.is_boolean() && (!IsStringArray(&values) || values.as_array()->empty())) {
+      return "when." + std::string(key.str()) + " must be a string, a non-empty list of strings or a bool";
     }
     return {};
   }

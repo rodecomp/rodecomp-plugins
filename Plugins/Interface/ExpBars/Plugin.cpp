@@ -1,8 +1,10 @@
 // Hooks per setting:
 // - Limits: CSession::GetMaxBaseLevel and GetMaxJobLevel, whose only callers are UIBasicInfoWnd's bar layout and level
 //   text, return the first matching entry's level for the job and the original otherwise.
-// - ShowNumbers: after UIBasicInfoWnd::Paint, in the expanded non-4th-job layout, "current / required" is drawn on each
-//   experience bar line (where WARP's code adds its TextOutA), skipped when both values are 0.
+// - ShowNumbers: in the expanded non-4th-job layout, "current / required" is drawn on each experience bar line, skipped
+//   when both values are 0. The bars are child windows, which UIWindow::Update blends onto the window's surface after
+//   its Paint: text drawn in Paint, as WARP does, ends up under them. So it is drawn after Update, each time that
+//   repainted the window; a bar repainting on its own would cover the numbers, so it repaints the window too.
 // - BottomBar: after CMapInfoMgr::DrawMapName, which CGameMode::OnUpdate calls each frame right after the windows are
 //   drawn, WARP's CustomBottomExpBar is drawn: a full-width track at the bottom of the screen, the base fill growing
 //   left and the job fill growing right from its centre, nine dividers per half, and "exp (percent)" or "MAX" above
@@ -16,6 +18,7 @@
 #include "Render/Primitives/AlphaRectangle.h"
 #include "Render/Renderer.h"
 #include "Render/Text/TextContext.h"
+#include "UI/Gauges/UIBarGraph.h"
 #include "UI/Status/UIBasicInfoWnd.h"
 #include "UI/Window/UIWindowMgr.h"
 #include "../../System/GameControl/GameControlApi.h"
@@ -44,7 +47,7 @@ namespace {
 
   int (CSession::*g_getMaxBaseLevel)(int) const;
   int (CSession::*g_getMaxJobLevel)(int) const;
-  void (UIBasicInfoWnd::*g_paint)();
+  bool (UIWindow::*g_update)(int);
   void (CMapInfoMgr::*g_drawMapName)();
 
   // WARP's layout: 6 px side margins, text 70 px either side of the centre, nine dividers per half.
@@ -179,7 +182,7 @@ namespace {
     }
   };
 
-  struct BasicInfoHook : UIBasicInfoWnd {
+  struct WindowHook : UIWindow {
     void DrawExp(int y, std::int64_t current, std::int64_t required) {
       if (current == 0 && required == 0) {
         return;
@@ -189,13 +192,20 @@ namespace {
       this->DrawTextAt(86, y, text, 0, 1, 13, g_color, 0, 0);
     }
 
-    void PaintDetour() {
-      (this->*g_paint)();
-      if (!g_numbersOn || this->geometry.height != this->expandedHeight || g_session.IsTreeGroupThree(g_session.GetDisplayJob())) {
-        return;
+    bool UpdateDetour(int redraw) {
+      auto* const info = g_windowMgr.basicInfoWnd;
+      if (static_cast<UIWindow*>(this) != info || !g_numbersOn || info->geometry.height != info->expandedHeight ||
+          g_session.IsTreeGroupThree(g_session.GetDisplayJob())) {
+        return (this->*g_update)(redraw);
       }
-      this->DrawExp(this->layoutOffset + 71, g_session.m_exp, g_session.m_nextExp);
-      this->DrawExp(this->layoutOffset + 83, g_session.m_jobExp, g_session.m_nextJobExp);
+      if (info->baseExpBar->m_dirty || info->jobExpBar->m_dirty) info->m_dirty = 1;
+      const bool painted = info->m_dirty == 1;
+      const bool changed = (this->*g_update)(redraw);
+      if (painted) {
+        this->DrawExp(info->layoutOffset + 71, g_session.m_exp, g_session.m_nextExp);
+        this->DrawExp(info->layoutOffset + 83, g_session.m_jobExp, g_session.m_nextJobExp);
+      }
+      return changed;
     }
   };
 
@@ -302,7 +312,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     (g_limits.empty() ||
      (ro::Hook(host, &CSession::GetMaxBaseLevel, &SessionHook::GetMaxBaseLevelDetour, g_getMaxBaseLevel, kName) &&
       ro::Hook(host, &CSession::GetMaxJobLevel, &SessionHook::GetMaxJobLevelDetour, g_getMaxJobLevel, kName))) &&
-    (!numbers || (g_numbersHooked = ro::HookVirtual<&UIBasicInfoWnd::Paint>(host, &BasicInfoHook::PaintDetour, g_paint, kName))) &&
+    (!numbers || (g_numbersHooked = ro::HookVirtual<&UIWindow::Update>(host, &WindowHook::UpdateDetour, g_update, kName))) &&
     (!bottom || (g_bottomHooked = ro::Hook(host, &CMapInfoMgr::DrawMapName, &MapInfoHook::DrawMapNameDetour, g_drawMapName, kName)));
   if (ok) {
     BuildPanel();

@@ -304,7 +304,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_hide = host->SettingBool(kName, "HideItemBar");
   const std::int64_t highlight = host->SettingInt(kName, "HighlightColor");
   const bool color = highlight >= 0 && highlight != 0xB4FFB4;
-  g_highlight = static_cast<std::uint32_t>(highlight);
+  // The setting is 0xRRGGBB; FillRegion, which gets the palette colour, takes 0xBBGGRR.
+  g_highlight = RGB(highlight >> 16 & 0xFF, highlight >> 8 & 0xFF, highlight & 0xFF);
   const bool repeat = host->SettingBool(kName, "RepeatHeldKeys");
   if (!restore && !all && !g_hide && !color && !repeat) {
     host->Log("%s: every setting that applies here is off, nothing to do", kName);

@@ -1,12 +1,18 @@
+#include <d3d9.h>  // before RenderSystemDX9.h
+
 #include "InterfaceDemo.h"
 #include "CameraDemo.h"
 #include "Combat.h"
+#include "LocalPlay.h"
 #include "RoPlugin.h"
 #include "../../Interface/TextDrawHooks/TextDrawHooksApi.h"
 
 #include "Client/Application/ApplicationWindow.h"
+#include "Client/Input/Mouse.h"
 #include "Client/Mode/CGameMode.h"
 #include "Client/Mode/GameModeEnums.h"
+#include "Client/Mode/ModeFade.h"
+#include "Client/Mode/ModeDragState.h"
 #include "Client/Mode/ModeMessage.h"
 #include "Client/Mode/ModeMgr.h"
 #include "Client/Replay/Replay.h"
@@ -14,6 +20,7 @@
 #include "Contents/Actors/ActorEnums.h"
 #include "Contents/Actors/ActorPickNode.h"
 #include "Contents/Actors/Pc.h"
+#include "Contents/Camera/Camera.h"
 #include "Contents/CashEmotion/CashEmotionMgr.h"
 #include "Contents/CombatTypes.h"
 #include "Contents/Configuration/ServiceConfiguration.h"
@@ -23,6 +30,7 @@
 #include "Contents/Guild/GuildInfo.h"
 #include "Contents/Hotkeys/InterfaceHotkey.h"
 #include "Contents/Items/ItemType.h"
+#include "Contents/Items/NeoPackageItemMgr.h"
 #include "Contents/Jobs/JobId.h"
 #include "Contents/Map/MapInfoMgr.h"
 #include "Contents/Skills/ClientSkills.h"
@@ -32,6 +40,9 @@
 #include "Network/Connection/Connection.h"
 #include "Network/Packets/NoticeEnums.h"
 #include "Network/Packets/PacketId.h"
+#include "Network/TextEncoding.h"
+#include "Render/DX9/RenderSystemDX9.h"
+#include "Render/DeviceContext/DCSurface.h"
 #include "Render/Primitives/AlphaRectangle.h"
 #include "Render/Renderer.h"
 #include "Resource/MSGSTRINGID.h"
@@ -40,18 +51,29 @@
 extern "C" {
 #include "../ThirdParty/lua/src/lua.h"
 }
+#include "UI/Buttons/UIBitmapButton.h"
+#include "UI/Buttons/UIBmpRadioBtn.h"
 #include "UI/CashShop/UICashShopWnd.h"
 #include "UI/CashShop/UIMileageWnd.h"
 #include "UI/Edit/UIEditCtrl.h"
 #include "UI/Edit/UIEditCtrl_Currency.h"
+#include "UI/Dialogs/UIChooseWnd.h"
+#include "UI/Dialogs/UISayDialogWnd.h"
 #include "UI/Emotion/UIEmotionWnd.h"
+#include "UI/Events/UIRoulletteWnd.h"
 #include "UI/GameSettings/GameSettingsUI.h"
 #include "UI/GameSettings/UIHotKeyWnd.h"
+#include "UI/Gauges/UIBarGraph.h"
 #include "UI/Guild/UIGuildHelperWnd.h"
 #include "UI/Guild/UIGuildWnd.h"
+#include "Contents/Messenger/MessengerMember.h"
+#include "Script/LuaInstance.h"
+#include "UI/Items/UIEquipmentPropertiesWnd.h"
 #include "UI/Items/UIItemStoreFindWnd.h"
 #include "UI/Items/UIItemStoreWnd.h"
+#include "UI/Items/UIItemWnd.h"
 #include "UI/Lists/UIComboBoxDefWnd.h"
+#include "UI/Lists/UITabControl.h"
 #include "UI/Login/UIChangeNameWnd.h"
 #include "UI/Login/UILoginWnd.h"
 #include "UI/Login/UISelCharForUServerWnd.h"
@@ -59,16 +81,23 @@ extern "C" {
 #include "UI/Rodex/UIRodexComposeWnd.h"
 #include "UI/Shop/UIBartermarketWnd.h"
 #include "UI/Shop/UIMerchantShopMakeWnd.h"
+#include "UI/Shortcuts/UIShortCutWnd.h"
 #include "UI/Status/UIBasicInfoWnd.h"
+#include "UI/Status/UIStatusWnd.h"
 #include "UI/Text/UIBroadcastBalloon.h"
 #include "UI/Text/UINameBalloonText.h"
+#include "UI/Text/UITagTextViewer.h"
+#include "UI/Text/ColoredText.h"
+#include "UI/Text/UITransBalloonText.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
 
 #include <algorithm>
 #include <climits>
 #include <cstring>
+#include <set>
 #include <windows.h>
+#include <timeapi.h>
 
 extern std::uint32_t g_playTimeNoticeHours;
 extern char s_hourlyBannerState;
@@ -84,14 +113,97 @@ namespace {
   int Width() { return g_renderer->viewport.width; }
   int Height() { return g_renderer->viewport.height; }
 
-  void Center(UIWindow* window, int offset = 0) {
+  void Center(UIWindow* window, int offset = 0, int down = 0) {
     if (!window) return;
     window->Move((std::max)(0, (Width() - window->geometry.width) / 2 + offset),
-                 (std::max)(0, (Height() - window->geometry.height) / 2));
+                 (std::max)(0, (Height() - window->geometry.height) / 2 + down));
   }
 
-  void Message(const char* title, const char* text) {
+  // Puts the window's point (x, y) in the middle of the scene: a close view of one part of a large window.
+  void Focus(UIWindow* window, int x, int y) {
+    if (window) window->Move(Width() / 2 - x, Height() / 2 - y);
+  }
+
+  void Message(const char* title, const char* text, int offset = 0, int down = 0) {
     g_windowMgr.AddMessageBox(text, 0, true, 0, 0, title, 340, 130, nullptr, false);
+    Center(g_windowMgr.rendered.back(), offset, down);
+  }
+
+  // The game's windows and texts have fixed pixel sizes, small on the preview's surface. A scene about one of them is
+  // rendered at a smaller resolution, which the renderer stretches over the same window: the game's own drawing, seen
+  // closer. The mouse is already converted from the window's size to the viewport's (Plugin.cpp).
+  const RoHostApi* log;
+  RenderSystemHolder* (*renderHolder)();
+  int nativeWidth, nativeHeight;  // while a close view is on, else 0
+
+  bool ResizeDevice(CRenderSystemBase& system, int width, int height) {
+    const int backend = system.Backend();
+    if (backend == RENDER_BACKEND_DX7) return false;
+    if (backend != RENDER_BACKEND_DX9) {
+      using Resize = long (*)(CRenderSystemBase*, unsigned, unsigned, bool);
+      const HMODULE core = GetModuleHandleA("RendererCore.dll");
+      const auto resize = core ? reinterpret_cast<Resize>(GetProcAddress(core, "RendererCore_Resize")) : nullptr;
+      return resize && SUCCEEDED(resize(&system, width, height, system.IsWindowed()));
+    }
+    // As LiveResolution: the back buffer's reference goes first, and the reset's render states are the game's again.
+    DeviceOwnerDX9& owner = static_cast<CRenderSystemDX9&>(system).Device();
+    if (!owner.device || !owner.presentation.Windowed) return false;
+    D3DPRESENT_PARAMETERS presentation = owner.presentation;
+    presentation.BackBufferWidth = width;
+    presentation.BackBufferHeight = height;
+    if (owner.backBuffer) {
+      owner.backBuffer->Release();
+      owner.backBuffer = nullptr;
+    }
+    const bool resized = SUCCEEDED(owner.device->ResetEx(&presentation, nullptr));
+    if (resized) owner.presentation = presentation;
+    else owner.device->ResetEx(&owner.presentation, nullptr);
+    owner.lastPresent = D3D_OK;
+    owner.AcquireBackBuffer();
+    owner.state.Initialize(owner.device);
+    owner.SetInitialStates();
+    owner.UpdateMipmapFiltering();
+    return resized;
+  }
+
+  // Shows an area of at least width x height game pixels over the whole preview; 0 x 0 for the preview's own size.
+  void CloseView(int width, int height) {
+    auto* holder = renderHolder ? renderHolder() : nullptr;
+    if (!g_renderer || !holder || !holder->system || (!width && !nativeWidth)) return;
+    const int fullWidth = nativeWidth ? nativeWidth : Width(), fullHeight = nativeWidth ? nativeHeight : Height();
+    const double scale = width ? std::clamp((std::min)(double(fullWidth) / width, double(fullHeight) / height), 1.0, 3.0) : 1.0;
+    const int targetWidth = static_cast<int>(fullWidth / scale), targetHeight = static_cast<int>(fullHeight / scale);
+    if (targetWidth != Width() || targetHeight != Height()) {
+      if (!ResizeDevice(*holder->system, targetWidth, targetHeight)) {
+        log->Log("%s: the renderer kept %d x %d, no close view of %d x %d", kOwner, Width(), Height(), targetWidth, targetHeight);
+        return;
+      }
+      log->Log("%s: close view of %d x %d in a %d x %d scene", kOwner, targetWidth, targetHeight, fullWidth, fullHeight);
+      g_renderer->SetSize(targetWidth, targetHeight);
+      g_windowMgr.SetScreenSize(targetWidth, targetHeight);
+    }
+    nativeWidth = scale > 1.0 ? fullWidth : 0;
+    nativeHeight = scale > 1.0 ? fullHeight : 0;
+  }
+
+  // Moves the camera, until the user does. The manager sends a new scene's own view around the time the demo starts, so
+  // the frame is applied again for a moment.
+  unsigned viewDistance, viewTilt;
+  // How far above the character's feet the camera looks: a flag floats over the head.
+  float viewRise;
+  decltype(&CView::Smooth) originalSmooth;
+  struct RaisedView : CView {
+    void SmoothRaised() {
+      camera.desiredTarget.y -= viewRise;
+      (this->*originalSmooth)();
+    }
+  };
+  void KeepView(unsigned elapsedMs) {
+    if (!viewDistance || elapsedMs > 2000 || UserInControl()) return;
+    using SetView = bool (*)(unsigned, unsigned, unsigned, bool);
+    const HMODULE scene = GetModuleHandleA("BenchmarkScene.dll");
+    const auto view = scene ? reinterpret_cast<SetView>(GetProcAddress(scene, "BenchmarkScene_ViewV1")) : nullptr;
+    if (view) view(45, viewDistance, viewTilt, true);
   }
 
   void Say(CGameMode* mode, const char* text) {
@@ -153,7 +265,12 @@ namespace {
         return ID_NO;
       }
       if (!validating) return (this->*originalConfirm)(text, type, accept, replace, timeout, caption, width, height, protect);
-      if (!Edited("VendingLimit") && !Edited("BuyLimit")) Message(caption, text);
+      // The game's own caption for these is Korean on every service ("메시지"); the preview's texts are English.
+      if (Edited("ExpandLimit")) Message("Inventory", text, 160);
+      else if (!Edited("VendingLimit") && !Edited("BuyLimit")) {
+        const bool login = Edited("Username") || Edited("Password");
+        Message(login ? "Login" : "Name", text, 0, login ? -70 : 50);
+      }
       return ID_CANCEL;
     }
   };
@@ -166,7 +283,13 @@ namespace {
       const auto& b = pick->corners[1];
       const int x = static_cast<int>(a.x), y = static_cast<int>(a.y);
       const int w = static_cast<int>(b.x) - x, h = static_cast<int>(b.y) - y;
-      if (w > 0 && h > 0) DrawAlphaRectangle(x, y, w, h, 0x6600FF90);
+      if (w <= 0 || h <= 0) continue;
+      DrawAlphaRectangle(x, y, w, h, 0x5500FF90);
+      constexpr int edge = 2;
+      DrawAlphaRectangle(x, y, w, edge, 0xFF00FF90);
+      DrawAlphaRectangle(x, y + h - edge, w, edge, 0xFF00FF90);
+      DrawAlphaRectangle(x, y, edge, h, 0xFF00FF90);
+      DrawAlphaRectangle(x + w - edge, y, edge, h, 0xFF00FF90);
     }
     for (auto* child : node.children) if (child) DrawPicks(*child);
   }
@@ -203,11 +326,42 @@ namespace {
     g_session.m_zeny = 126840;
     g_session.m_matk1 = 47;
     g_session.m_matk2 = 122;
-    if (auto* info = static_cast<UIBasicInfoWnd*>(g_windowMgr.EnsureWindow(WID_BASICINFOWND))) {
-      info->Show(1);
-      info->SetHeight(info->expandedHeight);
-      info->Invalidate();
+  }
+
+  // The scene starts with the game's own windows hidden (HideDefaultWindows). Show the ones the plugin changes.
+  bool Uses(const char* plugin, int window) {
+    if (Is(plugin, "CustomUI")) return true;
+    switch (window) {
+    case WID_BASICINFOWND:
+      return Is(plugin, "ApBarAllJobs") || Is(plugin, "ExpBars");
+    case WID_MENUICONWND: return Is(plugin, "MenuButtons");
+    case WID_SHORTCUTWND: return Is(plugin, "ShortcutWindow");
+    case WID_NCASH_CALLWND: return Is(plugin, "CashShop") || Is(plugin, "HideFeatures");
+    case WID_CHATWND:
+      return Is(plugin, "BerserkChat") || (Is(plugin, "KoreanNotices") && Edited("HelpMessage"));
+    default: return false;
     }
+  }
+  void ShowHud(const char* plugin) {
+    if (Is(plugin, "Fonts")) {  // Plugin.cpp leaves its windows open
+      for (int id : {WID_BASICINFOWND, WID_SHORTCUTWND, WID_QUIKSLOTWND, WID_QUESTDISPLAY, WID_NCASH_CALLWND, WID_MENUICONWND, WID_CHATWND})
+        g_windowMgr.ShowWindowsWithId(id, 0);
+    }
+    for (int id : {WID_BASICINFOWND, WID_MENUICONWND, WID_SHORTCUTWND, WID_NCASH_CALLWND, WID_CHATWND}) {
+      if (!Uses(plugin, id)) continue;
+      g_windowMgr.ShowWindowsWithId(id, 1);
+    }
+    // HideFeatures hides the icon when the game asks for it. Not for the basic info: that also reopens the chat and the
+    // shortcut bar.
+    if (Uses(plugin, WID_NCASH_CALLWND)) g_windowMgr.EnsureWindow(WID_NCASH_CALLWND);
+    if (Uses(plugin, WID_BASICINFOWND)) {
+      if (auto* info = g_windowMgr.basicInfoWnd) {
+        info->SetHeight(info->expandedHeight);
+        info->Invalidate();
+      }
+    }
+    // The minimap is drawn only while its zoom buttons exist.
+    if (!Is(plugin, "CustomUI")) g_windowMgr.CloseWindow(WID_MINIMAPZOOMWND);
   }
 
   constexpr int supplies[] = {501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522};
@@ -228,45 +382,129 @@ namespace {
 
   void Inventory(const char* plugin) {
     for (int id : supplies) AddItem(g_session.m_inventoryItems, id);
-    if (Is(plugin, "ShortcutWindow")) {
-      for (int i = 0; i < 9; ++i) {
-        const NormalItemSlot slot{0, static_cast<unsigned>(supplies[i]), 0};
-        g_session.m_shortcutSlots[i] = slot;
-        g_session.m_normalItemSlots[i] = slot;
-      }
-      if (auto* bar = g_windowMgr.EnsureWindow(WID_SHORTCUTWND)) {
-        bar->Show(1);
-        bar->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
-        bar->OnMouseHover(52, 16);
-      }
+    const bool status = Is(plugin, "NumberFormats");
+    if (Edited("TildeForMatk")) {
+      Center(g_windowMgr.EnsureWindow(WID_STATUSWND));
       return;
     }
-    const bool status = Is(plugin, "NumberFormats");
+    const bool both = status && !Edited("InventoryLimit");
     if (auto* inventory = g_windowMgr.EnsureWindow(WID_ITEMWND)) {
       inventory->Show(1);
-      if (Is(plugin, "InventoryWindow")) inventory->SendMsg(nullptr, UM_RESIZE, 7, Width() * 2 / 3, Height() * 2 / 3, 0);
+      if (Is(plugin, "InventoryWindow")) inventory->SendMsg(nullptr, UM_RESIZE, 7, Width() * 9 / 10, Height() * 9 / 10, 0);
+      static_cast<UIItemWnd*>(inventory)->tabs->SelectTab(0);  // the supplies; the game reopens the last tab used
       inventory->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
-      Center(inventory, status ? -170 : 0);
+      Center(inventory, both ? -148 : Edited("ExpandLimit") ? -195 : 0);
     }
-    if (status) Center(g_windowMgr.EnsureWindow(WID_STATUSWND), 170);
+    if (both) Center(g_windowMgr.EnsureWindow(WID_STATUSWND), 148);
+  }
+
+  bool slotsFilled;
+  void FillSlots(bool fill) {
+    if (!fill && !slotsFilled) return;
+    slotsFilled = fill;
+    for (int i = 0; i < 9; ++i) {
+      // The last slot stays free, for the item AllItems is about.
+      const NormalItemSlot slot = fill && i < 8 ? NormalItemSlot{0, static_cast<unsigned>(supplies[i]), 0} : NormalItemSlot{};
+      g_session.m_shortcutSlots[i] = slot;
+      g_session.m_normalItemSlots[i] = slot;
+    }
+  }
+
+  // Each call is the next step; returns the time until the one after it.
+  unsigned Shortcuts(int step) {
+    if (step == 0) {
+      for (int id : supplies) AddItem(g_session.m_inventoryItems, id);
+      FillSlots(true);
+      if (Edited("RepeatHeldKeys")) LearnSkill();
+    }
+    auto* bar = g_windowMgr.shortCutWnd;
+    if (!bar) return UINT_MAX;
+    if (step == 0) {
+      bar->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
+      Center(bar);
+      bar->Move(bar->geometry.x, Height() * 5 / 8);  // below the character, whose skill shows a held key
+      if (Edited("AllItems")) {
+        auto& card = AddItem(g_session.m_inventoryItems, 4001);
+        card.itemType = TYPE_CARD;
+        if (auto* inventory = static_cast<UIItemWnd*>(g_windowMgr.EnsureWindow(WID_ITEMWND))) {
+          inventory->Show(1);
+          inventory->tabs->SelectTab(2);
+          inventory->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
+          bar->Move(12, Height() / 2);
+          inventory->Move(bar->geometry.x + bar->geometry.width + 20, (Height() - inventory->geometry.height) / 2);
+        }
+      }
+    }
+    if (UserInControl()) return UINT_MAX;
+    if (Edited("AllItems")) {
+      // Drops the card on the free slot, then empties it again.
+      if (step % 2 == 0) {
+        g_session.m_shortcutSlots[8] = {};
+        bar->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
+        return 700;
+      }
+      ModeDragState drag{};
+      drag.source = DRAG_ITEM_INVENTORY;
+      drag.id = g_session.m_inventoryItems.back().itemIndex;
+      drag.quantity = 1;
+      drag.slot = -1;
+      bar->DragAndDrop(8 * 29 + 26, 16, reinterpret_cast<std::intptr_t>(&drag));
+      return 2800;
+    }
+    if (Edited("RepeatHeldKeys")) {
+      // F1 as Windows reports it: one press, then the keyboard's repeats, then a pause with the key up.
+      const int phase = step % 14;
+      if (phase < 9) g_windowMgr.ProcessKeyDown(VK_F1, 0x3B0001 | (phase ? 0x40000000 : 0), phase == 0);
+      return 300;
+    }
+    // The bar highlights the slot under the game's mouse.
+    const int slot = step / 8 % 8;
+    g_mouse.SetX(bar->geometry.x + slot * 29 + 26);
+    g_mouse.SetY(bar->geometry.y + 16);
+    return 100;
   }
 
   void WindowButtons() {
     if (Edited("EquipAttributeTabs")) {
-      g_windowMgr.EnsureWindow(WID_EQUIPMENTPROPERTIESWND);
+      if (auto* attributes = static_cast<CUIEquipmentPropertiesWnd*>(g_windowMgr.EnsureWindow(WID_EQUIPMENTPROPERTIESWND))) {
+        // "label#value", as the game's own lines: the value column is what the wide tabs narrow.
+        attributes->list->data = {"Str#+3", "Dex#+2", "Atk#+15", "MaxHP#+5%", "Aspd#+1", "Fire#Resistance +10%"};
+        attributes->list->UpdateScrollBar();
+        Center(attributes);
+      }
       return;
     }
     if (Edited("TraitButton")) {
-      Center(g_windowMgr.EnsureWindow(WID_STATUSWND));
+      // A click on the button: it opens the trait stats, unless the plugin disables or hides it. The window starts
+      // closed, in a new window: the game's own layout has the panel open.
+      g_windowMgr.CloseWindow(WID_STATUSWND);
+      g_windowMgr.statusWndInfo.Reset();
+      if (auto* status = static_cast<UIStatusWnd*>(g_windowMgr.EnsureWindow(WID_STATUSWND))) {
+        status->m_extended = 0;
+        status->SendMsg(nullptr, UM_COMMAND, ID_TOGGLE_STATUS_EXPAND, 0, 0, 0);
+        Center(status);
+      }
       return;
     }
     if (Edited("NoEquipSwap") || Edited("NoEquipTitleTab") || Edited("NoEquipAttribute")) {
       Center(g_windowMgr.EnsureWindow(WID_EQUIPWND));
       return;
     }
+    // The window draws its member counter only with a member in it.
+    MessengerMember self;
+    self.accountId = g_session.m_aid;
+    self.characterId = 0;
+    self.name = "Preview";
+    self.map = "prontera.gat";
+    self.leader = self.offline = 0;
+    self.job = JT_NOVICE;
+    self.level = 18;
+    g_session.ClearPartyMembers();
+    g_session.AddPartyMember(self);
     if (Edited("PartyLimit") || Edited("NoAdventurerAgency")) {
       if (auto* party = g_windowMgr.EnsureWindow(WID_MESSENGERGROUPWND)) {
         party->SendMsg(nullptr, UM_COMMAND, ID_RADIOBTN, 2, 0, 0);
+        g_session.RefreshPartyWindows();
         Center(party);
       }
       return;
@@ -276,6 +514,7 @@ namespace {
     auto* party = g_windowMgr.EnsureWindow(WID_MESSENGERGROUPWND);
     if (party) {
       party->SendMsg(nullptr, UM_COMMAND, ID_RADIOBTN, 2, 0, 0);
+      g_session.RefreshPartyWindows();
       Center(party, 155);
     }
     if (equipment && status) {
@@ -289,6 +528,22 @@ namespace {
   }
 
   void Description() {
+    if (Edited("HideProbability")) {
+      // The help button is only for the packages this client's probability tables list.
+      auto* paid = NEO_PACKAGEITEM::CPaidPackageItemMgr::GetInstance();
+      const auto found = paid ? std::find_if(paid->m_items.begin(), paid->m_items.end(), [paid](int id) { return paid->IsPaidItem(id); })
+                              : std::set<int>::iterator{};
+      if (!paid || found == paid->m_items.end()) {
+        Message("Item description", "This client's tables list no package item, so no item has a probability button.");
+        return;
+      }
+      auto& package = AddItem(g_session.m_inventoryItems, *found);
+      if (auto* window = g_windowMgr.EnsureWindow(WID_ITEMCOLLECTIONWND)) {
+        window->SendMsg(nullptr, UM_ITEMEXPLANATION, reinterpret_cast<std::intptr_t>(&package), 0, 0, 0);
+        window->Move((Width() - window->geometry.width) / 2, 12);
+      }
+      return;
+    }
     auto& hat = AddItem(g_session.m_inventoryItems, 2201);
     hat.itemType = TYPE_ARMOR;
     hat.location = EQP_HEAD_TOP;
@@ -296,7 +551,7 @@ namespace {
     hat.quantity = 1;
     if (auto* window = g_windowMgr.EnsureWindow(WID_ITEMCOLLECTIONWND)) {
       window->SendMsg(nullptr, UM_ITEMEXPLANATION, reinterpret_cast<std::intptr_t>(&hat), 0, 0, 0);
-      Center(window);
+      window->Move((Width() - window->geometry.width) / 2, 12);  // the buttons are at its top
     }
   }
 
@@ -325,7 +580,7 @@ namespace {
     if (!items.empty()) {
       if (auto* detail = g_windowMgr.EnsureWindow(WID_ITEMCOLLECTIONWND)) {
         detail->SendMsg(nullptr, UM_ITEMEXPLANATION, reinterpret_cast<std::intptr_t>(&items.front()), 0, 0, 0);
-        Center(detail, 130);
+        detail->Move((Width() - detail->geometry.width) / 2, 12);
       }
     }
   }
@@ -371,12 +626,55 @@ namespace {
       shop->m_cart->SendMsg(nullptr, UM_ADDITEM, item, 149, 0, 0);
       validating = false;
     }
+    // The part the setting changes: the balances, the cart, the tabs, or the search bar with the lists above it.
+    constexpr const char* tabs[] = {"ManageTabs", "TabOrder", "UseNames", "Names", "UseTooltips", "Tooltips",
+                                    "UseImages", "NormalImages", "SelectedImages", "DisabledImages"};
+    constexpr const char* searches[] = {"GlobalClass", "GlobalLevel", "TabSearch", "TabClass", "TabLevel"};
+    if (Edited("ZeroSecondaryPoints")) Focus(shop, 560, 430);
+    else if (Edited("BuyLimit")) Focus(shop, 560, 150);
+    else if (std::any_of(std::begin(tabs), std::end(tabs), Edited)) Focus(shop, 250, 130);
+    else if (std::any_of(std::begin(searches), std::end(searches), Edited)) Focus(shop, 260, 420);
+    else Center(shop);
+  }
+
+  // The CashShop plugin's own controls, by the ids it gives them; absent while their settings are off.
+  void ShopControls() {
+    auto* shop = static_cast<UICashShopWnd*>(g_windowMgr.LookupWindow(WID_CASHSHOP_WND));
+    if (!shop) return;
+    constexpr int classButton = 30101, scopeButton = 30102;
+    const auto click = [shop](int id) {
+      for (auto* control : shop->m_children) {
+        if (control->geometry.id != id) continue;
+        shop->SendMsg(control, UM_COMMAND, id, 0, 0, 0);
+        return true;
+      }
+      return false;
+    };
+    if (Edited("GlobalClass")) click(classButton);
+    else if (Edited("TabSearch")) click(scopeButton);
+    else if ((Edited("TabClass") || Edited("TabLevel")) && click(scopeButton)) {
+      shop->SendMsg(shop, UM_COMBOBOX_SELECTED, 1, 0, 0, 0);  // "Current tab", where these two filters apply
+      if (Edited("TabClass")) click(classButton);
+    }
+  }
+
+  // The first tab's tooltip, as with the mouse over it.
+  void ShopTooltip(CGameMode* mode) {
+    auto* shop = static_cast<UICashShopWnd*>(g_windowMgr.LookupWindow(WID_CASHSHOP_WND));
+    if (!shop) return;
+    const auto found = shop->m_tabButtons.find(0);
+    if (found == shop->m_tabButtons.end() || !found->second) return;
+    auto* tab = static_cast<UIBmpRadioBtn*>(found->second);
+    int x = 0, y = -20;
+    tab->ToScreen(x, y);
+    mode->ShowTooltip(tab->m_tooltip.c_str(), x, y, -1, false, true);
   }
 
   void Storage() {
     for (int id : supplies) AddItem(g_session.m_cartItems, id);
     auto* store = static_cast<UIItemStoreWnd*>(g_windowMgr.EnsureWindow(WID_ITEMSTOREWND));
     if (!store) return;
+    store->m_hideCapacity = 1;  // the server's list has arrived; until then the window shows its loading notice
     store->SendMsg(nullptr, UM_SETCOUNTINFO, g_session.m_cartItems.size(), 600, 0, 0);
     store->SendMsg(nullptr, UM_REFRESHITEM, 0, 0, 0, 0);
     Center(store, -170);
@@ -417,7 +715,8 @@ namespace {
     if (Edited("GuildExpLimit")) {
       auto* window = static_cast<UIGuildPositionManageWnd*>(g_windowMgr.EnsureWindow(WID_GUILDPOSITIONMANAGEWND));
       if (window && window->taxEdits[0]) {
-        window->taxEdits[0]->SetText("99");
+        window->taxEdits[0]->SetText("100");  // cut to 10 by the game's two-digit field
+        if (std::strcmp(window->taxEdits[0]->Text(), "100") != 0) window->taxEdits[0]->SetText("99");
         window->SendMsg(window->taxEdits[0], UM_COMMAND, ID_PAYRATE_EDIT, 0, 0, 0);
         Center(window);
       }
@@ -472,12 +771,17 @@ namespace {
     card.partyName = "Expedition";
     card.guildName = "Prontera Scouts";
     card.clanName = "Ranger";
+    // The game writes the party and the guild only while this flag is off, which the server decides on Korea.
     const int service = g_serviceType;
+    const bool shortNames = g_serviceFlag05;
     g_serviceType = ServiceKorea;
+    g_serviceFlag05 = false;
     mode->nameBalloon->SetName(card, false, 0);
+    g_serviceFlag05 = shortNames;
     g_serviceType = service;
-    mode->nameBalloon->Move((Width() - mode->nameBalloon->geometry.width) / 2, Height() / 2 + 25);
-    mode->nameBalloon->Show(1);
+    // As when the mouse is over the character: the game places it this frame, and drops it on one without this.
+    mode->balloonActorId = g_session.m_aid;
+    mode->isNameBalloonPlaced = 0;
   }
 
   // TranslateHotkey reads the physical Alt key asynchronously. Supply the translated Alt+E
@@ -511,7 +815,7 @@ namespace {
     enteringAltGr = false;
     SetKeyboardState(saved);
     WindowProc(hWnd, WM_CHAR, '@', 1);
-    if (auto* inventory = g_windowMgr.LookupWindow(WID_ITEMWND)) Center(inventory, 210);
+    if (auto* inventory = g_windowMgr.LookupWindow(WID_ITEMWND)) Center(inventory, 200);
   }
 
   void Cutin(CGameMode* mode) {
@@ -528,12 +832,15 @@ namespace {
   void UiTweaks(CGameMode* mode, bool first, unsigned elapsedMs, unsigned& next) {
     if (Edited("RodexTax")) Mail();
     else if (Edited("GuildExpLimit") || Edited("HideZeroLastLogin")) Guild();
-    else if (Edited("EnglishArrows")) g_windowMgr.EnsureWindow(WID_HOTKEYGUIDEWND);
+    else if (Edited("EnglishArrows")) {
+      // Wider than the scene: its right part, with the arrow keys.
+      if (auto* guide = g_windowMgr.EnsureWindow(WID_HOTKEYGUIDEWND)) Focus(guide, guide->geometry.width - Width() / 2 + 8, guide->geometry.height / 2);
+    }
     else if (Edited("ChatAltGr")) AltGr();
     else if (Edited("VendingLimit")) Vending();
     else if (Edited("PlainNameBrackets")) {
       Name(mode);
-      next = elapsedMs + 30;
+      next = elapsedMs;
     } else if (Edited("SkillShoutSuffix")) {
       mode->SendMsg(MM_MAKE_SKILL_USED_MSG, SM_BASH, reinterpret_cast<int>(mode->scene->player), g_session.m_aid, 0);
       next = elapsedMs + 2600;
@@ -546,12 +853,12 @@ namespace {
       const std::string line = LookupMessage(MSI_YOU_RECEIVE_MVP_ITEM) + name + suffix;
       Message("MVP", line.c_str());
     } else if (Edited("EmoteCoin")) {
-      Center(g_windowMgr.EnsureWindow(WID_CASHEMOTIONLISTWND));
+      Center(g_windowMgr.EnsureWindow(WID_CASHEMOTIONLISTWND), -170);
       if (g_cashEmotionMgr) {
         auto& coin = AddItem(g_session.m_inventoryItems, g_cashEmotionMgr->purchaseItemId);
         if (auto* item = g_windowMgr.EnsureWindow(WID_ITEMCOLLECTIONWND)) {
           item->SendMsg(nullptr, UM_ITEMEXPLANATION, reinterpret_cast<std::intptr_t>(&coin), 0, 0, 0);
-          Center(item, 275);
+          Center(item, 190);
         }
       }
     } else if (Edited("CloseCutinOnEsc")) {
@@ -573,11 +880,40 @@ namespace {
     return defined;
   }
 
+  // One region with one map, for a client whose ExternalSettings has none. A nil name ends the window's loops.
+  int RegionInfo(lua_State* state) {
+    const bool found = lua_tonumber(state, 1) == 1;
+    lua_pushnumber(state, found ? 1 : 0);
+    if (found) lua_pushstring(state, "Rune-Midgarts");
+    else lua_pushnil(state);
+    return 2;
+  }
+  int MapInfo(lua_State* state) {
+    const bool found = lua_tonumber(state, 1) == 1 && lua_tonumber(state, 2) == 1;
+    lua_pushnumber(state, 0);
+    lua_pushnumber(state, 0);
+    if (found) lua_pushstring(state, "Prontera");
+    else lua_pushnil(state);
+    for (int i = 0; i < 3; ++i) lua_pushnumber(state, 0);
+    return 6;
+  }
+  bool regionsAdded;
+  void AddRegions(bool add) {
+    if (add == regionsAdded) return;
+    lua_State* state = g_session.m_hotkeyScript ? g_session.m_hotkeyScript->GetState() : nullptr;
+    if (!state) return;
+    if (add) lua_pushcfunction(state, RegionInfo);
+    else lua_pushnil(state);
+    lua_setglobal(state, "queryRegionInfo");
+    if (add) lua_pushcfunction(state, MapInfo);
+    else lua_pushnil(state);
+    lua_setglobal(state, "queryMapInfo");
+    regionsAdded = add;
+  }
+
   void Booking() {
-    if (!LuaFunction("queryRegionInfo")) {
-      Message("Party booking", "This client's ExternalSettings has no queryRegionInfo, so the booking window cannot open.");
-      return;
-    }
+    if (!LuaFunction("queryRegionInfo")) AddRegions(true);
+    if (!LuaFunction("queryRegionInfo")) return;
     auto* party = static_cast<UISeekPartyListWnd*>(g_windowMgr.EnsureWindow(WID_SEEKPARTYLISTWND));
     if (!party) return;
     Center(party);
@@ -595,26 +931,98 @@ namespace {
     party->m_jobCombo->OnLBtnUp(0, 0);
   }
 
-  void Dialogue(CGameMode* mode) {
+  void Dialogue(CGameMode* mode, bool coded = false) {
     constexpr int npc = 7001;
     if (auto* dialog = g_windowMgr.EnsureWindow(WID_SAYDIALOGWND)) {
       const char* lines[] = {"[Kafra Employee]", "Welcome to ^3059B5Prontera^000000!", "We can store your belongings, save your location or send you to another town.",
                              "Travel fees depend on your destination.", "Do you have a Kafra ticket?", "Please choose a service below."};
       for (const char* line : lines) dialog->SendMsg(nullptr, UM_SETSAYDIALOG, reinterpret_cast<std::intptr_t>(line), npc, 0, 0);
     }
-    constexpr char options[] = "Save position:Open storage:Rent a cart:^2255CCTravel^000000 to ^2255CCGeffen^000000:Payon:Morroc:Alberta:Izlude:Check points:Use a ticket:Service guide:Cancel";
+    constexpr char options[] = "Save position:Open storage:Rent a cart:^2255CCTravel^000000 to ^2255CCGeffen^000000:Payon:Morroc:Service guide:Cancel";
+    // One option with a code per word: its letters are few, its characters many.
+    constexpr char colors[] = "Save position:^CC2222Go ^22AA22to ^2255CCGeffen ^CC7700by ^8833CCthe ^CC2222west ^22AA22gate^000000:Payon:Cancel";
+    static_assert(sizeof(colors) <= sizeof(options));
     // ZC_MENU_LIST length includes its terminating NUL. The receiver builds the real choice window.
     struct Menu { std::uint16_t type, length; int id; char text[sizeof(options)]; } menu{0xb7, 8 + sizeof(options), npc, {}};
-    std::memcpy(menu.text, options, sizeof(options));
+    if (coded) {
+      menu.length = 8 + sizeof(colors);
+      std::memcpy(menu.text, colors, sizeof(colors));
+    } else std::memcpy(menu.text, options, sizeof(options));
     mode->ReceiveWindow17Entries(reinterpret_cast<const unsigned char*>(&menu));
+  }
+
+  // Where the NPC windows were before the demo moved them: the session keeps both placements from scene to scene.
+  bool placementsSaved;
+  ChooseWndInfo savedMenu;
+  SayDialogWndInfo savedDialog;
+  void RestorePlacements() {
+    if (!placementsSaved) return;
+    placementsSaved = false;
+    // Windows still open store their place once more when the next scene deletes them.
+    if (auto* menu = g_windowMgr.choose3Wnd) menu->m_placement = nullptr;
+    if (auto* dialog = g_windowMgr.sayDialogWnd) dialog->m_placement = nullptr;
+    g_windowMgr.chooseWndInfo = savedMenu;
+    g_windowMgr.sayDialogWndInfo = savedDialog;
+  }
+
+  // Each call is the next step. The first opens the dialog; the later ones do what the edited setting is about.
+  unsigned NpcLayout(CGameMode* mode, int step) {
+    if (step == 0) {
+      placementsSaved = true;
+      savedMenu = g_windowMgr.chooseWndInfo;
+      savedDialog = g_windowMgr.sayDialogWndInfo;
+      Dialogue(mode);
+      if (Edited("ScrollWithMenu")) {
+        // Enough text for the wheel to have somewhere to go.
+        const char* lines[] = {"Storage costs 40 zeny each time you open it.", "A cart is for merchants only.", "Your save point is where you return after a defeat.",
+                               "Geffen lies to the west, past the bridge.", "Payon is hidden in the forest to the south-east.", "Morroc stands in the desert to the south-west.",
+                               "Alberta is the port for every ship to the islands.", "Izlude is a short walk from the south gate."};
+        if (auto* dialog = g_windowMgr.sayDialogWnd)
+          for (const char* line : lines) dialog->SendMsg(nullptr, UM_SETSAYDIALOG, reinterpret_cast<std::intptr_t>(line), 7001, 0, 0);
+        return 400;
+      }
+      return 1200;
+    }
+    if (UserInControl()) return UINT_MAX;
+    if (Edited("ScrollWithMenu")) {
+      // The scroll message of the wheel and the scroll bar, down for eight steps and up again.
+      auto* dialog = g_windowMgr.sayDialogWnd;
+      if (dialog && dialog->m_viewer) dialog->m_viewer->SendMsg(nullptr, UM_SCROLLVERT, (step - 1) % 16 < 8 ? 14 : -14, 0, 0, 0);
+      return 250;
+    }
+    if (Edited("KeepPosition")) {
+      // Left at the bottom right after growing to its options, closed, then opened by the NPC again.
+      if (step % 2) {
+        if (auto* menu = g_windowMgr.choose3Wnd) {
+          menu->Move(Width() - menu->geometry.width - 40, Height() - menu->geometry.height - 40);
+          menu->StoreInfo();
+        }
+        return 900;
+      }
+      g_windowMgr.CloseWindow(WID_CHOOSEWND);
+      g_windowMgr.CloseWindow(WID_SAYDIALOGWND);
+      Dialogue(mode);
+      return 2600;
+    }
+    return UINT_MAX;
+  }
+
+  bool EditsCost() { return Edited("GoldCost") || Edited("SilverCost") || Edited("BronzeCost"); }
+
+  // The player's coins go from 0 to 12, one at a time: Start lights up when they reach the cost.
+  void CountCoins(int coins) {
+    auto* wheel = g_windowMgr.roulletteWnd;
+    if (!g_rouletteMgr || !wheel) return;
+    g_rouletteMgr->SetPoints(Edited("GoldCost") ? coins : 0, Edited("SilverCost") ? coins : 0, Edited("BronzeCost") ? coins : 0);
+    // The window only ever brings the button in; put it back where a new window has it.
+    if (coins == 0) wheel->m_startButton->Move(-100, -100);
+    wheel->Invalidate();
   }
 
   void Roulette() {
     if (!g_rouletteMgr) return;
     g_rouletteMgr->Reset();
-    if (Edited("GoldCost")) g_rouletteMgr->SetPoints(10, 0, 0);
-    else if (Edited("SilverCost")) g_rouletteMgr->SetPoints(0, 10, 0);
-    else if (Edited("BronzeCost")) g_rouletteMgr->SetPoints(0, 0, 1);
+    if (EditsCost()) g_rouletteMgr->SetPoints(0, 0, 0);
     else g_rouletteMgr->SetPoints(12, 9, 1);
     for (short row = 0; row < 7; ++row) {
       for (short column = 0; column < 9 - row; ++column) {
@@ -629,8 +1037,135 @@ namespace {
     g_windowMgr.EnsureWindow(WID_ROULLETTEWND);
   }
 
+  // One long-lived line of the game's own bold text, as an achievement's: the dialogs have none.
+  void BoldText(CGameMode* mode) {
+    mode->achievementBalloonTick = timeGetTime();
+    if (mode->achievementBalloon) return;
+    auto* balloon = mode->achievementBalloon = new UIAchBalloonText();
+    balloon->SetSize(Width(), 50);
+    g_windowMgr.AddRenderedFront(balloon);
+    balloon->WrapText("Achievement complete: First steps", 72);
+    balloon->m_fontHeight = 20;
+    balloon->m_textColor = 0xFFFFFF;
+    balloon->m_outlineColor = 0;
+    balloon->Move(0, 8);
+  }
+
+  // A speech balloon in one of the game's custom fonts, from a Russian client: the letters are Cyrillic only when the
+  // font uses that service's charset.
+  void CustomFontText(CGameMode* mode) {
+    const auto font = g_session.chatFont;
+    const int service = g_serviceType;
+    g_session.chatFont = TEXT_FONT_STYLE_RIX_SQUIRREL;
+    mode->scene->player->render.font = TEXT_FONT_STYLE_RIX_SQUIRREL;
+    g_serviceType = ServiceRussia;
+    Say(mode, "Preview : Prontera, \xCF\xF0\xE8\xE2\xE5\xF2!");
+    if (auto* balloon = mode->scene->player->actorWindows[0]) balloon->Update(0);
+    g_serviceType = service;
+    g_session.chatFont = font;
+  }
+
+  // Each call is the next step; returns the time until the one after it.
+  unsigned FontText(CGameMode* mode, bool first) {
+    if (Edited("TrueTypeFonts") || Edited("CustomFontsCharset")) {
+      CustomFontText(mode);
+      return 2600;
+    }
+    if (Edited("Charset") || Edited("TextLanguage")) {
+      // The same bytes are other letters in each character set.
+      Message("Letters", "English text stays the same.\n\xC0\xC1\xC2\xC3\xC4\xC5 \xC8\xC9\xCA\xCB \xE0\xE1\xE2\xE3\xE4\xE5 \xE8\xE9\xEA\xEB");
+      return UINT_MAX;
+    }
+    if (Edited("CodePage")) {
+      // As the game reads a name from its UTF-8 files.
+      const std::string text = FromUtf8("Name read from a UTF-8 file:\nCaf\xC3\xA9 \xC3\x89t\xC3\xA9 Ni\xC3\xB1o", g_textCodePage);
+      Message("Text codepage", text.c_str());
+      return UINT_MAX;
+    }
+    if (first) {
+      Dialogue(mode);
+      if (auto* dialog = g_windowMgr.sayDialogWnd) dialog->Move(16, Height() - dialog->geometry.height - 16);
+      if (auto* menu = g_windowMgr.choose3Wnd) menu->Move(Width() - menu->geometry.width - 16, Height() - menu->geometry.height - 16);
+    }
+    BoldText(mode);
+    return 500;
+  }
+
+  // The banner of a Korean map name on an English client, whose font has no Korean letters: garbled without the plugin.
+  void KoreanBanner() {
+    auto* info = g_mapInfoMgr ? g_mapInfoMgr->FindMapInfo("prontera.rsw") : nullptr;
+    if (!info) return;
+    const auto sign = info->m_sign;
+    const int service = g_serviceType;
+    const signed char language = g_language;
+    info->m_sign = {"Prontera, as a Korean map name", "\xC7\xC1\xB7\xD0\xC5\xD7\xB6\xF3"};
+    g_serviceType = ServiceAmerica;
+    g_language = LANGUAGE_ENGLISH;
+    g_mapInfoMgr->ShowMapName("prontera.rsw");
+    g_language = language;
+    g_serviceType = service;
+    info->m_sign = sign;
+  }
+
+  // Items on the ground: smaller on screen than the game's least click area, unlike the characters around them.
+  void GroundItems(CGameMode* mode) {
+#pragma pack(push, 1)
+    struct {
+      std::uint16_t type = ID_ZC_ITEM_ENTRY;
+      std::uint32_t aid;
+      int item;
+      unsigned char identified = 1;
+      std::int16_t x, y, amount = 1;
+      unsigned char subX = 6, subY = 6;
+    } packet;
+#pragma pack(pop)
+    static_assert(sizeof(packet) == 0x13);
+    const auto& header = Replay::Instance().header;
+    constexpr struct { int item, x, y; } drops[] = {{501, 3, -3}, {909, 0, -4}, {512, 4, 0}, {4001, -3, -5}, {713, 5, -5}};
+    for (int i = 0; i < static_cast<int>(std::size(drops)); ++i) {
+      packet.aid = 0x7f000100 + i;
+      packet.item = drops[i].item;
+      packet.x = static_cast<std::int16_t>(header.cellX + drops[i].x);
+      packet.y = static_cast<std::int16_t>(header.cellY + drops[i].y);
+      mode->ReceiveItemFallEntry(reinterpret_cast<const unsigned char*>(&packet));
+    }
+  }
+
   void Rewrite(UIWindow*, bool, int&, int&, const char*& text, void*) {
     if (Is(text, "Poring")) text = "Poring (Lv. 1)";
+  }
+
+  // The game's own error boxes are Windows ones, which a hidden worker cannot show: keep what one says for a game window.
+  decltype(&::MessageBoxA) originalBox;
+  bool raising;
+  std::string raised;
+  int WINAPI KeepMessageBox(HWND window, LPCSTR text, LPCSTR caption, UINT type) {
+    if (!raising) return originalBox(window, text, caption, type);
+    raised = text ? text : "";
+    return IDOK;
+  }
+
+  // Each error is raised by the game's own code, from a script or a file that does not exist.
+  void GameError() {
+    const char* title = "Lua error";
+    if (Edited("EntryQueue")) {
+      Message("Entry queue", "This client never loads the battleground entry queue table, so it has no such error to show.");
+      return;
+    }
+    raised.clear();
+    raising = true;
+    if (Edited("Lua")) {
+      CLuaInstance script;
+      script.Execute("PreviewMissingFunction");
+    } else {
+      const bool palette = Edited("Palette");
+      title = palette ? "Palette error" : "Resource error";
+      auto& resources = ResourceMgr::Instance();
+      const int type = resources.FindType(palette ? "pal" : "wav");
+      if (type >= 0) resources.m_prototypes[type]->Load(palette ? "preview_missing.pal" : "preview_missing.wav");
+    }
+    raising = false;
+    Message(title, raised.empty() ? "No error box: the text went to the debug output." : raised.c_str());
   }
 
   void TextHooks() {
@@ -696,12 +1231,12 @@ namespace {
   void GuildName() {
     auto* window = static_cast<UICreateGuildWnd*>(g_windowMgr.EnsureWindow(WID_CREATEGUILDWND_MODE_0));
     if (!window) return;
-    window->Move(Width() / 2 - 75, Height() / 2 - 165);
+    Center(window, 0, -75);
     window->m_nameEdit->SetText("Prontera Scouts");
     checkingGuild = true;
     window->SendMsg(nullptr, UM_COMMAND, ID_OK, 0, 0, 0);
     checkingGuild = false;
-    Message("Guild name", submittedGuild ? "The client accepted Prontera Scouts. Nothing was sent." : "The client rejected Prontera Scouts.");
+    Message("Guild name", submittedGuild ? "The client accepted Prontera Scouts. Nothing was sent." : "The client rejected Prontera Scouts.", 0, 55);
   }
 
   void Berserk(CGameMode* mode) {
@@ -717,7 +1252,7 @@ namespace {
 
   bool started;
   unsigned next, talkAt;
-  int flag;
+  int flag, step;
 
   void PlayTime(CGameMode* mode) {
     // Replay skips the network branch that normally posts this message. The plugin's packet hook
@@ -732,11 +1267,52 @@ namespace {
       balloon->AddMessage(0, notice);
     }
   }
+
+  // How much of the game's screen a scene needs, in game pixels; the rest of the window is room to show it larger.
+  // {0, 0}: the preview's own size, for scenes about the whole screen or the world.
+  struct Area { int width, height; };
+  Area SceneArea(const char* plugin) {
+    if (Is(plugin, "ApBarAllJobs")) return {520, 333};  // the window beside the character's own gauge
+    if (Is(plugin, "BalloonText")) {
+      return std::strncmp(setting, "CharInfo", 8) == 0 ? Area{420, 315} : Area{480, 308};
+    }
+    if (Is(plugin, "BerserkChat")) return {620, 398};
+    if (Is(plugin, "KoreanNotices")) return {620, 398};
+    if (Is(plugin, "BookingJobFilter")) return {600, 385};
+    if (Is(plugin, "CaseInsensitiveSearch")) return {760, 560};
+    if (Is(plugin, "CashShop")) {
+      if (Edited("MoveIcon") || Edited("IconX") || Edited("IconY")) return {598, 383};
+      if (Edited("PreviewInShop") || Edited("PreviewInTrader")) return {400, 256};
+      return setting[0] ? Area{540, 346} : Area{760, 560};
+    }
+    if (Is(plugin, "ExpBars")) return {400, 256};
+    if (Is(plugin, "Fonts")) return {680, 436};
+    if (Is(plugin, "GoldPcPoints") || Is(plugin, "IgnoreErrors") || Is(plugin, "MessageBoxes") || Is(plugin, "TextDrawHooks")) return {400, 256};
+    if (Is(plugin, "HideFeatures")) return Edited("GravityImages") ? Area{0, 0} : Area{760, 560};
+    if (Is(plugin, "Roulette")) return {660, 490};
+    if (Is(plugin, "InputLimits")) return Edited("GuildNameSpaces") ? Area{420, 270} : Area{640, 480};
+    if (Is(plugin, "InventoryWindow")) return {700, 449};
+    if (Is(plugin, "ItemDescription")) return {400, 256};
+    if (Is(plugin, "MenuButtons")) return {400, 256};
+    // Wide enough for the centred dialog to be clearly apart from the game's place, and for the whole menu below it.
+    if (Is(plugin, "NpcDialogLayout") || Is(plugin, "NpcSelectMenu")) return {900, 577};
+    if (Is(plugin, "NumberFormats")) return {610, 392};
+    if (Is(plugin, "ShortcutWindow")) return {620, 398};
+    if (Is(plugin, "TranslateText")) return {500, 321};
+    if (Is(plugin, "WindowButtons")) return {610, 392};
+    if (Is(plugin, "UiTweaks")) return {720, 462};
+    return {0, 0};
+  }
 }
 
 bool InstallInterfaceDemo(const RoHostApi* host) {
+  log = host;
+  // The header's inline copy would have its own empty static in this DLL.
+  renderHolder = reinterpret_cast<decltype(renderHolder)>(host->Resolve("?GetRenderSystemHolder@@YAPAURenderSystemHolder@@XZ"));
   return ro::HookVirtual<&CGameMode::SendMsg>(host, &FlagPreview::Event, originalEvent, kOwner) &&
          ro::Hook(host, &CConnection::Send, &LocalChat::Capture, originalSend, kOwner) &&
+         ro::Hook(host, &CView::Smooth, &RaisedView::SmoothRaised, originalSmooth, kOwner) &&
+         ro::HookSystem(host, "user32.dll", "MessageBoxA", &KeepMessageBox, originalBox, kOwner) &&
          ro::Hook(host, &UIWindowMgr::TranslateHotkey, &AltGrPreview::Translate, originalTranslate, kOwner) &&
          ro::HookVirtual<&CLoginMode::SendMsg>(host, &LoginCheck::Check, originalLogin, kOwner) &&
          ro::Hook(host, &UILoginWnd::SaveLogin, &LoginForm::Save, originalSave, kOwner) &&
@@ -752,9 +1328,20 @@ void StartInterfaceDemo(const char* plugin) {
   if (GetEnvironmentVariableA("RO_PREVIEW_SETTING", setting, sizeof(setting)) >= sizeof(setting)) setting[0] = 0;
   started = loginAccepted = submittedGuild = false;
   next = talkAt = 0;
-  flag = 0;
+  flag = step = 0;
+  RestorePlacements();
+  AddRegions(false);
+  FillSlots(false);
   publicLine[0] = 0;
   drawingPicks = Is(plugin, "ClickArea");
+  const Area area = SceneArea(plugin);
+  CloseView(area.width, area.height);
+  viewDistance = 0;
+  viewTilt = 22;
+  viewRise = 0;
+  if (Is(plugin, "FlagEmotes")) viewDistance = 110, viewRise = 14;
+  else if (Is(plugin, "ClickArea")) viewDistance = 200, viewTilt = 45;
+  else if (Is(plugin, "GuildFlags")) viewDistance = 285, viewRise = 12;  // the whole banner
   // What the previous demo left where CLoginMode::Initialize does not reset it. Its UIWindowMgr::Shutdown deletes the
   // rename window without clearing changeNameWnd, since the game never leaves the login screen with that window open.
   g_windowMgr.CloseWindow(WID_CHANGENAMEWND);
@@ -777,7 +1364,7 @@ void InterfaceLoginDemo(const char* plugin) {
       validating = true;
       login->SendMsg(nullptr, UM_COMMAND, ID_LOGIN, 0, 0, 0);
       validating = false;
-      if (loginAccepted) Message("Login", "The client accepted the sample lengths. No connection was made.");
+      if (loginAccepted) Message("Login", "The client accepted the sample lengths. No connection was made.", 0, -70);
       return;
     }
     login->Show(0);
@@ -794,7 +1381,8 @@ void InterfaceLoginDemo(const char* plugin) {
     novice.hp = novice.maxHp = 480;
     novice.sp = novice.maxSp = 98;
     novice.exp = 17450;
-    std::memcpy(novice.name, "Preview", sizeof("Preview"));
+    if (Edited("CharInfoColorCodes")) std::memcpy(novice.name, "^66CCFFPreview", sizeof("^66CCFFPreview"));
+    else std::memcpy(novice.name, "Preview", sizeof("Preview"));
     for (auto& stat : novice.stats) stat = 9;
     login->characterCount = g_session.characterCount = 1;
     if (auto* select = static_cast<UISelCharForUServerWnd*>(g_windowMgr.EnsureWindow(WID_SELCHARFORUSERVERWND)))
@@ -809,8 +1397,9 @@ void InterfaceLoginDemo(const char* plugin) {
     g_windowMgr.EnsureWindow(WID_NEWSELECTCHARWND);
   } else if (auto* rename = static_cast<UIChangeNameWnd*>(g_windowMgr.EnsureWindow(WID_CHANGENAMEWND))) {
     rename->SendMsg(nullptr, UM_SETINFO, reinterpret_cast<std::intptr_t>(&g_charInfo), 0, 0, 0);
-    rename->m_edit->SetText(Edited("NonAsciiNames") ? "Mia\xE9" : "Mia");
-    rename->Move((Width() - rename->geometry.width) / 2, Height() / 2 - 160);
+    // Bj\xF8rn in the client's Korean codepage, which has no accented Latin letters.
+    rename->m_edit->SetText(Edited("NonAsciiNames") ? "Bj\xA9\xAArn" : "Mia");
+    Center(rename, 0, -90);
     validating = true;
     const int service = g_serviceType;
     if (Edited("NonAsciiNames")) g_serviceType = ServiceAmerica;
@@ -824,28 +1413,52 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
   static unsigned last;
   if (elapsedMs < last) StartInterfaceDemo(plugin);  // the scene restarted
   last = elapsedMs;
+  KeepView(elapsedMs);
   if (!mode->scene || !mode->scene->player || elapsedMs < next) return;
   const bool first = !started;
   started = true;
   next = UINT_MAX;
-  if (first) Stats();
+  if (first) {
+    Stats();
+    ShowHud(plugin);
+  }
   if (Is(plugin, "ExpBars")) {
-    // Exercise both bar renderers across a level's progress without changing the level cap.
-    g_session.m_exp = 24000LL * ((elapsedMs + 7200) % 10000) / 10000;
-    g_session.m_jobExp = 3600LL * ((elapsedMs + 4300) % 12000) / 12000;
-    if (g_windowMgr.basicInfoWnd) g_windowMgr.basicInfoWnd->Invalidate();
+    // Progress within one level, never near empty: the bars' colours stay visible at any moment.
+    g_session.m_exp = 24000LL * (55 + elapsedMs / 200 % 41) / 100;
+    g_session.m_jobExp = 3600LL * (45 + elapsedMs / 240 % 41) / 100;
+    if (auto* info = g_windowMgr.basicInfoWnd) {
+      if (first && std::strncmp(setting, "BottomBar", 9) != 0) Center(info);
+      else if (first) info->Show(0);
+      // The bars keep their own copy, which the game sets when the server sends new experience.
+      info->baseExpBar->SetValues(g_session.m_exp, g_session.m_nextExp);
+      info->jobExpBar->SetValues(g_session.m_jobExp, g_session.m_nextJobExp);
+      info->Invalidate();
+    }
     next = elapsedMs + 100;
   } else if (Is(plugin, "ApBarAllJobs")) {
     mode->SendMsg(mode->playerGaugeWindow ? MM_REFRESH_PLAYERGAGE : MM_TOGGLE_PLAYERGAGE, 0, 0, 0, 0);
   } else if (Is(plugin, "MenuButtons")) {
-    if (auto* menu = g_windowMgr.EnsureWindow(WID_MENUICONWND)) menu->Show(1);
+    if (auto* menu = g_windowMgr.EnsureWindow(WID_MENUICONWND)) {
+      menu->Show(1);
+      Center(menu);
+    }
   } else if (Is(plugin, "NumberFormats") && Edited("BarterZenySeparators")) {
     Barter();
-  } else if (Is(plugin, "InventoryWindow") || Is(plugin, "NumberFormats") || Is(plugin, "ShortcutWindow") || Is(plugin, "CustomUI")) {
+  } else if (Is(plugin, "ShortcutWindow")) {
+    const unsigned wait = Shortcuts(step++);
+    if (wait != UINT_MAX) next = elapsedMs + wait;
+  } else if (Is(plugin, "InventoryWindow") || Is(plugin, "NumberFormats") || Is(plugin, "CustomUI")) {
     Inventory(plugin);
     if (Is(plugin, "InventoryWindow") && Edited("ExpandLimit")) {
       const std::uint16_t packet[] = {0xb18, 150};
       mode->ReceiveExtraInventorySlots(reinterpret_cast<const unsigned char*>(packet));
+      // The game's own question before an expansion names the current limit and the next one.
+#pragma pack(push, 1)
+      struct { std::int16_t type; unsigned char result; int item; } offer{0, INVENTORY_EXPANSION_SUCCESS, 25793};
+#pragma pack(pop)
+      validating = true;
+      mode->ReceiveExtraInventoryResult(reinterpret_cast<const unsigned char*>(&offer));
+      validating = false;
     }
   } else if (Is(plugin, "InputLimits") && Edited("GuildNameSpaces")) {
     GuildName();
@@ -861,12 +1474,23 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
       Shop(mode, true);
     }
   } else if (Is(plugin, "CashShop")) {
-    Shop(mode, false);
+    if (first) {
+      Shop(mode, false);
+      ShopControls();
+    }
+    if (Edited("UseTooltips") || Edited("Tooltips")) {
+      ShopTooltip(mode);
+      next = elapsedMs + 45;
+    }
   } else if (Is(plugin, "HideFeatures")) {
     g_windowMgr.EnsureWindow(WID_NCASH_CALLWND);
     if (Edited("ShowRoulette")) return;
     if (first && !Edited("Roulette")) {
-      if (!g_windowMgr.EnsureWindow(WID_CASHSHOP_WND)) Message("Cash Shop", "The client did not open the Cash Shop.");
+      if (auto* shop = g_windowMgr.EnsureWindow(WID_CASHSHOP_WND)) {
+        Center(shop);
+      } else {
+        Message("Cash Shop", "The client did not open the Cash Shop.");
+      }
       if (!Edited("CashShop")) next = elapsedMs + 3500;
     } else {
       g_windowMgr.CloseWindow(WID_CASHSHOP_WND);
@@ -881,9 +1505,9 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
       if (first) {
         points->SendMsg(nullptr, UM_SETINFO, 1, 300, 1820, 1);
         points->Show(1);
-        Center(points);
+        Center(points, 0, -30);
       }
-      mode->ShowTooltip(points->m_tooltip.c_str(), Width() / 2 - 120, Height() / 2 + 50, -1, false, true);
+      mode->ShowTooltip(points->m_tooltip.c_str(), Width() / 2 - 120, Height() / 2 + 20, -1, false, true);
       next = elapsedMs + 45;
     }
   } else if (Is(plugin, "BookingJobFilter")) {
@@ -894,11 +1518,17 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
     UiTweaks(mode, first, elapsedMs, next);
   } else if (Is(plugin, "TranslateText")) {
     Center(g_windowMgr.EnsureWindow(WID_MACROREPORTERWND));
-    Message("\xB8\xDE\xBD\xC3\xC1\xF6", "\xBD\xC5\xB0\xED \xB3\xBB\xBF\xEB\xC0\xBB \xC0\xD4\xB7\xC2\xC7\xCF\xBC\xBC\xBF\xE4.");
-  } else if (Is(plugin, "NpcDialogLayout") || Is(plugin, "NpcSelectMenu") || Is(plugin, "Fonts")) {
-    Dialogue(mode);
+  } else if (Is(plugin, "NpcDialogLayout")) {
+    const unsigned wait = NpcLayout(mode, step++);
+    if (wait != UINT_MAX) next = elapsedMs + wait;
+  } else if (Is(plugin, "NpcSelectMenu")) {
+    Dialogue(mode, Edited("IgnoreColorCodes"));
+  } else if (Is(plugin, "Fonts")) {
+    const unsigned wait = FontText(mode, first);
+    if (wait != UINT_MAX) next = elapsedMs + wait;
+  } else if (Is(plugin, "IgnoreErrors") && (Edited("Lua") || Edited("Palette") || Edited("Resource") || Edited("EntryQueue"))) {
+    GameError();
   } else if (Is(plugin, "IgnoreErrors")) {
-    g_windowMgr.EnsureWindow(WID_RENEWQUESTWND);
     constexpr const char* error = "Not found Quest Info = 999999";
     // Confirm returns zero only when IgnoreErrors handles the missing quest. Bound the normal
     // modal wait and keep its message in the nonmodal client viewer for the rest of the preview.
@@ -911,14 +1541,19 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
   } else if (Is(plugin, "BalloonText")) {
     if (std::strncmp(setting, "Name", 4) == 0 || Edited("VerticalNameWidth")) {
       Name(mode);
-      next = elapsedMs + 30;
+      next = elapsedMs;
       return;
     }
-    if (elapsedMs >= talkAt) {
-      Say(mode, "Preview : Welcome to Prontera!");
+    // Text with colour codes is drawn without its shadow, so only the setting about the codes uses them. The game reads
+    // them in the tooltip, which asks for it, and not in the speech balloon.
+    const bool codes = Edited("TooltipColorCodes");
+    const bool tooltip = std::strncmp(setting, "Tooltip", 7) == 0;
+    if (!tooltip && elapsedMs >= talkAt) {
+      Say(mode, codes ? "Preview : Welcome to ^66CCFFProntera^FFFFFF!" : "Preview : Welcome to Prontera!");
       talkAt = elapsedMs + 2600;
     }
-    mode->ShowTooltip("^66CCFFProntera^FFFFFF\nCapital of Rune-Midgarts", Width() / 2 + 60, Height() / 2, -1, true, false);
+    mode->ShowTooltip(codes ? "^66CCFFProntera^FFFFFF\nCapital of Rune-Midgarts" : "Prontera\nCapital of Rune-Midgarts",
+                      tooltip ? Width() / 2 - 80 : Width() / 2 + 30, Height() / 2 + 20, -1, codes, false);
     next = elapsedMs + 45;
   } else if (Is(plugin, "BerserkChat")) {
     if (first) Berserk(mode);
@@ -935,13 +1570,16 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
   } else if (Is(plugin, "ClickArea")) {
     const auto& header = Replay::Instance().header;
     if (!Spawn(*mode, 1002, header.cellX + 3, header.cellY)) Message("Click area", "The client could not place the Poring.");
+    GroundItems(mode);
   } else if (Is(plugin, "ScreenFade")) {
-    mode->fadeInRequested = 1;
+    // Not through fadeInRequested: at the game's 255 ms the plugin hooks nothing, and Plugin.cpp's own hook drops
+    // every request to keep the scene changes instant.
+    g_modeFadeTick = timeGetTime();
     next = elapsedMs + 3150;
   } else if (Is(plugin, "KoreanText")) {
-    if (g_mapInfoMgr) g_mapInfoMgr->ShowMapName("prontera.rsw");
+    KoreanBanner();
     next = elapsedMs + 5000;
-  } else if (Is(plugin, "KoreanNotices")) {
+  } else if (Is(plugin, "KoreanNotices") && !Edited("HelpMessage")) {
     if (first) {
       g_session.m_loginAcceptTime = GetTickCount() - 3601000u;
       g_playTimeNoticeHours = 0;
@@ -952,9 +1590,17 @@ void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs) {
   } else if (Is(plugin, "Roulette")) {
     if (first) Roulette();
     if (Edited("CloseOnEsc")) {
-      if (first) next = elapsedMs + 2200;
-      else if (!UserInControl()) g_windowMgr.ProcessHotkeyAction(VK_ESCAPE, 1);
-    } else if (g_rouletteMgr && g_windowMgr.roulletteWnd && !Edited("GoldCost") && !Edited("SilverCost") && !Edited("BronzeCost")) {
+      // Open, Esc, a pause, and again.
+      if (UserInControl()) return;
+      if (step % 2) g_windowMgr.ProcessHotkeyAction(VK_ESCAPE, 1);
+      else if (!g_windowMgr.roulletteWnd) Roulette();
+      next = elapsedMs + (step++ % 2 ? 2400 : 1600);
+    } else if (EditsCost()) {
+      if (!UserInControl()) {
+        CountCoins((std::min)(step++ % 24, 12));
+        next = elapsedMs + 200;
+      }
+    } else if (g_rouletteMgr && g_windowMgr.roulletteWnd) {
       if (!first && !g_rouletteMgr->m_spinning) {
         g_rouletteMgr->SetResult(3, 0, 0);
         g_rouletteMgr->StartSpin(461, 341, Width() / 2 - 320, Height() / 2 - 240);

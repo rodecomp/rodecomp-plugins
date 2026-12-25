@@ -8,7 +8,7 @@
 // OnBeginEdit clears the shop prompt before native selection. OnProcess keeps
 // the stock shop from putting it back while the player edits an empty query.
 // Neither search modifies the item identity, cart, sale parameters or packets.
-// Restart-only: an open shop window keeps the controls, tab layout and texts added when it was created.
+// Loaded into a running game, it applies to the shop and icon windows created from then on.
 #include "RoPlugin.h"
 #include "ShopServices.h"
 #include "TabResources.h"
@@ -25,6 +25,7 @@
 #include "UI/Window/UIWindowMgr.h"
 #include "Jobs.h"
 #include "Search.h"
+#include "../../System/PreviewScene/ProviderApi.h"
 
 namespace {
 using namespace shop;
@@ -35,14 +36,11 @@ std::vector<long long> order;
 bool manage, images, tabSearch;
 std::unordered_map<unsigned, int> minimums;
 
+// Looked up for each search: CaseInsensitiveSearch is not a dependency, so it can be unloaded or loaded meanwhile.
 bool ignoreCase() {
-  static const bool enabled = [] {
-    if (!api->PluginVersion("CaseInsensitiveSearch")) return false;
-    auto module = GetModuleHandleW(L"CaseInsensitiveSearch.dll");
-    auto active = reinterpret_cast<bool (*)()>(GetProcAddress(module, "CaseInsensitiveSearch_CashShopEnabled"));
-    return active && active();
-  }();
-  return enabled;
+  const HMODULE module = GetModuleHandleW(L"CaseInsensitiveSearch.dll");
+  const auto active = module ? reinterpret_cast<bool (*)()>(GetProcAddress(module, "CaseInsensitiveSearch_CashShopEnabled")) : nullptr;
+  return active && active();
 }
 struct Options {
   bool byClass, byLevel;
@@ -554,6 +552,14 @@ struct ShopHook : UICashShopWnd {
   }
 };
 
+// The manager's preview of a switch whose values are still the defaults, which are the game's own: the scene shows what
+// the switch is for with sample values. Never outside a preview.
+bool sampling(const char* flag) {
+  char edited[40];
+  const DWORD size = GetEnvironmentVariableA("RO_PREVIEW_SETTING", edited, sizeof(edited));
+  return preview::Interactive() && size && size < sizeof(edited) && !std::strcmp(edited, flag);
+}
+
 int count(const char* key) {
   int n = api->SettingCount(kName, key);
   if (n <= 10) return n;
@@ -570,9 +576,38 @@ bool texts(const char* flag, const char* key, bool tooltip) {
     (tooltip ? tabs[i].tooltip : tabs[i].name) = value;
     any |= *value != 0;
   }
+  if (!any && sampling(flag)) {
+    constexpr const char* names[] = {"New", "Hot", "Potions"};
+    constexpr const char* tips[] = {"New arrivals", "Best sellers", "Potions"};
+    for (int i = 0; i < 3; ++i) (tooltip ? tabs[i].tooltip : tabs[i].name) = (tooltip ? tips : names)[i];
+    any = true;
+  }
   return any;
 }
+
+// A plain tab image for the preview's sample: one colour per state, with a lighter border.
+void sampleImage(TabImage& image, int state) {
+  std::vector<unsigned char> bytes(54 + 56 * 31 * 3);
+  const BITMAPFILEHEADER header{0x4d42, static_cast<DWORD>(bytes.size()), 0, 0, 54};
+  const BITMAPINFOHEADER info{40, 56, 31, 1, 24, BI_RGB};
+  std::memcpy(bytes.data(), &header, sizeof(header));
+  std::memcpy(bytes.data() + sizeof(header), &info, sizeof(info));
+  constexpr unsigned char colors[3][3] = {{160, 96, 32}, {32, 128, 224}, {128, 128, 128}};  // blue, green, red
+  for (int y = 0; y < 31; ++y) {
+    for (int x = 0; x < 56; ++x) {
+      const bool border = x < 2 || x > 53 || y < 2 || y > 28;
+      for (int c = 0; c < 3; ++c) bytes[54 + (y * 56 + x) * 3 + c] = border ? 230 : colors[state][c];
+    }
+  }
+  auto decoded = std::make_unique<CBitmapRes>();
+  if (decoded->DecodeBitmap(bytes.data(), static_cast<int>(bytes.size()), false)) image.bitmap = std::move(decoded);
+  else decoded->Unload();
+}
 } // namespace
+
+// Only the hooks remain, which the host removes. The windows they changed belong to the game mode, which a preview switch
+// rebuilds; the tab images are freed with the DLL.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) {}
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 7) {
@@ -580,11 +615,12 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     return false;
   }
   api = host;
-  if (!installShopServices(host)) return false;
+  if (!installShopServices(host, sampling("MoveIcon"))) return false;
   zeroSecondaryPoints = host->SettingBool(kName, "ZeroSecondaryPoints");
   if (host->SettingBool(kName, "ManageTabs")) {
     int n = count("TabOrder");
     for (int i = 0; i < n; ++i) order.push_back(host->SettingItemInt(kName, "TabOrder", i));
+    if (sampling("ManageTabs") && order == std::vector<long long>{0, 1, 2, 3, 4, 5, 6, 7, 9}) order = {7, 0, 3};
     manage = validOrder(order);
     if (!manage) {
       host->Log("%s: TabOrder must contain 1-10 unique IDs from 0 through 9, keeping native tabs", kName);
@@ -602,6 +638,11 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
         tabs[id].images[state].path = path;
         images |= *path != 0;
       }
+    }
+    if (!images && sampling("UseImages")) {
+      images = true;
+      for (int id = 0; id < 3; ++id)
+        for (int state = 0; state < 3; ++state) sampleImage(tabs[id].images[state], state);
     }
   }
   tabSearch = host->SettingBool(kName, "TabSearch");

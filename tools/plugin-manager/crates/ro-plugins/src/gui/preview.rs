@@ -121,6 +121,13 @@ fn setting_scene(plugin: &str, key: &str) -> Option<&'static str> {
         ("Critters", "CaveDrips") => "cave",
         ("Critters", "Underwater") => "underwater",
         ("Critters", _) => "meadow",
+        // Straight lines under the water show the bending; the beach's sand does not.
+        ("EnhancedWater", "Refraction") => "pool",
+        ("EnhancedWater", _) => "lagoon",
+        // It smooths shadows on curved slopes, which only the beach has.
+        ("RealTimeShadows", "NormalRadius") => "coast",
+        ("RealTimeShadows", _) => "village",
+        ("ThirdPerson", "Sight") => "far",
         ("BalloonText", key) if key.starts_with("CharInfo") => "login",
         ("BalloonText", _) => "interface",
         ("InputLimits", "GuildNameSpaces") | ("HideFeatures", "CashShop" | "Roulette" | "ShowRoulette") => "interface",
@@ -352,8 +359,7 @@ impl Preview {
     }
 
     fn from_script(name: &str, script: Script, drafts: &Drafts) -> Self {
-        let mut initial = script.camera;
-        if name == "HealthBars" { initial.hud = true; }
+        let initial = script.camera;
         Self { replay: Some(format!("{}.rrf", script.name)), landscape: script.landscape, timeline: script.timeline,
             session: None, plan: None, failure: None, provider: Some(name.to_owned()), focus_setting: None, edited: Instant::now(), drafts: drafts.clone(), initial, camera: initial,
             restart: false, closing_window: false, comparison: None, resume: script.playback != "paused", looping: script.playback == "loop",
@@ -449,7 +455,11 @@ impl Preview {
                             }
                             (settings::Kind::Int { min:Some(a), max:Some(b) }, Value::Int(v)) => { ui.add(egui::Slider::new(v, *a..=*b)); }
                             (settings::Kind::Float { min:Some(a), max:Some(b), step }, Value::Float(v)) => {
-                                ui.add(egui::Slider::new(v, *a..=*b).step_by(step.unwrap_or(0.01)));
+                                // egui rounds to the step on every frame, untouched too, and can pass the maximum by a
+                                // rounding error. Only a move is an edit.
+                                let (step, mut next) = (step.unwrap_or(0.01), *v);
+                                ui.add(egui::Slider::new(&mut next, *a..=*b).step_by(step));
+                                if (next - *v).abs() > step / 2.0 { *v = next.clamp(*a, *b); }
                             }
                             (settings::Kind::Enum(choices), Value::Str(v)) => {
                                 let caption = |choice: &settings::Choice| {
@@ -751,7 +761,7 @@ impl Snapshot {
 fn kind(preview: &Preview, category: &str) -> &'static str {
     if preview.replay.is_none() { return "login"; }
     if preview.initial.hud { return "hud"; }
-    let items = matches!(category, "Character" | "Performance") || matches!(preview.provider.as_deref(), Some("MapDebug" | "DebugTools"));
+    let items = matches!(category, "Character" | "Performance") || matches!(preview.provider.as_deref(), Some("MapDebug" | "DebugTools" | "MagicPowerGlow" | "WeaponTrails"));
     if items { "items" } else { "room" }
 }
 
@@ -779,7 +789,11 @@ impl Plan {
         let mut fixed = DefaultHasher::new();
         for plugin in selected.values().filter(|m| !m.live) {
             (&plugin.name, plugin.version.to_string()).hash(&mut fixed);
-            for setting in &plugin.settings { (&setting.key, format!("{:?}", setting.current())).hash(&mut fixed); }
+            for setting in &plugin.settings {
+                // With the edits: the host refuses to reload such a plugin, so an edited one needs a worker of its own.
+                let value = preview.drafts.get(&(plugin.name.clone(), setting.key.clone())).unwrap_or_else(|| setting.current());
+                (&setting.key, format!("{value:?}")).hash(&mut fixed);
+            }
         }
         let wiring = format!("{}|{}|{:x}", kind(preview, category), backend(name).unwrap_or_default(), fixed.finish());
         Ok(Self { selected, night, wiring })
@@ -828,7 +842,7 @@ fn environment(dir: &Path, preview: &Preview, state: &Path) -> io::Result<Vec<(&
     set("RO_PREVIEW_CLIP_MS", None);
     let provider = preview.provider.as_deref();
     set("RO_PREVIEW_FREE_CAMERA", provider.filter(|n| owns_camera(n)).map(|_| "1".into()));
-    set("RO_BENCH_PAN", provider.filter(|n| matches!(*n, "StableModelDepth" | "RendererCore" | "RendererDX12" | "RendererOpenGL" | "RendererVulkan")).map(|_| "8".into()));
+    set("RO_BENCH_PAN", provider.filter(|n| matches!(*n, "RendererCore" | "RendererDX12" | "RendererOpenGL" | "RendererVulkan")).map(|_| "8".into()));
     let (mut command, mut grf, mut category) = (None, None, None);
     if let Some(name) = provider {
         let replays = state.join("Replay");
@@ -864,7 +878,9 @@ fn selected_manifests(found: &manifest::Manifests, dir: &Path, preview: &Preview
     let plugins = dir.join("plugins");
     let requested = preview.provider.clone().unwrap_or_else(|| std::env::var("RO_PLUGINS_ONLY").unwrap_or_default());
     let mut selected = BTreeSet::new();
-    let night = requested == "LitWindows" || (requested == "Critters" && preview.focus_setting.as_deref() == Some("NightFireflies"));
+    // Lights and glowing specks barely show by day. Whole plugins, not single settings: a live edit loads no companion.
+    let night = matches!(requested.as_str(), "LitWindows" | "TorchFire" | "AmbientParticles")
+        || (requested == "Critters" && matches!(preview.focus_setting.as_deref(), Some("NightFireflies" | "Embers")));
     if preview.provider.is_some() {
         let disabled = manifest::read_disabled(&plugins);
         let backend = backend(&requested);
@@ -875,7 +891,10 @@ fn selected_manifests(found: &manifest::Manifests, dir: &Path, preview: &Preview
             // A page for the control panel to show.
             "GameControl" => &["DayNightCycle"],
             "Foliage" => &["Grass"],
-            "DayNightCycle" => &["LitWindows", "TorchFire"],
+            // It works on SmoothTerrain's ground, in the low sun DayNightCycle can set.
+            "RealTimeShadows" if preview.focus_setting.as_deref() == Some("NormalRadius") => &["SmoothTerrain", "DayNightCycle"],
+            // The light direction shows in the shadows.
+            "DayNightCycle" => &["LitWindows", "TorchFire", "RealTimeShadows"],
             _ if night => &["DayNightCycle"],
             _ => &[],
         };
@@ -952,9 +971,8 @@ fn snapshot(dir: &Path, preview: &Preview, plan: Plan, state: &Path) -> io::Resu
             }
             manifest.write_value(&key, Some(&toml_edit::value(value))).map_err(io::Error::other)?;
         }
-        // Never start a control server or write the installed game's logs from a demo.
+        // Never write the installed game's logs from a demo. GameControl starts no server in a preview, whatever Enabled says.
         let disabled: &[&str] = match name.as_str() {
-            "GameControl" => &["Enabled"],
             "DebugTools" => &["CrashCommand", "PingLog", "ResourceLog"],
             _ => &[],
         };
@@ -964,6 +982,8 @@ fn snapshot(dir: &Path, preview: &Preview, plan: Plan, state: &Path) -> io::Resu
         for ((owner, key), value) in &preview.drafts {
             if owner == &name && !disabled.contains(&key.as_str()) {
                 let manifest = manifest::Manifest::read(&target).map_err(io::Error::other)?;
+                // The host reloads a plugin whose settings text changed: an edit back to the same value changes nothing.
+                if manifest.setting(key).is_some_and(|setting| setting.current() == value) { continue; }
                 manifest.write_value(key, Some(&toml_edit::Item::Value(value.to_toml()))).map_err(io::Error::other)?;
             }
         }
@@ -1217,6 +1237,8 @@ impl Session {
         self.control.changes.clear();
         self.control.requires_restart = false;
         self.control.send(&mut self.child, 10)?;
+        // The scene being left was ready; only a reply from now on can say that the next one is.
+        self.control.flags &= !1;
         self.replay = preview.replay.clone();
         self.only = only;
         self.embedded = false;
@@ -1338,6 +1360,8 @@ mod tests {
             ("InputLimits", "CharacterName", "login"), ("InputLimits", "GuildNameSpaces", "interface"),
             ("BalloonText", "CharInfoBorderColor", "login"), ("BalloonText", "TooltipBorderColor", "interface"),
             ("HideFeatures", "GravityImages", "login"), ("HideFeatures", "CashShop", "interface"),
+            ("EnhancedWater", "Refraction", "pool"), ("EnhancedWater", "Foam", "lagoon"),
+            ("RealTimeShadows", "NormalRadius", "coast"), ("RealTimeShadows", "Contact", "village"),
             ("Critters", "Embers", "torch"), ("Critters", "Dragonflies", "pool"), ("Critters", "Splashes", "pool"),
             ("Critters", "CaveDrips", "cave"), ("Critters", "Underwater", "underwater"), ("Critters", "Pollen", "meadow"),
         ] {

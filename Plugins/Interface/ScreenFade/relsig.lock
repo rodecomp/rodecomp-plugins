@@ -9,7 +9,7 @@
 ?Instance@ResourceMgr@@SAAAV1@XZ 5590d0e9fb60c3ec
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?Resolve@@YAPBDPBD@Z b5f92417c114353e
-# source 54dfcd68ca6cd3da
+# source 245b78d37171b944
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CMode@@AEIH@Z@ro@@YAPAXP8CMode@@AEIH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CMode@@AEXXZ@ro@@YAPAXP8CMode@@AEXXZ@Z 93e56a5b52f24625
@@ -68,6 +68,7 @@
 @ ??_Gexception@std@@UAEPAXI@Z 13d127dd5a8a8183
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
+@ ?Interactive@preview@@YA_NXZ 4d0dceb8e6df1abe
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEII@Z bc12d0ab4d696750
@@ -115,7 +116,7 @@
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ _GameControl_GetPanelV1 3f285d01d7e63b48
-@ _RoPlugin_Init c8aaa6619660f074
+@ _RoPlugin_Init aec91955ad77e289
 @ _RoPlugin_Shutdown 9a5bf77941c5ef09
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb
@@ -134,7 +135,7 @@
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
 @ static:?Alpha@?A@@YAII@Z 3b88b2a7059caf17
 @ static:?DrawFadeInDetour@ModeHook@?A@@QAEXXZ 577fc02ba28a2547
-@ static:?FadeOutDetour@ModeHook@?A@@QAEIH@Z 8f26a43bcb5b3732
+@ static:?FadeOutDetour@ModeHook@?A@@QAEIH@Z c93272a88e3ad4d5
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab

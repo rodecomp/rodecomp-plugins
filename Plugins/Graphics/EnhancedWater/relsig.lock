@@ -10,7 +10,7 @@
 ?Load@ResourceMgr@@QAEPAVCRes@@PBD@Z 9d25fa04300034c9
 ?UpdateWater@GroundGeometry@@UAEXXZ 622407639190e64c
 ?WaterLevel@GroundGeometry@@QBEMHH@Z 857ad9398501a031
-# source 2e6602c31ce3f841
+# source 27fbe2a5729dcea3
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z aba1d4bc576d526a
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAHAAVCGameMode@@@Z 6736705ec1f96dcb
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCGameMode@@H@Z 55f09bee7b5a5796
@@ -877,7 +877,7 @@
 @ static:?CellOf@?A@enhanced@@YA_NABVGroundGeometry@@MMAAH1@Z 61e91f4f09ebf6ca
 @ static:?ClockFor@?A@enhanced@@YAABUFrameClock@12@I@Z 1ea0d5defdcf5240
 @ static:?CreateWakes@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 20942810a161d6b8
-@ static:?CurrentPalette@?A@enhanced@@YA?AUPalette@12@XZ 2fe1f118b8c43f21
+@ static:?CurrentPalette@?A@enhanced@@YA?AUPalette@12@XZ 9172d2de7c59cc9c
 @ static:?DrawDetour@ActorV1Hook@?A@enhanced@@QAEXPBM_N@Z 617ba1df3e10c501
 @ static:?DrawDetour@ActorV2Hook@?A@enhanced@@QAEXPBM_N@Z 07c9d35804220e51
 @ static:?DrawDetour@GroundHook@?A@enhanced@@QAEXHHAAUGroundCell@@PBM1@Z 9a00c9430d30b879
@@ -907,7 +907,7 @@
 @ static:?Quads@PublishedFrame@?A@enhanced@@QBEABV?$PointerTable@UCorners@?A@enhanced@@@3@XZ 5b6791c82ccf8a8d
 @ static:?ReadBounds@?A@enhanced@@YAXAAUWaterFrame@2@ABV?$PointerTable@UCorners@?A@enhanced@@@2@@Z c0e1228be836e022
 @ static:?ReadPlants@?A@enhanced@@YAXXZ fbca1bd0f946d4e1
-@ static:?Reflections@?A@enhanced@@YAXAAUWaterFrame@2@@Z 2164bba4b4830bbb
+@ static:?Reflections@?A@enhanced@@YAXAAUWaterFrame@2@@Z a11d6a38a46a5087
 @ static:?Release@?A@enhanced@@YAXPAUdevice@api@reshade@@PAX@Z 7c17331c19f701eb
 @ static:?ReleaseCopy@?A@enhanced@@YAXXZ e72f52fcdb311b65
 @ static:?Reset@?A@enhanced@@YAXAAVCGameMode@@H@Z 7fe356fcb3eae32b
@@ -925,7 +925,7 @@
 @ static:?UpdateDetour@GroundHook@?A@enhanced@@QAEXXZ 86857b646325e754
 @ static:?UploadPattern@?A@enhanced@@YA_NABURenderLayerFrame@@HIIW4format@api@reshade@@I@Z 2a875e76751953c4
 @ static:?WaterAt@?A@enhanced@@YA_NABVGroundGeometry@@MMAAM1@Z 04579321277e1d3a
-@ static:?WaterPalette@?A@enhanced@@YA?AUPalette@12@PBD@Z 4545cdfbb711f41f
+@ static:?WaterPalette@?A@enhanced@@YA?AUPalette@12@PBD@Z ce7d2c448f448761
 @ static:?_Alloc_sentinel_and_proxy@?$list@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@V?$allocator@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@@2@@std@@AAEXXZ 32f014ce7e3fb8c5
 @ static:?_Allocate@?$_Alloc_construct_ptr@V?$allocator@U?$_List_node@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@PAX@std@@@std@@@std@@QAEXXZ 3346da902cb9d6de
 @ static:?_Assign_grow@?$_Hash_vec@V?$allocator@V?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@@std@@@std@@@std@@@std@@@std@@QAEXIV?$_List_unchecked_iterator@V?$_List_val@U?$_List_simple_types@U?$pair@QBVCGameActor@@UTracked@?A@enhanced@@@std@@@std@@@std@@@2@@Z 5f08539b3d82ef22

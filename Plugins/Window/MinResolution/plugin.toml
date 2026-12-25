@@ -1,6 +1,6 @@
 name = "MinResolution"
 category = "Window"
-version = "1.4.0"
+version = "1.5.0"
 unload = "live"
 description = "Changes the client's smallest and largest screen resolution: a HEIGHT more than 104 pixels below the minimum is replaced by the minimum size, 1024x768 by default."
 

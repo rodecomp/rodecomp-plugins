@@ -71,7 +71,7 @@ namespace {
 
   char g_counter[16];
 
-  void Rewrite(UIWindow*, bool right, int&, int&, const char*& text, void*) {
+  void Rewrite(UIWindow* window, bool right, int& x, int&, const char*& text, void*) {
     if (!g_inPartyPaint || right) {
       return;
     }
@@ -79,6 +79,9 @@ namespace {
     std::sprintf(counter, "%d/%d", g_session.PartyCount(), 12);
     if (std::strcmp(text, counter) == 0) {
       std::sprintf(g_counter, "%d/%d", g_session.PartyCount(), g_partyLimit);
+      // The counter's box ends where "12/12" does: a longer text starts further left.
+      const int wider = window->TextWidth(g_counter, 0, 0, 12, 0, 0) - window->TextWidth(counter, 0, 0, 12, 0, 0);
+      if (wider > 0) x -= wider;
       text = g_counter;
     }
   }

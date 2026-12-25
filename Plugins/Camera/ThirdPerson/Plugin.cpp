@@ -528,7 +528,7 @@ namespace {
     const float h = static_cast<float>(v.height);
     const float zone = behind::kCatch * h;
     const behind::Aim aim = behind::AimAt(monsters, static_cast<float>(cx), static_cast<float>(cy),
-                                          g_aimPull ? std::max(zone, behind::kPullReach * h) : zone, g.locked,
+                                          g_aimPull ? behind::kPullReach * h : zone, g.locked,
                                           g_aimPull ? behind::kLockReach * h : zone);
     g.aimed = aim.id;
     g.putX = static_cast<int>(std::lround(aim.x));

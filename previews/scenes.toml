@@ -183,7 +183,7 @@ min_distance = 150
 max_distance = 480
 
 [cave]
-map = "ro_lab_torch"
+map = "ro_lab_cave"
 x = 20
 y = 20
 rotation = 45
@@ -195,7 +195,7 @@ min_distance = 150
 max_distance = 480
 
 [underwater]
-map = "ro_lab_water"
+map = "ro_lab_sea"
 x = 20
 y = 20
 rotation = 45
@@ -321,6 +321,42 @@ y = 20
 rotation = 45
 distance = 260
 tilt = 35
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[lagoon]
+map = "ro_lab_bay"
+x = 20
+y = 20
+rotation = 45
+distance = 285
+tilt = 30
+hud = false
+playback = "play"
+min_distance = 150
+max_distance = 480
+
+[wood]
+map = "ro_lab_wood"
+x = 20
+y = 20
+rotation = 45
+distance = 260
+tilt = 20
+hud = false
+playback = "play"
+min_distance = 100
+max_distance = 480
+
+[far]
+map = "ro_lab_far"
+x = 40
+y = 20
+rotation = 0
+distance = 285
+tilt = 18
 hud = false
 playback = "play"
 min_distance = 150

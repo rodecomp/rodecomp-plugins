@@ -3,7 +3,7 @@
 ?GetRenderSystemHolder@@YAPAURenderSystemHolder@@XZ 3297fe2a6f2da39f
 ?IsWindowed@RenderSystemHolder@@QBE_NXZ a49f410daedcd6db
 ?WindowProc@@YGJPAUHWND__@@IIJ@Z 00b1b1b28f32f1f9
-# source 0c43ff16d95adf7a
+# source c731ed4ab3de693d
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P6GJPAUHWND__@@IIJ@Z@ro@@YAPAXP6GJPAUHWND__@@IIJ@Z@Z 93e56a5b52f24625
 @ ??$Hook@P6GJPAUHWND__@@IIJ@ZP6GJ0IIJ@Z@ro@@YA_NPBURoHostApi@@P6GJPAUHWND__@@IIJ@Z2AAP6GJ1IIJ@ZPBD@Z 3b9af102a5b8e0b1
@@ -64,6 +64,7 @@
 @ ??_H@YGXPAXIIP6EPAX0@Z@Z d73ec0f7fa80cd8f
 @ ??__Finstance@?1??conv_error_category@jsoncons@@YAABVerror_category@std@@XZ@YAXXZ a1e928dac7d269cb
 @ ?CallerModule@ro@@YAPAUHINSTANCE__@@PAX@Z fb6d9b8b3f27d9a6
+@ ?Interactive@preview@@YA_NXZ 4d0dceb8e6df1abe
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
 @ ?_Calculate_growth@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@ABEII@Z bc12d0ab4d696750
@@ -110,10 +111,12 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init f152ea3848c868a9
+@ _PreviewSettingV1 fab78ac14068ed2b
+@ _RoPlugin_Init 256f3f7ef5bdb100
 @ _WindowFrame_OnMaximize 9fbd1071451b4523
 @ _WindowFrame_OnResized 1b47697c68e3d9a0
 @ _WindowFrame_OnSizing 2add05c09f700cf8
+@ _WindowFrame_PreviewEdit 9e79daf2157d6a79
 @ _WindowFrame_RemoveAll 1685568c6cbae34a
 @ _WindowFrame_Resizable 0ccf34123cdd6efc
 @ _wmemcpy 5bcc5c06d718b520

@@ -13,5 +13,7 @@
 MINRESOLUTION_API int MinResolution_SmallestHeight();
 // The MinWidth setting: the width of that minimum size, which a window resizer can use as its smallest width.
 MINRESOLUTION_API int MinResolution_MinWidth();
+// Replaces a saved resolution with the one the client starts at.
+MINRESOLUTION_API void MinResolution_Limit(int* width, int* height);
 
 #endif
