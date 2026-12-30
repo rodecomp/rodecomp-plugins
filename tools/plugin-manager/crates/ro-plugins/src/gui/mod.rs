@@ -12,6 +12,8 @@ mod model;
 mod search;
 mod smart_effects;
 mod catalog;
+#[cfg(windows)]
+mod stills;
 mod theme;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -499,6 +501,12 @@ struct App {
     /// Workers taken out of the pool, until their process has ended.
     #[cfg(windows)]
     retired: Vec<preview::Preview>,
+    /// Actions that change files the workers have open, and since when they wait for the retired ones to end.
+    #[cfg(windows)]
+    waiting: Option<(Vec<Action>, Instant)>,
+    /// The last picture of each plugin's scene, shown while its worker starts.
+    #[cfg(windows)]
+    stills: stills::Stills,
     /// The size in pixels plain scenes are drawn at in the panel as it is now, and when that last changed.
     #[cfg(windows)]
     preview_size: Vec2,
@@ -537,6 +545,8 @@ struct App {
     game: GameState,
     processes: ProcessWatch,
     files: FileWatch,
+    /// The watched files as the last reload saw them (see [`model::fingerprint`]).
+    files_seen: u64,
     toast: Option<Toast>,
     selected: Option<String>,
     reset_settings_scroll: bool,
@@ -741,6 +751,10 @@ impl App {
             #[cfg(windows)]
             retired: Vec::new(),
             #[cfg(windows)]
+            waiting: None,
+            #[cfg(windows)]
+            stills: stills::Stills::default(),
+            #[cfg(windows)]
             hovered: None,
             #[cfg(windows)]
             hovered_setting: None,
@@ -757,6 +771,7 @@ impl App {
             game: processes.state(),
             processes,
             files,
+            files_seen: 0,
             toast: None,
             selected: None,
             reset_settings_scroll: false,
@@ -802,7 +817,8 @@ impl App {
         self.running() || self.no_loader()
     }
 
-    fn read_exe_info(&self) -> ExeInfo {
+    /// `built`: the manifests of the build output.
+    fn read_exe_info(&self, built: &manifest::Manifests) -> ExeInfo {
         let several_exes = exe_count(&self.client) > 1;
         if self.exe.as_os_str().is_empty() || !self.exe.is_file() {
             return ExeInfo { several_exes, ..ExeInfo::default() };
@@ -810,21 +826,39 @@ impl App {
         let kind = exe_kind(&self.exe);
         let backup = Some(exe_setup::backup_of(&self.exe)).filter(|path| path.is_file());
         let update = match (&kind, PluginSet::find(&self.build), &self.snapshot) {
-            (ExeKind::PluginBuild, Ok(set), Some(snapshot)) => exe_setup::update_reason(&self.exe, &set, &snapshot.status),
+            (ExeKind::PluginBuild, Ok(set), Some(snapshot)) => exe_setup::update_reason(&self.exe, &set, built, &snapshot.found, &snapshot.status),
             _ => None,
         };
         ExeInfo { kind: Some(kind), backup, update, exists: true, several_exes }
     }
 
+    /// The watched files as they are now.
+    fn fingerprint(&self) -> u64 {
+        let plugins = self.client.join("plugins");
+        let watched = if plugins.is_dir() { &plugins } else { &self.client };
+        model::fingerprint(&[watched, &paths::build_plugins(&self.build)])
+    }
+
     fn reload(&mut self) {
+        // Before reading: a file written meanwhile then counts as changed.
+        self.files_seen = self.fingerprint();
         #[cfg(windows)]
         { self.groups = None; self.hovered = None; self.spare = None; }
+        #[cfg(windows)]
+        let renderers = self.snapshot.as_ref().map(renderers_on);
         self.snapshot = self.client_ok().then(|| Snapshot::read(&self.client, self.game.recorded_image.as_deref()));
-        self.exe_info = self.read_exe_info();
-        let installed = self.snapshot.as_ref().map(|s| s.found.clone()).unwrap_or_default();
+        // The workers have a plugin list of their own, but they draw with the renderer that is turned on.
+        #[cfg(windows)]
+        if renderers.is_some_and(|before| self.snapshot.as_ref().map(renderers_on) != Some(before)) {
+            self.stop_previews();
+            self.preview_selection = None;
+        }
         let build_plugins = paths::build_plugins(&self.build);
-        self.build_listing =
-            (!self.build.as_os_str().is_empty() && build_plugins.is_dir()).then(|| BuildListing::read(&build_plugins, &installed));
+        let built = (!self.build.as_os_str().is_empty() && build_plugins.is_dir()).then(|| manifest::manifests(&build_plugins));
+        self.exe_info = self.read_exe_info(built.as_ref().map_or(&manifest::Manifests::new(), |(found, _)| found));
+        let none = manifest::Manifests::new();
+        let installed = self.snapshot.as_ref().map_or(&none, |s| &s.found);
+        self.build_listing = built.map(|built| BuildListing::of(&build_plugins, built, installed));
         if let (Some(snapshot), Some(selected)) = (&self.snapshot, &self.selected) {
             if !snapshot.names.contains(selected) {
                 self.selected = None;
@@ -1120,14 +1154,34 @@ impl App {
     fn apply(&mut self, action: Action) {
         #[cfg(windows)]
         {
-            // These change the client's files, which the preview workers run from. Another exe (`set_exe`), a started
-            // game and the install page stop them on their own.
-            if matches!(&action, Action::SetOff(..) | Action::RestoreDisabled(_) | Action::Install(..) | Action::Uninstall(_)
-                | Action::RunSetup(_) | Action::RunTranslation(_) | Action::ImportSettings) {
+            // These change the client's files, which the preview workers run from: they wait until the workers have
+            // ended (see `run_waiting`). Another exe (`set_exe`), a started game, the install page and another renderer
+            // (`reload`) stop them on their own.
+            if matches!(&action, Action::Install(..) | Action::Uninstall(_) | Action::RunSetup(_) | Action::RunTranslation(_)
+                | Action::ImportSettings) {
                 self.stop_previews();
                 self.preview_selection = None;
+                self.waiting.get_or_insert_with(|| (Vec::new(), Instant::now())).0.push(action);
+                self.run_waiting();
+                return;
             }
         }
+        self.perform(action);
+    }
+
+    /// Performs the actions that waited for the preview workers to end. One that does not end in time holds up nothing:
+    /// the action then says which file is in use.
+    #[cfg(windows)]
+    fn run_waiting(&mut self) {
+        const PATIENCE: Duration = Duration::from_secs(5);
+        self.retired.retain_mut(|worker| !worker.stopped());
+        if let Some((actions, _)) = self.waiting.take_if(|(_, since)| self.retired.is_empty() || since.elapsed() >= PATIENCE) {
+            for action in actions { self.perform(action); }
+        }
+        if self.waiting.is_some() { self.ctx.request_repaint_after(Duration::from_millis(30)); }
+    }
+
+    fn perform(&mut self, action: Action) {
         match action {
             Action::Select(name) => {
                 self.select(name);
@@ -1664,7 +1718,7 @@ impl App {
         let found = self.find_worker(|worker| worker.takes(&group));
         if let Some(i) = found { self.pool[i].0.set_low_priority(false); }
         let ready = found.filter(|&i| self.pool[i].0.ready()).map(|i| self.pool.remove(i).0);
-        if let Some(mut old) = old && old.park() { self.pool_insert(old); }
+        if let Some(old) = old { self.put_away(old); }
         match ready {
             Some(mut worker) => { self.live = Some(worker.retarget(&self.exe, next).map_err(|next| (next, false))?); Ok(()) }
             None => Err((next, found.is_some())),
@@ -1680,6 +1734,14 @@ impl App {
     #[cfg(windows)]
     fn retire(&mut self, index: usize) {
         let (mut worker, _) = self.pool.remove(index);
+        worker.stop();
+        self.retired.push(worker);
+    }
+
+    /// Keeps a worker that is not needed now hidden for the next selection, or ends one that is of no more use.
+    #[cfg(windows)]
+    fn put_away(&mut self, mut worker: preview::Preview) {
+        if worker.park() { return self.pool_insert(worker); }
         worker.stop();
         self.retired.push(worker);
     }
@@ -1789,13 +1851,15 @@ impl App {
         // Starting a process holds up the window: not while an edit is on its way to the screen, nor for a size the
         // window is still leaving.
         if self.live.as_ref().is_some_and(preview::Preview::updating) || self.preview_size.x <= 0.0 { return; }
+        // The selected plugin's own client comes first: another one starting beside it would slow it down.
+        if self.preview_selection.is_some() && self.live.is_none() { return; }
         if self.resized.elapsed() < RESIZE_REST {
             self.ctx.request_repaint_after(RESIZE_REST);
             return;
         }
         // Two clients can only share the preview at the same size.
         if let Some(i) = self.pool.iter().position(|(worker, _)| worker.stale(self.preview_size)) { self.retire(i); }
-        let enabled = self.prewarm && !self.locked() && self.job.is_none() && matches!(self.page, Page::Plugins);
+        let enabled = self.prewarm && !self.locked() && self.job.is_none() && self.waiting.is_none() && matches!(self.page, Page::Plugins);
         let Some(snapshot) = self.snapshot.as_ref().filter(|s| enabled && s.found.contains_key("PreviewScene") && s.found.contains_key("BenchmarkScene")) else { return };
         let live_scene = |m: &manifest::Manifest| m.previews.iter().find_map(|p| match p { manifest::Preview::Live { scene, .. } => Some(scene.clone()), _ => None });
         let group_of = |name: &str, scene: &str| preview::Preview::scene(name, scene, &BTreeMap::new()).ok().and_then(|mut p| p.group(&snapshot.found, &self.exe));
@@ -1872,34 +1936,44 @@ impl App {
             (None, None) => return,
         };
         let started = next.map_err(std::io::Error::other)
-            .and_then(|mut worker| worker.prewarm(frame, &self.exe, self.preview_size).map(|()| worker));
+            .and_then(|mut worker| {
+                // From the manifests already read.
+                worker.group(&snapshot.found, &self.exe);
+                worker.prewarm(frame, &self.exe, self.preview_size).map(|()| worker)
+            });
         match started {
-            Ok(worker) => {
+            Ok(mut worker) => {
                 if low { worker.set_low_priority(true); }
                 self.quiet = Instant::now();
                 self.pool_insert(worker);
             }
             Err(error) => {
                 eprintln!("Preview prewarm: {error}");
-                self.groups = Some(Vec::new());
-                self.own_groups.clear();
-                self.hovered = None;
-                self.hovered_setting = None;
+                self.stop_prewarming();
             }
         }
     }
 
+    /// Until the next reload: starting a worker failed, and would again.
+    #[cfg(windows)]
+    fn stop_prewarming(&mut self) {
+        self.groups = Some(Vec::new());
+        self.own_groups.clear();
+        self.hovered = None;
+        self.hovered_setting = None;
+    }
+
+    /// Ends every worker without waiting: a client can take over half a second to go.
     #[cfg(windows)]
     fn stop_previews(&mut self) {
-        self.live = None;
-        self.other = None;
-        self.pool.clear();
+        let workers = self.live.take().into_iter().chain(self.other.take()).chain(self.pool.drain(..).map(|(worker, _)| worker));
+        self.retired.extend(workers.map(|mut worker| { worker.stop(); worker }));
     }
 
     #[cfg(windows)]
     fn park_other(&mut self) {
         if let Some(live) = &mut self.live { live.unpair(); }
-        if let Some(mut other) = self.other.take() && other.park() { self.pool_insert(other); }
+        if let Some(other) = self.other.take() { self.put_away(other); }
     }
 
     /// Keeps the second client on the visible one's scene, without the plugin. A ready worker switches together with the
@@ -1975,7 +2049,7 @@ impl App {
             if self.preview_size.x > 0.0 { self.resized = Instant::now(); }
             self.preview_size = size;
         }
-        let plugin = self.snapshot.as_ref().filter(|s| self.prewarm && !self.locked() && self.job.is_none()
+        let plugin = self.snapshot.as_ref().filter(|s| self.prewarm && !self.locked() && self.job.is_none() && self.waiting.is_none()
             && matches!(self.page, Page::Plugins) && s.found.contains_key("PreviewScene") && s.found.contains_key("BenchmarkScene"))
             .and_then(|s| s.found.get(self.selected.as_ref()?));
         let target = plugin.and_then(|m| m.previews.iter().find_map(|p| match p {
@@ -1988,7 +2062,7 @@ impl App {
                 Some(_) => {}
                 None => {
                     self.park_other();
-                    if let Some(mut old) = self.live.take() && old.park() { self.pool_insert(old); }
+                    if let Some(old) = self.live.take() { self.put_away(old); }
                 }
             }
             self.preview_selection = selection.as_ref().map(|(name, _)| (name.clone(), Instant::now() + Duration::from_millis(380)));
@@ -2014,6 +2088,13 @@ impl App {
             if starting { ui.ctx().request_repaint_after(Duration::from_millis(15)); }
         }
         if !self.static_tab && !blocked { self.update_other(frame, ui.ctx()); }
+        let still = selection.as_ref().and_then(|(name, _)| self.stills.of(ui.ctx(), &self.exe, name));
+        if let Some(live) = &mut self.live {
+            if live.bare() && let Some(still) = &still { live.show_while_loading(still.clone()); }
+            if live.settled() && !self.static_tab && !blocked && let Some((name, _)) = &selection {
+                self.stills.keep(ui.ctx(), &self.exe, name, live);
+            }
+        }
         let Some((m, scene)) = self.snapshot.as_ref().zip(selection.as_ref())
             .and_then(|(s, (name, scene))| Some((s.found.get(name)?, scene.as_str()))) else { return };
         let height = self.live.as_ref().map_or(plain, |live| live.height(available));
@@ -2057,7 +2138,12 @@ impl App {
                 live.loading(ui, size);
                 return;
             }
-            if m.previews.iter().any(|p| !matches!(p, manifest::Preview::Live { .. })) {
+            if let Some(still) = still.filter(|_| self.live.is_none()) {
+                let (area, _) = ui.allocate_exact_size(size, Sense::hover());
+                let full = still.size_vec2();
+                let rect = egui::Rect::from_center_size(area.center(), full * (size / full).min_elem());
+                ui.painter().image(still.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+            } else if m.previews.iter().any(|p| !matches!(p, manifest::Preview::Live { .. })) {
                 self.media.show(ui, m, &self.drafts);
             } else { ui.allocate_space(size); }
         });
@@ -3172,7 +3258,7 @@ impl eframe::App for App {
         let updating = self.live.as_ref().is_some_and(preview::Preview::updating);
         #[cfg(not(windows))]
         let updating = false;
-        let files_changed = !updating && self.files.take();
+        let files_changed = !updating && self.files.take() && self.fingerprint() != self.files_seen;
         #[cfg(windows)]
         {
             let workers: Vec<u32> = self.live.iter().chain(&self.other).chain(self.pool.iter().map(|(p, _)| p)).chain(&self.retired).filter_map(preview::Preview::worker_pid).collect();
@@ -3184,7 +3270,14 @@ impl eframe::App for App {
                 self.stop_previews();
                 self.preview_selection = None;
             }
-            self.pool.retain_mut(|(worker, _)| worker.idle());
+            self.run_waiting();
+            let mut refused = false;
+            self.pool.retain_mut(|(worker, _)| {
+                let going = worker.idle();
+                refused |= !going && worker.refused();
+                going
+            });
+            if refused { self.stop_prewarming(); }
             if ctx.input(|i| i.pointer.any_down() || !i.events.is_empty()) { self.quiet = Instant::now(); }
             // One each time: the next look sees the memory it gave back.
             if let Some(i) = self.pool.iter().position(|(worker, _)| self.is_own(worker)) && preview::free_memory() < OWN_WORKER_STOP {
@@ -3272,6 +3365,14 @@ impl eframe::App for App {
         }
     }
 
+    /// Windows ends the workers with this process, the only one that holds their jobs. Dropping them here would wait for
+    /// each; their folders are reclaimed by the next preview.
+    #[cfg(windows)]
+    fn on_exit(&mut self) {
+        self.stop_previews();
+        self.retired.drain(..).for_each(std::mem::forget);
+    }
+
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         storage.set_string(KEY_CLIENT, self.client.to_string_lossy().into_owned());
         storage.set_string(KEY_CLIENT_EXE, self.exe.to_string_lossy().into_owned());
@@ -3282,6 +3383,12 @@ impl eframe::App for App {
         #[cfg(windows)]
         storage.set_string(KEY_PREWARM, if self.prewarm { "on" } else { "off" }.to_owned());
     }
+}
+
+/// Which renderers are installed and turned on.
+#[cfg(windows)]
+fn renderers_on(snapshot: &Snapshot) -> [bool; 3] {
+    preview::RENDERERS.map(|name| snapshot.found.contains_key(name) && !snapshot.is_off(name))
 }
 
 /// Filled for a live status, a ring for a plugin that is off.

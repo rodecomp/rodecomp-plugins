@@ -15,6 +15,7 @@ use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::ptr::{null, null_mut};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -54,6 +55,8 @@ pub(super) struct Preview {
     landscape: Vec<String>,
     timeline: String,
     session: Option<Session>,
+    /// A worker being started, until its process exists: then it is `session`.
+    launch: Option<Launch>,
     /// Read by group() for the next start or switch, which takes it.
     plan: Option<Plan>,
     failure: Option<String>,
@@ -222,7 +225,9 @@ impl Preview {
     }
 
     /// Whether this worker can take a preview of `group` in place, once it is ready.
-    pub(super) fn takes(&self, group: &str) -> bool { self.session.as_ref().is_some_and(|session| session.takes(group)) }
+    pub(super) fn takes(&self, group: &str) -> bool {
+        self.session.as_ref().is_some_and(|session| session.takes(group)) || self.launch.as_ref().is_some_and(|launch| launch.wiring == group)
+    }
 
     /// The size this scene is drawn at when the panel gives a plain scene `size` pixels. The native inventory and chat
     /// windows have fixed pixel sizes: fit the complete frame into the panel instead of constructing a clipped UI at
@@ -238,13 +243,75 @@ impl Preview {
 
     pub(super) fn prewarm(&mut self, frame: &eframe::Frame, exe: &Path, size: Vec2) -> io::Result<()> {
         let size = self.drawn_size(size);
-        let bounds = [0, 0, size.x as i32, size.y as i32];
-        self.session = Some(Session::start(frame, exe, bounds, self, true)?);
+        self.start(frame, exe, [0, 0, size.x as i32, size.y as i32], true)
+    }
+
+    /// Starts a worker. Its files and its process are made on a thread, which takes 0.1 to 0.7 s; see [`Preview::arrive`].
+    fn start(&mut self, frame: &eframe::Frame, exe: &Path, bounds: [i32; 4], hidden: bool) -> io::Result<()> {
+        let dir = exe.parent().filter(|_| exe.is_absolute()).ok_or_else(|| io::Error::other(t!("preview.path")))?.to_owned();
+        // The login screens fill the whole viewport (t_login.jpg, the wallpaper, the panels placed in quarters and
+        // thirds of it), so they have the shape of the game's window. Render them at the player's resolution, as
+        // the game does; show() then fits that surface into the panel without distorting it.
+        let bounds = if self.replay.is_none() { let (width, height) = login_resolution(&dir); [bounds[0], bounds[1], width, height] } else { bounds };
+        let plan = match self.plan.take() { Some(plan) => plan, None => Plan::read(&dir, self)? };
+        let wiring = plan.wiring.clone();
+        let container = Container::new(frame, bounds, hidden)?;
+        let gestures = gestures::Gestures::install(container.0)?;
+        let (order, exe, parent) = (self.order(), exe.to_owned(), container.0 as usize);
+        let (send, result) = mpsc::channel();
+        // A result nobody waits for any more is dropped, and its job ends the process.
+        std::thread::Builder::new().name("preview start".into()).spawn(move || { let _ = send.send(order.launch(&dir, &exe, plan, parent)); })?;
+        self.launch = Some(Launch { wiring, result, gestures, container, bounds, hidden, low: false, edited: false });
         Ok(())
     }
 
+    /// Takes over the process of a worker being started, once there is one.
+    fn arrive(&mut self) -> io::Result<()> {
+        let Some(launch) = &self.launch else { return Ok(()) };
+        let started = match launch.result.try_recv() {
+            Err(TryRecvError::Empty) => return Ok(()),
+            Err(TryRecvError::Disconnected) => Err(io::Error::other(t!("preview.window_timeout"))),
+            Ok(started) => started,
+        };
+        let Some(Launch { wiring, gestures, container, bounds, hidden, low, edited, .. }) = self.launch.take() else { return Ok(()) };
+        let Started { only, job, child, state, shows_example } = started?;
+        self.shows_example = shows_example && !edited;
+        let autoplay = self.provider.is_none() && self.replay.is_some() && std::env::var_os("RO_PREVIEW_AUTOPLAY").is_some();
+        // An edit made meanwhile is not in the worker's files.
+        let control = Control { camera: self.camera, queued: if autoplay { 3 } else { 0 }, requires_restart: edited, ..Control::default() };
+        let started = Instant::now();
+        self.session = Some(Session { only, wiring, _job: job, child, replay: self.replay.clone(), gestures, holes: Default::default(), container, state, control, bounds,
+            surface: Vec2::new(bounds[2] as f32, bounds[3] as f32), started, next_poll: started, embedded: false, switching: false, hidden, stopping: None });
+        if low { self.set_low_priority(true); }
+        Ok(())
+    }
+
+    /// What a thread needs of this preview to start its worker.
+    fn order(&self) -> Order {
+        let mut order = Self::new(self.replay.clone(), self.landscape.clone());
+        order.timeline = self.timeline.clone();
+        order.provider = self.provider.clone();
+        order.focus_setting = self.focus_setting.clone();
+        order.drafts = self.drafts.clone();
+        (order.initial, order.camera, order.looping, order.without) = (self.initial, self.camera, self.looping, self.without);
+        Order(order)
+    }
+
+    /// What the scene shows now, for the next time it has to load; none while it is hidden or runs without the plugin.
+    pub(super) fn picture(&self) -> Option<egui::ColorImage> {
+        self.session.as_ref().filter(|session| session.embedded && !session.hidden && !self.alone()).and_then(|session| session.container.picture())
+    }
+
+    pub(super) fn id(&self) -> u64 { self.id }
+
+    /// Whether it has no picture to show while it loads.
+    pub(super) fn bare(&self) -> bool { !self.ready() && self.held.is_none() }
+
+    pub(super) fn show_while_loading(&mut self, picture: egui::TextureHandle) { self.held = Some(picture); }
+
     /// Lets the worker run after everything else on the machine (`low`), or like any program again.
-    pub(super) fn set_low_priority(&self, low: bool) {
+    pub(super) fn set_low_priority(&mut self, low: bool) {
+        if let Some(launch) = &mut self.launch { launch.low = low; }
         if let Some(session) = &self.session {
             // SAFETY: the session owns the process handle.
             unsafe { SetPriorityClass(session.child.as_raw_handle(), if low { BELOW_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS }) };
@@ -252,6 +319,16 @@ impl Preview {
     }
 
     pub(super) fn idle(&mut self) -> bool {
+        if self.launch.is_some() {
+            return match self.arrive() {
+                Ok(()) => true,
+                Err(error) => {
+                    eprintln!("Preview start: {error}");
+                    self.failure = Some(t!("preview.start_error", error = error));
+                    false
+                }
+            };
+        }
         let Some(session) = self.session.as_mut() else { return false };
         if session.embedded && session.control.pending.is_none() {
             return matches!(session.child.try_wait(), Ok(None));
@@ -270,8 +347,13 @@ impl Preview {
 
     pub(super) fn failed(&self) -> bool { self.failure.is_some() }
 
+    /// Whether its worker could not even be started.
+    pub(super) fn refused(&self) -> bool { self.failure.is_some() && self.session.is_none() }
+
     /// Ends the worker without waiting for it. To be dropped once [`Preview::stopped`]: dropping it earlier waits.
     pub(super) fn stop(&mut self) {
+        self.launch = None;
+        self.hide();
         if let Some(session) = &mut self.session { let _ = session.child.kill(); }
     }
 
@@ -290,7 +372,7 @@ impl Preview {
     }
 
     /// Whether it still needs a worker, and none failed to start for it.
-    pub(super) fn unstarted(&self) -> bool { self.session.is_none() && self.failure.is_none() }
+    pub(super) fn unstarted(&self) -> bool { self.session.is_none() && self.launch.is_none() && self.failure.is_none() }
 
     /// Whether the plugin takes edits in the running game (its PreviewSettingV1).
     pub(super) fn simulate_fps(&mut self, fps: i32) {
@@ -306,7 +388,7 @@ impl Preview {
     pub(super) fn alone(&self) -> bool { self.without || self.show_without }
 
     /// Whether its worker is on its way: started or switched, and not ready yet.
-    pub(super) fn starting(&self) -> bool { self.session.as_ref().is_some_and(|session| !session.embedded) }
+    pub(super) fn starting(&self) -> bool { self.launch.is_some() || self.session.as_ref().is_some_and(|session| !session.embedded) }
 
     /// Moves a hidden worker's start or switch along; one that fails leaves why in `failure`.
     pub(super) fn pump(&mut self) {
@@ -333,7 +415,10 @@ impl Preview {
         (available * share).clamp(145.0, if share > 0.5 { 900.0 } else { 440.0 })
     }
 
-    pub(super) fn surface(&self) -> Vec2 { self.session.as_ref().map_or(Vec2::ZERO, |session| session.surface) }
+    pub(super) fn surface(&self) -> Vec2 {
+        self.launch.as_ref().map(|launch| Vec2::new(launch.bounds[2] as f32, launch.bounds[3] as f32))
+            .or_else(|| self.session.as_ref().map(|session| session.surface)).unwrap_or(Vec2::ZERO)
+    }
 
     /// The same scene without the plugin, when `other` does not show that yet.
     pub(super) fn twin(&self, other: Option<&mut Self>) -> Option<Self> {
@@ -477,7 +562,7 @@ impl Preview {
             }
             return false;
         }
-        if self.session.is_none() {
+        if self.unstarted() {
             if let Err(error) = self.prewarm(frame, exe, pixels) {
                 self.failure = Some(t!("preview.start_error", error = error));
                 ui.ctx().request_repaint();
@@ -783,6 +868,7 @@ impl Preview {
         // A switch or a choice is final at the first click.
         self.edited = (!matches!(setting.kind, settings::Kind::Bool | settings::Kind::Enum(_))).then(Instant::now);
         self.drafts.insert((name.to_owned(), key.to_owned()), value.clone());
+        if let Some(launch) = &mut self.launch { launch.edited = true; }
         let Some(session) = &mut self.session else { return };
         session.control.tick = self.edit_tick;
         session.control.apply(setting_wire(name, setting, value).filter(|_| !example));
@@ -808,6 +894,7 @@ impl Preview {
     }
 
     pub(super) fn park(&mut self) -> bool {
+        if self.launch.is_some() { return self.failure.is_none() && !self.restart && self.comparison.is_none(); }
         let Some(session) = self.session.as_mut() else { return false };
         // One on its way to a scene goes on hidden, for the next selection.
         if session.stopping.is_some() || self.failure.is_some() || self.restart || self.comparison.is_some() { return false; }
@@ -819,7 +906,7 @@ impl Preview {
 
     pub(super) fn new(replay: Option<String>, landscape: Vec<String>) -> Self {
         let initial = Camera::from_environment();
-        Self { replay, landscape, timeline: String::new(), session: None, plan: None, failure: None, provider: None, focus_setting: None, edited: None, drafts: Drafts::new(), initial, camera: initial,
+        Self { replay, landscape, timeline: String::new(), session: None, launch: None, plan: None, failure: None, provider: None, focus_setting: None, edited: None, drafts: Drafts::new(), initial, camera: initial,
             restart: false, closing_window: false, comparison: None, looping: false, limits: (100, 800), scene_rect: egui::Rect::NOTHING,
             without: false, show_without: false, held: None, held_painted: false, id: next_id(), twin_of: 0, partner: None, split: None, edit_tick: 0, shows_example: false, compares: true }
     }
@@ -842,7 +929,7 @@ impl Preview {
     fn from_script(name: &str, script: Script, drafts: &Drafts) -> Self {
         let initial = script.camera;
         Self { replay: Some(format!("{}.rrf", script.name)), landscape: script.landscape, timeline: script.timeline,
-            session: None, plan: None, failure: None, provider: Some(name.to_owned()), focus_setting: None, edited: None, drafts: drafts.clone(), initial, camera: initial,
+            session: None, launch: None, plan: None, failure: None, provider: Some(name.to_owned()), focus_setting: None, edited: None, drafts: drafts.clone(), initial, camera: initial,
             restart: false, closing_window: false, comparison: None, looping: script.playback == "loop",
             limits: script.limits, scene_rect: egui::Rect::NOTHING, without: false, show_without: false, held: None, held_painted: false,
             id: next_id(), twin_of: 0, partner: None, split: None, edit_tick: 0, shows_example: false, compares: true }
@@ -1069,18 +1156,16 @@ impl Preview {
         let bounds = pixels(rect, scale);
         if self.session.is_none() {
             if close || bounds[2] <= 0 || bounds[3] <= 0 {
+                self.launch = None;
                 return close;
             }
-            match Session::start(frame, exe, bounds, self, false) {
-                Ok(session) => self.session = Some(session),
-                Err(error) => {
-                    self.failure = Some(t!("preview.start_error", error = error));
-                    ui.ctx().request_repaint();
-                    return false;
-                }
-            }
+            let started = if self.launch.is_some() { self.arrive() } else { self.start(frame, exe, bounds, false) };
+            if let Err(error) = started { self.failure = Some(t!("preview.start_error", error = error)); }
         }
-        let session = self.session.as_mut().unwrap();
+        let Some(session) = self.session.as_mut() else {
+            ui.ctx().request_repaint_after(Duration::from_millis(15));
+            return false;
+        };
         // The game's window is above everything egui paints: leave holes where menus, lists and tooltips are.
         if session.gestures.focused() && egui::Popup::is_any_open(ui.ctx()) { egui::Popup::close_all(ui.ctx()); }
         let mut holes = overlays(ui.ctx(), scale, bounds);
@@ -1321,7 +1406,7 @@ impl Snapshot {
 }
 
 /// The kind of scene a worker is started for: "login" (no replay), "hud" (a surface large enough for the game's
-/// windows) or "room".
+/// windows, with the item tables) or "room" (no scene of it shows an item: it starts without the item tables).
 fn kind(preview: &Preview) -> &'static str {
     if preview.replay.is_none() { "login" } else if preview.initial.hud { "hud" } else { "room" }
 }
@@ -1363,6 +1448,9 @@ impl Plan {
         Ok(Self { selected, night, wiring })
     }
 }
+
+/// The plugins that replace the game's renderer. A worker runs the ones turned on in the client.
+pub(super) const RENDERERS: [&str; 3] = ["RendererDX12", "RendererOpenGL", "RendererVulkan"];
 
 /// The renderer a plugin's preview must run on; None: the player's.
 fn backend(name: &str) -> Option<&'static str> {
@@ -1426,8 +1514,8 @@ fn environment(dir: &Path, preview: &Preview, state: &Path) -> io::Result<Vec<(&
     set("RO_PREVIEW_CHAT_COMMAND", command);
     set("RO_PREVIEW_CHAT_GRF", grf);
     set("RO_PREVIEW_SETTING", provider.and(preview.focus_setting.as_deref()).map(OsString::from));
-    // Fixed for the worker's life: kind() is part of its wiring. The login screens show no item.
-    set("RO_PREVIEW_ITEMS", (kind(preview) != "login").then(|| "1".into()));
+    // Fixed for the worker's life: kind() is part of its wiring.
+    set("RO_PREVIEW_ITEMS", (kind(preview) == "hud").then(|| "1".into()));
     set("RO_PREVIEW_CATEGORY", category);
     let [map, x, y] = match preview.landscape.as_slice() { [m, x, y] => [Some(m), Some(x), Some(y)], _ => [None, None, None] };
     set("RO_PREVIEW_MAP", map.map(OsString::from));
@@ -1470,7 +1558,7 @@ fn selected_manifests(found: &manifest::Manifests, dir: &Path, preview: &Preview
         // Off (see snapshot): it would hold every frame rate at the screen's, and PreviewScene paces the scenes itself. In
         // all previews, not only those that compare frame rates: a worker cannot change it later.
         if found.contains_key("VSync") { selected.extend(resolve::requirements(found, "VSync")); }
-        for driver in ["RendererDX12", "RendererOpenGL", "RendererVulkan"] {
+        for driver in RENDERERS {
             if found.contains_key(driver) && (!manifest::is_disabled(&disabled, driver) || backend == Some(driver)) {
                 selected.extend(resolve::requirements(found, driver));
             }
@@ -1737,11 +1825,83 @@ impl Control {
     }
 }
 
+/// A worker whose process is being made on a thread. The window it will play in exists already.
+struct Launch {
+    wiring: String,
+    result: Receiver<io::Result<Started>>,
+    gestures: gestures::Gestures,
+    container: Container,
+    bounds: [i32; 4],
+    hidden: bool,
+    low: bool,
+    /// A setting was edited since: the worker loads its scene again for it.
+    edited: bool,
+}
+
+/// What the thread made. Dropping it ends the process: `job` is the only handle of its job.
+struct Started {
+    only: String,
+    job: OwnedHandle,
+    child: Child,
+    state: Snapshot,
+    shows_example: bool,
+}
+
+/// A preview without a worker, on its way to the thread that starts one.
+struct Order(Preview);
+
+// SAFETY: only a session and a launch hold windows of the UI thread, and Preview::order() makes a preview without either.
+unsafe impl Send for Order {}
+
+impl Order {
+    fn launch(self, dir: &Path, exe: &Path, plan: Plan, parent: usize) -> io::Result<Started> {
+        let mut preview = self.0;
+        if !ro_plugins_core::status::Processes::new().instances(exe).is_empty() {
+            return Err(io::Error::other(t!("common.close_game_first")));
+        }
+        let state = Snapshot::new(&scratch_root()?)?;
+        let only = snapshot(dir, &mut preview, plan, state.path())?;
+        let job = preview_job()?;
+        let mut command = Command::new(exe);
+        command.arg("1rag1");
+        for (key, value) in environment(dir, &preview, state.path())? {
+            match value {
+                Some(value) => { command.env(key, value); }
+                None => { command.env_remove(key); }
+            }
+        }
+        if preview.replay.is_some() {
+            command.arg("Replay");
+        }
+        let mut child = command
+            .current_dir(dir)
+            .env("RO_PREVIEW_PARENT", parent.to_string())
+            .env("RO_PREVIEW_PID", std::process::id().to_string())
+            .env("RO_PREVIEW_STATE", state.path())
+            .env("RO_PLUGINS_ONLY", &only)
+            .env_remove("RO_PLUGINS_ON")
+            .env_remove("RO_PLUGINS_OFF")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
+            .spawn()?;
+        // SAFETY: both handles are owned here and live through the call.
+        if unsafe { AssignProcessToJobObject(job.as_raw_handle(), child.as_raw_handle()) } == 0 {
+            let error = io::Error::last_os_error();
+            let _ = child.kill();
+            return Err(error);
+        }
+        Ok(Started { only, job, child, state, shows_example: preview.shows_example })
+    }
+}
+
 struct Session {
     /// RO_PLUGINS_ONLY of the plugins running now, and the startup wiring PreviewScene and BenchmarkScene read once.
     only: String,
     wiring: String,
-    job: OwnedHandle,
+    /// Ends the process when it is closed.
+    _job: OwnedHandle,
     child: Child,
     replay: Option<String>,
     gestures: gestures::Gestures,
@@ -1763,59 +1923,6 @@ struct Session {
 }
 
 impl Session {
-    fn start(frame: &eframe::Frame, exe: &Path, bounds: [i32; 4], preview: &mut Preview, hidden: bool) -> io::Result<Self> {
-        let replay = preview.replay.clone();
-        let dir = exe.parent().filter(|_| exe.is_absolute()).ok_or_else(|| io::Error::other(t!("preview.path")))?;
-        if !ro_plugins_core::status::Processes::new().instances(exe).is_empty() {
-            return Err(io::Error::other(t!("common.close_game_first")));
-        }
-        // The login screens fill the whole viewport (t_login.jpg, the wallpaper, the panels placed in quarters and
-        // thirds of it), so they have the shape of the game's window. Render them at the player's resolution, as
-        // the game does; show() then fits that surface into the panel without distorting it.
-        let bounds = if replay.is_none() { let (width, height) = login_resolution(dir); [bounds[0], bounds[1], width, height] } else { bounds };
-        let state = Snapshot::new(&scratch_root()?)?;
-        let plan = match preview.plan.take() { Some(plan) => plan, None => Plan::read(dir, preview)? };
-        let wiring = plan.wiring.clone();
-        let only = snapshot(dir, preview, plan, state.path())?;
-        let only_text = only.clone();
-        let job = preview_job()?;
-        let container = Container::new(frame, bounds, hidden)?;
-        let gestures = gestures::Gestures::install(container.0)?;
-        let mut command = Command::new(exe);
-        command.arg("1rag1");
-        for (key, value) in environment(dir, preview, state.path())? {
-            match value {
-                Some(value) => { command.env(key, value); }
-                None => { command.env_remove(key); }
-            }
-        }
-        if replay.is_some() {
-            command.arg("Replay");
-        }
-        let child = command
-            .current_dir(dir)
-            .env("RO_PREVIEW_PARENT", (container.0 as usize).to_string())
-            .env("RO_PREVIEW_PID", std::process::id().to_string())
-            .env("RO_PREVIEW_STATE", state.path())
-            .env("RO_PLUGINS_ONLY", &only)
-            .env_remove("RO_PLUGINS_ON")
-            .env_remove("RO_PLUGINS_OFF")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
-            .spawn()?;
-        let started = Instant::now();
-        let control = Control { camera: preview.camera, queued: if preview.provider.is_none() && replay.is_some() && std::env::var_os("RO_PREVIEW_AUTOPLAY").is_some() { 3 } else { 0 }, ..Control::default() };
-        let session = Self { only: only_text, wiring, job, child, replay: preview.replay.clone(), gestures, holes: Default::default(), container, state, control, bounds,
-            surface: Vec2::new(bounds[2] as f32, bounds[3] as f32), started, next_poll: started, embedded: false, switching: false, hidden, stopping: None };
-        // SAFETY: both handles are owned by this session. Drop also terminates the child if assignment fails.
-        if unsafe { AssignProcessToJobObject(session.job.as_raw_handle(), session.child.as_raw_handle()) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(session)
-    }
-
     /// Whether a preview of `group` can run here: the same group, or one asking for the renderer already in use.
     fn takes(&self, group: &str) -> bool {
         let driver = ["", "", "", "RendererDX12", "RendererOpenGL", "RendererVulkan"].get((self.control.flags >> 8) as usize).copied().unwrap_or_default();

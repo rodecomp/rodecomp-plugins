@@ -256,6 +256,10 @@ one at a time, after three seconds without input while at least 4 GiB of memory 
 when less than 2 GiB are. Resting the pointer on such a plugin in the list starts its client at once. The normal game
 archive remains the default.
 
+Turning a plugin on or off keeps the clients, unless it is a renderer. The manager keeps the last picture of each
+plugin's scene in `%TEMP%\ro-plugins-preview-state\pictures` and shows it while a client starts. Only the clients for
+scenes with the game's windows load the item tables.
+
 Preview clients keep the compiled form of large Lua tables and of the shaders in
 `%TEMP%\ro-plugins-preview-state\compiled`, so only the first start after a change compiles them. The folder can be
 deleted at any time.

@@ -41,7 +41,7 @@ struct Load {
     result: Receiver<Result<ColorImage, String>>,
 }
 
-fn decode(path: &Path, max_side: u32) -> image::ImageResult<ColorImage> {
+pub(super) fn decode(path: &Path, max_side: u32) -> image::ImageResult<ColorImage> {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(max_side);
     limits.max_image_height = Some(max_side);

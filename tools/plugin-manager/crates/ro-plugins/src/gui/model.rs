@@ -253,8 +253,8 @@ pub struct BuildListing {
 }
 
 impl BuildListing {
-    pub fn read(build_plugins: &Path, installed: &Manifests) -> BuildListing {
-        let (available, errors) = manifest::manifests(build_plugins);
+    /// From the manifests of `build_plugins`, already read.
+    pub fn of(build_plugins: &Path, (available, errors): (Manifests, Vec<String>), installed: &Manifests) -> BuildListing {
         let plugins = available
             .into_values()
             .map(|manifest| {
@@ -369,6 +369,25 @@ impl Drop for ProcessWatch {
     }
 }
 
+/// The state of the files directly in `directories`: their names, sizes and times. A change event that leaves it as it
+/// was at the last reload is about something already shown, such as the manager's own write.
+pub fn fingerprint(directories: &[&Path]) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut state = 0u64;
+    for directory in directories {
+        let Ok(entries) = std::fs::read_dir(directory) else { continue };
+        for entry in entries.flatten() {
+            let mut hash = DefaultHasher::new();
+            (directory, entry.file_name()).hash(&mut hash);
+            if let Ok(meta) = entry.metadata() {
+                (meta.len(), meta.modified().ok(), meta.created().ok()).hash(&mut hash);
+            }
+            state = state.wrapping_add(hash.finish());  // in any order
+        }
+    }
+    state
+}
+
 /// Watches a plugins/ directory (and the client dir, so a plugins/ created later is noticed).
 pub struct FileWatch {
     _watcher: Option<RecommendedWatcher>,
@@ -453,6 +472,23 @@ mod tests {
         let disabled: Vec<String> = disabled.iter().map(|name| (*name).to_owned()).collect();
         let predicted = resolve::predict_from(found, &dlls, &disabled);
         health(found, &predicted, &Status::parse(status), live, name)
+    }
+
+    #[test]
+    fn a_fingerprint_changes_with_any_file() {
+        let dir = std::env::temp_dir().join(format!("ro-plugins-fingerprint-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("disabled.txt"), "A\n").unwrap();
+        let first = fingerprint(&[&dir]);
+        assert_eq!(first, fingerprint(&[&dir]));
+        std::fs::write(dir.join("disabled.txt"), "A\nB\n").unwrap();
+        let edited = fingerprint(&[&dir]);
+        assert_ne!(first, edited);
+        std::fs::write(dir.join("New.toml"), "").unwrap();
+        assert_ne!(edited, fingerprint(&[&dir]));
+        std::fs::remove_file(dir.join("New.toml")).unwrap();
+        assert_eq!(edited, fingerprint(&[&dir]));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

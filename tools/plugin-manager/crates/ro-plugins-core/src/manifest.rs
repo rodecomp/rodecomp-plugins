@@ -1,10 +1,12 @@
 //! `<Name>.toml` plugin files (the build output `build/plugins/<Name>.toml`, installed as `plugins\<Name>.toml` next to
 //! the DLL and read by Host.cpp): manifest, setting declarations and the user's values. Also `disabled.txt`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, SystemTime};
 
 use toml_edit::{DocumentMut, Item};
 
@@ -423,12 +425,35 @@ pub fn stems(directory: &Path, extension: &str) -> Vec<String> {
         .collect()
 }
 
+/// A file's size, modification and creation time.
+type Stamp = (u64, SystemTime, Option<SystemTime>);
+
+/// [`Manifest::read`], parsed again only when the file changed: parsing every plugin's file takes 50 to 100 ms, and one
+/// switch in the window reads them several times.
+fn read_cached(path: &Path) -> Result<Manifest, String> {
+    static PARSED: LazyLock<Mutex<HashMap<PathBuf, (Stamp, Result<Manifest, String>)>>> = LazyLock::new(Default::default);
+    // Taken before reading: a write in between makes the next call read again.
+    let stamp = fs::metadata(path).ok().and_then(|meta| Some((meta.len(), meta.modified().ok()?, meta.created().ok())));
+    // A file changed just now can change again within the clock's resolution.
+    let settled = stamp.filter(|(_, modified, _)| modified.elapsed().is_ok_and(|age| age > Duration::from_secs(1)));
+    let mut parsed = PARSED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(stamp) = settled && let Some((known, manifest)) = parsed.get(path) && *known == stamp {
+        return manifest.clone();
+    }
+    let manifest = Manifest::read(path);
+    match settled {
+        Some(stamp) => { parsed.insert(path.to_owned(), (stamp, manifest.clone())); }
+        None => { parsed.remove(path); }
+    }
+    manifest
+}
+
 /// Every valid `*.toml` of `directory` by name, and the error of each invalid one.
 pub fn manifests(directory: &Path) -> (Manifests, Vec<String>) {
     let mut found = Manifests::new();
     let mut errors = Vec::new();
     for path in files_with_extension(directory, EXTENSION) {
-        match Manifest::read(&path) {
+        match read_cached(&path) {
             Ok(manifest) => {
                 found.insert(manifest.name.clone(), manifest);
             }
@@ -484,6 +509,28 @@ mod tests {
     use super::*;
     use crate::settings::Value;
     use crate::testutil::TempDir;
+
+    #[test]
+    fn a_changed_file_is_parsed_again() {
+        let dir = TempDir::new();
+        let path = dir.path().join("A.toml");
+        let write = |version: &str, age: u64| {
+            dir.write("A.toml", &format!("name = \"A\"\ncategory = \"C\"\nversion = \"{version}\"\n"));
+            fs::File::options().write(true).open(&path).unwrap().set_modified(SystemTime::now() - Duration::from_secs(age)).unwrap();
+        };
+        let version = || manifests(dir.path()).0["A"].version.to_string();
+        write("1.0.0", 60);
+        assert_eq!((version(), version()), ("1.0.0".into(), "1.0.0".into()));
+        // The same size, another time; then twice within a moment.
+        write("1.0.1", 30);
+        assert_eq!(version(), "1.0.1");
+        write("1.0.2", 0);
+        assert_eq!(version(), "1.0.2");
+        write("1.0.3", 0);
+        assert_eq!(version(), "1.0.3");
+        dir.write("A.toml", "broken");
+        assert_eq!(manifests(dir.path()).1.len(), 1);
+    }
 
     #[test]
     fn reads_valid_manifest() {

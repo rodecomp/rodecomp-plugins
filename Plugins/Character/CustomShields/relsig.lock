@@ -3,13 +3,13 @@
 ?Call@LuaScript@@QAA_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@PBDZZ b40230800cb69eb7
 ?GetItemDescription40@CSession@@QAEHH@Z 490c6e277119ee26
 ?GetRobeName@CSession@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z 52585aa8d8705fcc
-?GlobalInteger@LuaScript@@QAEHPBD@Z 1d653b64f0c142d9
 ?HasJobShieldSprite@CSession@@QBE_NHH@Z 2f3a53b895e920a0
 ?QueueQuad@SpriteLayerRenderer@@QAEXHPBUSpriteQuad@@PBIH@Z ffa3c7a1f3030368
 _lua_getfield edf5c32433d925e1
 _lua_settop f4f4fbae9484195a
+_lua_tonumber 7e29dc9defc247d5
 _lua_type b3019664bd51d904
-# source ddf56efdcb08dc8e
+# source 99cc21fb970f26c7
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0AAHABUSpriteLayerQuad@@$0A@@?$pair@$$CBHUSpriteLayerQuad@@@std@@QAE@AAHABUSpriteLayerQuad@@@Z 279c47f6a840cc40
 @ ??$?0AAHABUSpriteLayerQuad@@@?$_Tree_temp_node@V?$allocator@U?$_Tree_node@U?$pair@$$CBHUSpriteLayerQuad@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_Tree_node@U?$pair@$$CBHUSpriteLayerQuad@@@std@@PAX@std@@@1@PAU?$_Tree_node@U?$pair@$$CBHUSpriteLayerQuad@@@std@@PAX@1@AAHABUSpriteLayerQuad@@@Z 5ff11cc77c0c7d4b
@@ -205,7 +205,7 @@ _lua_type b3019664bd51d904
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 7b2948ab72c99dc2
+@ _RoPlugin_Init a390c14af9c22a9a
 @ _RoPlugin_Shutdown 2a0dc4f2b3043a38
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CSession@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@ZP8SessionHook@?A@@AE?AV23@I@Z@ro@@YA_NPBURoHostApi@@P8CSession@@AE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@ZP8SessionHook@?A@@AE?AV34@I@ZAAP82@AE?AV34@I@ZPBD@Z 3b9af102a5b8e0b1
@@ -213,12 +213,13 @@ _lua_type b3019664bd51d904
 @ static:??$Hook@P8CSession@@BE_NHH@ZP8SessionHook@?A@@BE_NHH@Z@ro@@YA_NPBURoHostApi@@P8CSession@@BE_NHH@ZP8SessionHook@?A@@BE_NHH@ZAAP82@BE_NHH@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8SpriteLayerRenderer@@AEXHPBUSpriteQuad@@PBIH@ZP8LayerHook@?A@@AEXH01H@Z@ro@@YA_NPBURoHostApi@@P8SpriteLayerRenderer@@AEXHPBUSpriteQuad@@PBIH@ZP8LayerHook@?A@@AEXH12H@ZAAP82@AEXH12H@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
-@ static:??__Eg_preview@?A@@YAXXZ 1dad5e920a4f9b21
-@ static:?Defined@?A@@YA_NPAVLuaScript@@PBD@Z 1843d8f96aadc5e8
-@ static:?GetItemDescription40@SessionHook@?A@@QAEHH@Z 89b53437eb9dd653
-@ static:?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z 9f5ebdeb30f24126
-@ static:?HasJobShieldSprite@SessionHook@?A@@QBE_NHH@Z cfb9dfaad2a9c099
-@ static:?IsCustom@?A@@YA_NPBVCSession@@H@Z 88df415bd12c22e8
+@ static:?Defined@?A@@YA_NPAVLuaScript@@PBD@Z 5623bc5e65cc6256
+@ static:?GetItemDescription40@SessionHook@?A@@QAEHH@Z b55745cd081e1567
+@ static:?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z f1c6bd262ad138ee
+@ static:?HasJobShieldSprite@SessionHook@?A@@QBE_NHH@Z d1a288dc9ac5b951
+@ static:?HasShieldTable@?A@@YA_NPAVLuaScript@@@Z fe73beb37d370a11
+@ static:?IsCustom@?A@@YA_NPBVCSession@@H@Z bc4b4034b979a1a5
+@ static:?MaxShield@?A@@YAHPAVLuaScript@@@Z 00bf8cf78b35b735
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?QueueQuadDetour@LayerHook@?A@@QAEXHPBUSpriteQuad@@PBIH@Z 0bfc8021cf728083
 @ static:__ehhandler$??$?0AAHABUSpriteLayerQuad@@@?$_Tree_temp_node@V?$allocator@U?$_Tree_node@U?$pair@$$CBHUSpriteLayerQuad@@@std@@PAX@std@@@std@@@std@@QAE@AAV?$allocator@U?$_Tree_node@U?$pair@$$CBHUSpriteLayerQuad@@@std@@PAX@std@@@1@PAU?$_Tree_node@U?$pair@$$CBHUSpriteLayerQuad@@@std@@PAX@1@AAHABUSpriteLayerQuad@@@Z edad03086d2cdd31
@@ -244,8 +245,8 @@ _lua_type b3019664bd51d904
 @ static:__ehhandler$??_Gbad_array_new_length@std@@UAEPAXI@Z 07e7236f23239636
 @ static:__ehhandler$??_Gexception@std@@UAEPAXI@Z 2a69b55f23d4da86
 @ static:__ehhandler$?GetItemDescription40@SessionHook@?A@@QAEHH@Z 768a27e957af58a3
-@ static:__ehhandler$?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z 2d98a143e03566c2
-@ static:__ehhandler$?HasJobShieldSprite@SessionHook@?A@@QBE_NHH@Z a9424b4aca017671
+@ static:__ehhandler$?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z c690785165c7873f
+@ static:__ehhandler$?HasJobShieldSprite@SessionHook@?A@@QBE_NHH@Z 008c48c470073fd5
 @ static:__ehhandler$?QueueQuadDetour@LayerHook@?A@@QAEXHPBUSpriteQuad@@PBIH@Z 3ef6d024bde9666e
 @ static:__ehhandler$?_Erase_unchecked@?$_Tree@V?$_Tmap_traits@HUSpriteLayerQuad@@U?$less@H@std@@V?$allocator@U?$pair@$$CBHUSpriteLayerQuad@@@std@@@3@$0A@@std@@@std@@AAEPAU?$_Tree_node@U?$pair@$$CBHUSpriteLayerQuad@@@std@@PAX@2@V?$_Tree_unchecked_const_iterator@V?$_Tree_val@U?$_Tree_simple_types@U?$pair@$$CBHUSpriteLayerQuad@@@std@@@std@@@std@@U_Iterator_base0@2@@2@@Z 0cb4552dbc14fbce
 @ static:__ehhandler$?_Tidy_deallocate@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@AAEXXZ 2a69b55f23d4da86
@@ -281,9 +282,9 @@ _lua_type b3019664bd51d904
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$0 07e7236f23239636
 @ static:__unwindfunclet$??_Gbad_array_new_length@std@@UAEPAXI@Z$1 07e7236f23239636
 @ static:__unwindfunclet$?GetItemDescription40@SessionHook@?A@@QAEHH@Z$0 768a27e957af58a3
-@ static:__unwindfunclet$?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z$0 2d98a143e03566c2
-@ static:__unwindfunclet$?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z$1 2d98a143e03566c2
-@ static:__unwindfunclet$?HasJobShieldSprite@SessionHook@?A@@QBE_NHH@Z$0 a9424b4aca017671
+@ static:__unwindfunclet$?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z$0 c690785165c7873f
+@ static:__unwindfunclet$?GetRobeName@SessionHook@?A@@QAE?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@I@Z$1 c690785165c7873f
+@ static:__unwindfunclet$?HasJobShieldSprite@SessionHook@?A@@QBE_NHH@Z$0 008c48c470073fd5
 @ static:__unwindfunclet$?QueueQuadDetour@LayerHook@?A@@QAEXHPBUSpriteQuad@@PBIH@Z$0 3ef6d024bde9666e
 @ static:__unwindfunclet$?QueueQuadDetour@LayerHook@?A@@QAEXHPBUSpriteQuad@@PBIH@Z$1 3ef6d024bde9666e
 @ static:__unwindfunclet$?QueueQuadDetour@LayerHook@?A@@QAEXHPBUSpriteQuad@@PBIH@Z$2 3ef6d024bde9666e

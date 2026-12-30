@@ -5,7 +5,9 @@
 // - GetItemDescription40: GetShieldID(item) when it is not 0, else the original;
 // - HasJobShieldSprite: for the custom types (5 .. Max_Shield - 1), ValidateShieldID(type, job);
 // - GetRobeName: for the custom types, ReqShieldName(type).
-// Built-in types (1 .. 4) and per-item sprites (ids above 2000) keep the game's rules.
+// Built-in types (1 .. 4) and per-item sprites (ids above 2000) keep the game's rules. So does everything when the
+// client has no ShieldTable files: LuaScript::Call shows an error box for a function that isn't defined, so each one
+// is checked first and a missing GetShieldID is logged once.
 // ShieldOnTop: SpriteLayerRenderer::QueueQuad keys each layer's quad in `quads` (by insertion order, or by the Lua
 // GetLayerPriority) and DrawQueuedLayers draws them in key order, the last on top. After the original queues the
 // shield layer's quad, the detour moves that entry to a key range above every other, so the shield is drawn last
@@ -16,7 +18,6 @@ extern "C" {
 
 #include "RoPlugin.h"
 #include "LuaFilesApi.h"
-#include <windows.h>
 
 #include "Client/Session/Session.h"
 #include "Script/LuaScript.h"
@@ -38,11 +39,10 @@ namespace {
   bool (CSession::*g_hasJobShieldSprite)(int, int) const;
   std::string (CSession::*g_getRobeName)(unsigned);
 
-  // Previews run without the server's ShieldTable: skip calls that would raise LuaScript's error box there.
-  // Normal play keeps the original unconditional calls.
-  const bool g_preview = GetEnvironmentVariableW(L"RO_PREVIEW_PRIVATE_REPLAY", nullptr, 0) != 0;
+  const RoHostApi* g_host;
+  bool g_missingLogged;
+
   bool Defined(LuaScript* script, const char* function) {
-    if (!g_preview) return true;
     lua_State* state = script->GetState();
     if (!state) return false;
     lua_getglobal(state, function);
@@ -51,14 +51,35 @@ namespace {
     return defined;
   }
 
+  bool HasShieldTable(LuaScript* script) {
+    if (Defined(script, "GetShieldID")) return true;
+    if (!g_missingLogged) {
+      g_missingLogged = true;
+      g_host->Log("%s: GetShieldID is not defined (Lua Files\\DataInfo\\ShieldTable and ShieldTable_F missing or "
+                  "failed to load), using the game's own shields", kName);
+    }
+    return false;
+  }
+
+  // Not LuaScript::GlobalInteger: it leaves the value on the Lua stack when it is not a number, so without the
+  // ShieldTable files the stack would grow on every call.
+  int MaxShield(LuaScript* script) {
+    lua_State* state = script->GetState();
+    if (!state) return 0;
+    lua_getglobal(state, "Max_Shield");
+    const int count = static_cast<int>(lua_tonumber(state, -1));
+    lua_pop(state, 1);
+    return count;
+  }
+
   bool IsCustom(const CSession* session, int type) {
-    return type >= kFirstCustom && session->m_hotkeyScript && type < session->m_hotkeyScript->GlobalInteger("Max_Shield");
+    return type >= kFirstCustom && session->m_hotkeyScript && type < MaxShield(session->m_hotkeyScript);
   }
 
   struct SessionHook : CSession {
     int GetItemDescription40(int id) {
       int type = 0;
-      if (this->m_hotkeyScript && Defined(this->m_hotkeyScript, "GetShieldID") &&
+      if (this->m_hotkeyScript && HasShieldTable(this->m_hotkeyScript) &&
           this->m_hotkeyScript->Call("GetShieldID", "d>d", id, &type) && type != 0) {
         return type;
       }
@@ -70,8 +91,8 @@ namespace {
         return (this->*g_hasJobShieldSprite)(job, shield);
       }
       bool valid = false;
-      this->m_hotkeyScript->Call("ValidateShieldID", "dd>b", shield, job, &valid);
-      return valid;
+      return Defined(this->m_hotkeyScript, "ValidateShieldID") &&
+             this->m_hotkeyScript->Call("ValidateShieldID", "dd>b", shield, job, &valid) && valid;
     }
 
     std::string GetRobeName(unsigned robe) {
@@ -79,7 +100,8 @@ namespace {
         return (this->*g_getRobeName)(robe);
       }
       const char* name = nullptr;
-      if (!this->m_hotkeyScript->Call("ReqShieldName", "d>s", static_cast<int>(robe), &name) || !name) {
+      if (!Defined(this->m_hotkeyScript, "ReqShieldName") ||
+          !this->m_hotkeyScript->Call("ReqShieldName", "d>s", static_cast<int>(robe), &name) || !name) {
         return "";
       }
       return name;
@@ -127,6 +149,8 @@ namespace {
 RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { LuaFiles_RemoveAll(); }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
+  g_host = host;
+  g_missingLogged = false;
   if (host->version >= 6 && host->SettingBool(kName, "ShieldOnTop") &&
       !ro::Hook(host, &SpriteLayerRenderer::QueueQuad, &LayerHook::QueueQuadDetour, g_queueQuad, kName)) {
     return false;

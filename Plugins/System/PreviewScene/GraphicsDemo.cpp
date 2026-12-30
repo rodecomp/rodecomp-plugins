@@ -555,9 +555,8 @@ namespace {
       return 0;
     }
     if (Is(plugin, "StableModelDepth")) {
-      // On each side of her, a smaller piece of wall shares the front of the large one, and a plaque stands just before
-      // it (scripts/preview_room.py). The shared fronts flicker in a moving view: rocked by ten degrees each way. Too
-      // large a spacing draws the wall over the plaques.
+      // The pieces of the wall overlap (scripts/preview_room.py). Their shared fronts flicker in a moving view: rocked
+      // by ten degrees each way.
       // The spacing only counts while the models are separated. Repeated: restoring the settings resets it.
       if (Edited("Spacing")) PanelControl(game, "StableModelDepth.dll", "SeparateModels", 1);
       if (preview::UserInControl()) return 100;

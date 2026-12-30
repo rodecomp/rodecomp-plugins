@@ -619,10 +619,10 @@ fn file_name(path: &Path) -> String {
 /// Why a plugin-build client should be updated from `set`, or None: its exe or host differs from the build output's
 /// (size or modification time; copies keep the build's time), or the last run refused a plugin as built for a
 /// different exe. Never an update when the build output is older: a plugin installed in a newer version than the
-/// build's (a stale release folder chosen earlier) means the build is behind, not ahead.
-pub fn update_reason(exe: &Path, set: &PluginSet, status: &Status) -> Option<String> {
-    let installed = exe.parent().unwrap_or(Path::new(".")).join("plugins");
-    if older_than_installed(set, &installed).is_some() {
+/// build's (a stale release folder chosen earlier) means the build is behind, not ahead. `built` and `present` are the
+/// manifests of the build output and of the client, which the caller has read.
+pub fn update_reason(exe: &Path, set: &PluginSet, built: &Manifests, present: &Manifests, status: &Status) -> Option<String> {
+    if older_than_installed(built, present).is_some() {
         return None;
     }
     if let Some((name, _)) = status.plugins.iter().find(|(_, r)| r.built_for_other_exe()) {
@@ -638,11 +638,9 @@ pub fn update_reason(exe: &Path, set: &PluginSet, status: &Status) -> Option<Str
     None
 }
 
-/// The first plugin (by name) whose build version is older than the one installed in `installed`, as
-/// (name, built, installed), or None when the build output is the same or newer everywhere.
-pub fn older_than_installed(set: &PluginSet, installed: &Path) -> Option<(String, String, String)> {
-    let (built, _) = manifest::manifests(&set.plugins);
-    let (present, _) = manifest::manifests(installed);
+/// The first plugin (by name) whose build version is older than the one installed, as (name, built, installed), or
+/// None when the build output is the same or newer everywhere.
+pub fn older_than_installed(built: &Manifests, present: &Manifests) -> Option<(String, String, String)> {
     built.iter().find_map(|(name, manifest)| {
         let current = present.get(name)?;
         (manifest.version < current.version).then(|| (name.clone(), manifest.version.to_string(), current.version.to_string()))
@@ -654,6 +652,11 @@ mod tests {
     use super::*;
     use crate::exe::tests::{PLAIN_EXE, PLUGIN_EXE, real, synthetic};
     use crate::testutil::TempDir;
+
+    fn reason(exe: &Path, set: &PluginSet, status: &Status) -> Option<String> {
+        let present = manifest::manifests(&exe.parent().unwrap().join("plugins")).0;
+        update_reason(exe, set, &manifest::manifests(&set.plugins).0, &present, status)
+    }
 
     fn plugin(name: &str, depends: &str) -> String {
         let depends = if depends.is_empty() { String::new() } else { format!("\n[dependencies]\n{depends} = \">=1.0.0 <2.0.0-0\"\n") };
@@ -740,17 +743,17 @@ mod tests {
 
         out.clear();
         assert!(setup(&exe, &set, None, &processes, &mut out).unwrap_err().message.contains("already a plugin build"));
-        assert_eq!(update_reason(&exe, &set, &Status::default()), None);
+        assert_eq!(reason(&exe, &set, &Status::default()), None);
         dir.write("build/RoPluginHost.dll", "host 2");
         dir.write("build/plugins/New.toml", &plugin("New", ""));
         dir.write("build/plugins/New.dll", "New");
         let set = PluginSet::find(&dir.path().join("build/plugins")).unwrap();
-        assert!(update_reason(&exe, &set, &Status::default()).is_some());
+        assert!(reason(&exe, &set, &Status::default()).is_some());
         assert_eq!(update(&exe, &set, None, &processes, &mut out), Ok(EXIT_OK), "{out:#?}");
         assert_eq!(read(&dir.path().join("client/RoPluginHost.dll")), "host 2");
         assert_eq!(manifest::read_disabled(&dir.path().join("client/plugins")), ["Gone", "New"]);
         assert_eq!(fs::read(&backup).unwrap(), original, "backup kept");
-        assert_eq!(update_reason(&exe, &set, &Status::default()), None);
+        assert_eq!(reason(&exe, &set, &Status::default()), None);
 
         out.clear();
         assert_eq!(restore(&exe, &processes, &mut out), Ok(EXIT_OK));
@@ -906,7 +909,7 @@ mod tests {
     fn update_reason_reads_failed_loads() {
         let Some((_dir, exe, set)) = fixture(false) else { return };
         let status = Status::parse("RoPluginHost\t1.0.0\nZoom\t1.0.0\tfailed-load\tbuilt for a different Ragexe.exe: missing ?x\n");
-        assert_eq!(update_reason(&exe, &set, &status).as_deref(), Some("Zoom was built for a different exe"));
+        assert_eq!(reason(&exe, &set, &status).as_deref(), Some("Zoom was built for a different exe"));
     }
 
     #[test]
@@ -918,7 +921,8 @@ mod tests {
         dir.write("client/plugins/Zoom.toml", &plugin("Zoom", "").replace("1.0.0", "2.0.0"));
         fs::write(&exe, "a different exe").unwrap();
         let status = Status::parse("RoPluginHost\t1.0.0\n");
-        assert_eq!(older_than_installed(&set, &dir.path().join("client/plugins")), Some(("Zoom".into(), "1.0.0".into(), "2.0.0".into())));
-        assert_eq!(update_reason(&exe, &set, &status), None);
+        let (built, present) = (manifest::manifests(&set.plugins).0, manifest::manifests(&dir.path().join("client/plugins")).0);
+        assert_eq!(older_than_installed(&built, &present), Some(("Zoom".into(), "1.0.0".into(), "2.0.0".into())));
+        assert_eq!(reason(&exe, &set, &status), None);
     }
 }

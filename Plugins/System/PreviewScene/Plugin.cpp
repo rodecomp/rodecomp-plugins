@@ -39,6 +39,8 @@
 #include "Contents/Sound/SoundMgr.h"
 #include "UI/Window/UIEnums.h"
 #include "UI/Window/UIWindowMgr.h"
+#include "Contents/Items/ItemDescription.h"
+#include "Contents/Items/ItemId.h"
 #include "Contents/Items/ItemInfoMgr.h"
 #include "Contents/Items/EnchantMgr.h"
 #include "Contents/Items/ItemDBToIDMgr.h"
@@ -150,12 +152,18 @@ namespace {
       (this->*g_drawQuad)(kept, palette, blend, offsetX, offsetY, depthOffset);
     }
   };
+  bool g_itemTables = true;  // see ShowsItems
   struct SessionProfile : CSession {
     void InitClientDataDetour() {
       Stage("client data start");
       preview::WarmDevice(g_provider);
       if (g_replayMode) preview::WarmFonts();
       (this->*g_clientData)();
+      // Without the item tables: the looks of the items the rooms' characters hold, as those tables give them.
+      if (!g_itemTables) {
+        constexpr struct { int item, look; } kHeld[] = {{ITEMID_SWORD, 2}, {2105, 3}, {28901, 1}};
+        for (const auto& held : kHeld) EnsureItemDescription(held.item, g_itemDescriptions).viewId = held.look;
+      }
       // The indoor lab room uses the game's own indoor camera: add it to indoorRswTable.txt's sorted list so
       // CSession::IsIndoorMapName (and FreeIndoorCamera's hook on it) treat it like prt_in.
       static char indoorRoom[] = "ro_lab_indoor.rsw";
@@ -176,6 +184,7 @@ namespace {
   bool ShowsItems(bool replay) {
     if (GetEnvironmentVariableA("RO_PREVIEW_ITEMS", nullptr, 0) || GetEnvironmentVariableA("RO_BENCH_PROFILE", nullptr, 0) ||
         (replay ? !GetEnvironmentVariableA("RO_PREVIEW_MAP", nullptr, 0) : !*g_provider)) return true;
+    g_itemTables = false;
     g_host->Log("%s: no scene of this worker shows an item: item tables skipped", kName);
     return false;
   }

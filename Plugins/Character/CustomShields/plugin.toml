@@ -1,6 +1,6 @@
 name = "CustomShields"
 category = "Character"
-version = "1.2.3"
+version = "1.2.4"
 unload = "live"
 description = "Lets a server add new shield looks for characters, beyond the four the game has."
 # Technical: Shield sprite types come from Lua (Lua Files\DataInfo\ShieldTable and ShieldTable_F, which define

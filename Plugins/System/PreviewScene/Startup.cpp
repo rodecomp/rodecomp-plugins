@@ -106,6 +106,9 @@ namespace {
     std::snprintf(table, sizeof(table), "%016llx-", path.value);
     std::snprintf(name, sizeof(name), "%s%016llx.luac", table, version.value);
 
+    // Lua cannot grow its string table while its collector sweeps strings. A table with tens of thousands of strings
+    // loaded in that phase ends up in long chains, ten times slower: finish the cycle first.
+    lua_gc(state, LUA_GCCOLLECT, 0);
     const std::string cached = g_cache + name;
     CompiledFile compiled;
     if ((compiled.file = std::fopen(cached.c_str(), "rb"))) {
