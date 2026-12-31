@@ -74,6 +74,58 @@ layout(location = 2) in vec2 uv0;
 layout(location = 3) in vec2 uv1;
 layout(location = 0) out vec4 result;
 
+// Lookups of the first texture and of its enlarged copy (Upscaling.h). Sprite batches and WebGL have their own.
+#ifndef RO_LOOKUPS
+vec4 First(vec2 uv) { return textureLod(texture0, uv, 0.0); }
+vec2 FirstSize() { return vec2(textureSize(texture0, 0)); }
+vec4 Enlarged(vec2 uv) { return textureLod(texture1, uv, 0.0); }
+vec2 EnlargedSize() { return vec2(textureSize(texture1, 0)); }
+#endif
+
+vec4 Associated(vec4 c) { return vec4(c.rgb * c.a, c.a); }
+
+// RendererDX12's Magnify: the filter is in address.x from bit 16 on. The device then binds a linear sampler, whatever
+// the game asked for.
+vec4 Magnify(vec2 uv) {
+  uint filterId = address.x >> 16;
+  if (filterId == 0u) return First(uv);
+  vec2 size = FirstSize();
+  vec2 dx = dFdx(uv) * size, dy = dFdy(uv) * size;
+  // Fade into the game's own sampling near 1:1.
+  float amount = 1.0 - smoothstep(0.444444, 1.0, max(dot(dx, dx), dot(dy, dy)));
+  vec4 nativeColor = vec4(0.0);
+  if (amount < 1.0) {
+    nativeColor = First((address.x & 256u) != 0u ? uv : (floor(uv * size) + 0.5) / size);
+    if (amount == 0.0) return nativeColor;
+  }
+  if (filterId == 3u) {
+    if (EnlargedSize() == size * 3.0) return mix(nativeColor, Enlarged(uv), amount);
+    filterId = 1u;
+  }
+  vec2 p = uv * size - 0.5, f = fract(p), stepUV = 1.0 / size;
+  vec2 a = (floor(p) + 0.5) * stepUV, b = a + stepUV;
+  vec4 color;
+  if (filterId == 1u) {
+    // Sharp bilinear: each pixel transition takes one screen pixel. Invisible texels cannot colour a silhouette.
+    vec2 t = clamp((f - 0.5) / max(abs(dx) + abs(dy), 0.00001) + 0.5, 0.0, 1.0);
+    vec4 top = mix(Associated(First(a)), Associated(First(vec2(b.x, a.y))), t.x);
+    vec4 bottom = mix(Associated(First(vec2(a.x, b.y))), Associated(First(b)), t.x);
+    color = mix(top, bottom, t.y);
+    color.rgb /= max(color.a, 0.00001);
+  } else {
+    // Catmull-Rom in 9 taps.
+    vec2 lo = -0.5 * f * (1.0 - f) * (1.0 - f), hi = -0.5 * f * f * (1.0 - f);
+    vec2 mid = 1.0 - lo - hi;
+    vec2 right = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 x0 = a - stepUV, x1 = a + stepUV * right / mid, x2 = b + stepUV;
+    vec4 row0 = lo.x * First(x0) + mid.x * First(vec2(x1.x, x0.y)) + hi.x * First(vec2(x2.x, x0.y));
+    vec4 row1 = lo.x * First(vec2(x0.x, x1.y)) + mid.x * First(x1) + hi.x * First(vec2(x2.x, x1.y));
+    vec4 row2 = lo.x * First(vec2(x0.x, x2.y)) + mid.x * First(vec2(x1.x, x2.y)) + hi.x * First(x2);
+    color = clamp(lo.y * row0 + mid.y * row1 + hi.y * row2, 0.0, 1.0);
+  }
+  return mix(nativeColor, color, amount);
+}
+
 vec4 Argument(uint arg, vec4 current, vec4 tex, vec4 factor) {
   uint source = arg & 0xFu;
   vec4 v = current;
@@ -139,7 +191,7 @@ void main() {
   vec4 current = diffuse;
   if (color0Op > 1u) {
     vec4 factor = unpackUnorm4x8(textureFactor).bgra;
-    vec4 tex0 = texture(texture0, coordinate.x == 1u ? uv1 : uv0);
+    vec4 tex0 = Magnify(coordinate.x == 1u ? uv1 : uv0);
     current = Stage(color0Op, color0Arg1, color0Arg2, alpha0Op, alpha0Arg1, alpha0Arg2, tex0, diffuse, factor);
     if (color1Op > 1u) {
       vec4 tex1 = texture(texture1, coordinate.y == 1u ? uv1 : uv0);

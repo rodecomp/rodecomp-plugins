@@ -1,7 +1,7 @@
-// Sprites and World select DX12's stage-zero magnification filters. GameControl discovers the panel
+// Sprites and World select the magnification filters of RendererCore's renderers. GameControl discovers the panel
 // and exposes its toggles as MCP properties; no hooks or dependency on the control server are needed.
 #include "RoPlugin.h"
-#include "RendererDX12Api.h"
+#include "RendererCoreApi.h"
 #include "../../System/GameControl/ExtensionApi.h"
 #include "../../System/PreviewScene/ProviderApi.h"
 #include <cstdio>
@@ -16,8 +16,7 @@ namespace {
 
   void Apply(Options options) {
     current = options;
-    RendererDX12_SetSpriteScaler(static_cast<SpriteScaler>(options.algorithm));
-    RendererDX12_SetMagnification(options.sprites, options.world);
+    RendererCore_SetMagnification(options.sprites, options.world, static_cast<SpriteScaler>(options.algorithm));
   }
 
   using namespace gamecontrol;
@@ -37,10 +36,10 @@ namespace {
   const ExtensionPanel panel = {
     L"Upscaler", L"Zoom in to see sharper sprite edges and smoother scenery.", controls, unsigned(std::size(controls)),
     [](CGameMode&, wchar_t* text, unsigned size) {
-      swprintf_s(text, size, L"%ls", RendererDX12_Device() ? L"DirectX 12 | Changes apply next frame" : L"Select DirectX 12 in Graphics settings");
+      swprintf_s(text, size, L"%ls", RendererCore_Active() ? L"Changes apply next frame" : L"Select DirectX 12, OpenGL or Vulkan in Graphics settings");
     }};
   const ExtensionV2 extension = {nullptr, 0, nullptr, 0, [](CGameMode&) {
-    return RendererDX12_Device() ? "{\"dx12\":true}" : "{\"dx12\":false}";
+    return RendererCore_Active() ? "{\"active\":true}" : "{\"active\":false}";
   }};
 }
 
@@ -59,8 +58,8 @@ RO_PLUGIN_EXPORT const char* GameControl_PanelSettingsV1(bool written) {
   return text;
 }
 
-// RendererDX12 puts the sprite scaler back to Sharp and magnification off; GameControl rescans the panel export.
-RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { RendererDX12_RemoveAll(); }
+// RendererCore turns magnification off; GameControl rescans the panel export.
+RO_PLUGIN_EXPORT void RoPlugin_Shutdown(const RoHostApi*) { RendererCore_RemoveAll(); }
 
 RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (host->version < 6) return false;
@@ -68,6 +67,6 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   saved = {host->SettingBool(kName, "Sprites"), host->SettingBool(kName, "World"),
            !std::strcmp(algorithm, names[1]) ? 1 : !std::strcmp(algorithm, names[2]) ? 2 : 0};
   Apply(saved);
-  host->Log("%s: DirectX 12 magnification: sprites %s, world %s", kName, saved.sprites ? names[saved.algorithm] : "off", saved.world ? "on" : "off");
+  host->Log("%s: magnification: sprites %s, world %s", kName, saved.sprites ? names[saved.algorithm] : "off", saved.world ? "on" : "off");
   return true;
 }

@@ -4,6 +4,8 @@
 #include "FastShaders.h"
 #include "NativeWorld.h"
 #include "../RendererCore/FastDraw.h"
+#include "../RendererCore/ScaleShaders.h"
+#include "../RendererCore/Upscaling.h"
 
 #include <GL/gl.h>
 #include <algorithm>
@@ -41,12 +43,13 @@ namespace {
   constexpr UINT kSceneHold = 32;
   static_assert(sizeof(SpriteQuad::Vertex) == 32);
 
-  struct SpriteRecord { SpriteQuad::Vertex corners[4]; std::uint64_t selector; std::uint64_t pad; }; // std430 Sprite
+  struct SpriteRecord { SpriteQuad::Vertex corners[4]; std::uint64_t selector, enlarged; }; // std430 Sprite
   static_assert(sizeof(SpriteRecord) == 144);
 
   UINT SamplerIndex(UINT address) {
     UINT mode = address & 255;
-    return (mode == ADDRESS_CLAMP ? 1 : mode == ADDRESS_BORDER ? 2 : 0) + ((address & 256) ? 3 : 0);
+    // A magnification filter (from bit 16 on) reads linearly too.
+    return (mode == ADDRESS_CLAMP ? 1 : mode == ADDRESS_BORDER ? 2 : 0) + ((address >> 8) ? 3 : 0);
   }
 
   template<class T>
@@ -80,7 +83,7 @@ namespace {
 
   // World callbacks (NativeWorld.h): RenderLayer draws effects with this device's context, which stays current on the
   // thread drawing the queues, into the scene texture and its depth texture (sceneFbo).
-  struct OpenGLDevice final : NativeDevice, FastDraw, NativeWorldDevice {
+  struct OpenGLDevice final : NativeDevice, FastDraw, NativeWorldDevice, ScalePasses {
     struct Current : QueueContext {
       bool valid;
       Current(HDC window, HGLRC context) : valid(Bind(*this, window, context)) {}
@@ -124,6 +127,7 @@ namespace {
     UINT width = 0, height = 0;
     UINT lastKey = ~0u;
     GLuint nativeProgram = 0;
+    GLuint scalePrograms[unsigned(ScalePass::Count)] = {}, scaleVao = 0;
     std::size_t uniformAlign = 256, storageAlign = 256;
 
     // Bound state, so unchanged bindings are not issued again.
@@ -177,6 +181,7 @@ namespace {
     X(void, glGetProgramiv, (GLuint, GLenum, GLint*)) \
     X(void, glGetProgramInfoLog, (GLuint, GLsizei, GLsizei*, char*)) \
     X(void, glUseProgram, (GLuint)) \
+    X(void, glUniform2i, (GLint, GLint, GLint)) \
     X(void, glCreateBuffers, (GLsizei, GLuint*)) \
     X(void, glBindBuffer, (GLenum, GLuint)) \
     X(void, glBindBufferBase, (GLenum, GLuint, GLuint)) \
@@ -1092,6 +1097,66 @@ namespace {
       glVertexArrayVertexBuffer(vao, 0, buffer, 0, stride);
     }
 
+    // ---- Enlarged sprite pages (Upscaling.h) ----
+
+    bool PrepareScaler(SpriteScaler scaler) override {
+      Current current(dc, context);
+      if (!current.valid) return false;
+      const bool xbr = scaler == SpriteScaler::Xbrz;
+      const auto first = unsigned(xbr ? ScalePass::XbrCorners : ScalePass::Metric);
+      const auto last = unsigned(xbr ? ScalePass::XbrOutput : ScalePass::ScaleOutput);
+      if (scalePrograms[last]) return true;
+      if (!scaleVao) glCreateVertexArrays(1, &scaleVao);
+      const char* version = "#version 450 core\n";
+      const char* vertex[] = {version, ScaleVertexShader};
+      Build builds[unsigned(ScalePass::Count)];
+      for (unsigned i = first; i <= last; ++i) {
+        const std::string header = std::string(version) + "#define PASS " + ScalePassNames[i] + "\n";
+        const char* fragment[] = {header.c_str(), ScaleFragmentCommon, xbr ? XbrzFragment : ScaleFXFragment, ScaleFragmentMain};
+        builds[i] = Start(ScalePassNames[i], Compile(vertexShader, vertex, 2), Compile(fragmentShader, fragment, 4));
+      }
+      bool ready = true;
+      for (unsigned i = first; i <= last; ++i) ready = (scalePrograms[i] = Finish(builds[i])) != 0 && ready;
+      if (!ready)
+        for (unsigned i = first; i <= last; ++i) {
+          glDeleteProgram(scalePrograms[i]);
+          scalePrograms[i] = 0;
+        }
+      return ready;
+    }
+
+    GpuResource* CreateScaleTarget(UINT w, UINT h) override {
+      auto texture = std::make_unique<GpuResource>();
+      texture->width = w;
+      texture->height = h;
+      texture->renderTarget = true;
+      return CreateTexture(*texture, true) ? texture.release() : nullptr;
+    }
+
+    void ReleaseScaleTarget(GpuResource* texture) override {
+      ReleaseTexture(*texture);
+      delete texture;
+    }
+
+    void RunScalePass(ScalePass pass, GpuResource& input, GpuResource& second, GpuResource& output, UINT w, UINT h,
+                      UINT sourceWidth, UINT sourceHeight) override {
+      Current current(dc, context);
+      if (!current.valid) return;
+      Target(&output);
+      if (viewportWidth != w || viewportHeight != h) {
+        viewportWidth = w;
+        viewportHeight = h;
+        glViewport(0, 0, w, h);
+      }
+      State(keyTextureTarget | (std::uint32_t(CULL_NONE) << keyCullShift));
+      Sample(0, &input, ADDRESS_CLAMP);
+      Sample(1, &second, ADDRESS_CLAMP);
+      UseProgram(scalePrograms[unsigned(pass)]);
+      glUniform2i(0, GLint(sourceWidth), GLint(sourceHeight));
+      BindVao(scaleVao);
+      glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
     // ---- FastDraw: sprites ----
 
     std::uint64_t Handle(GLuint name, UINT sampler) {
@@ -1137,6 +1202,7 @@ namespace {
       UseProgram(spriteProgram);
       BindVao(spriteVao);
       const UINT sampler = SamplerIndex(constants.address[0]);
+      const bool scaled = constants.address[0] >> MagnifyShift == MagnifyScaled;
       for (UINT done = 0; done < count;) {
         const UINT chunk = std::min(count - done, kSpriteChunk);
         const SpriteQuad* chunkQuads = quads + done;
@@ -1149,13 +1215,24 @@ namespace {
         for (UINT i = 0; i < chunk; ++i) {
           SpriteRecord& record = records[i];
           std::memcpy(record.corners, chunkQuads[i].vertices, sizeof(record.corners));
-          record.pad = 0;
           const GLuint name = chunkQuads[i].texture ? Name(*chunkQuads[i].texture) : white;
+          const GLuint page = scaled && chunkQuads[i].enlarged ? Name(*chunkQuads[i].enlarged) : name;
           if (bindless) {
             record.selector = Handle(name, sampler);
+            record.enlarged = page == name ? record.selector : Handle(page, sampler);
             continue;
           }
+          // Both textures of a quad have to be in its group.
+          if (page != name && mask) {
+            UINT used = 0;
+            for (std::uint32_t bits = mask; bits; bits &= bits - 1) ++used;
+            if (used + 2 > UINT(spriteUnits)) {
+              groups.push_back(i);
+              mask = 0;
+            }
+          }
           record.selector = SpriteSlot(name, i, mask);
+          record.enlarged = page == name ? record.selector : SpriteSlot(page, i, mask);
         }
         Commit(offset, bytes);
         glBindBufferRange(storageBuffer, 2, ring.buffer, offset, bytes);
@@ -1190,7 +1267,7 @@ namespace {
       Target(target);
       State(key);
       Sample(0, texture0, constants.address[0]);
-      Sample(1, texture1, constants.address[1]);
+      Sample(1, texture1, constants.address[constants.address[0] >> MagnifyShift == MagnifyScaled ? 0 : 1]);
       UseProgram(nativeProgram);
       BindVao(vao);
       const UINT texcoord1 = (key & keyLightmapped) ? 32 : 24;

@@ -33,6 +33,7 @@ inline DWORD OpaqueBlend(DWORD blend, bool textureTarget) {
 struct GpuResource {
   UINT width = 0, height = 0;
   void* native = nullptr;
+  bool renderTarget = false;
 };
 
 struct DrawConstants {

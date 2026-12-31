@@ -241,7 +241,6 @@ void RendererDX12_RemoveAll() {
     diagFlagsDX12.store(0);
   }
   ReleaseSRWLockExclusive(&g_diagLock);
-  ForgetMagnificationDX12(owner);
 }
 
 bool RendererDX12_GetStats(RendererDX12Stats* out) {

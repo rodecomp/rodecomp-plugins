@@ -104,7 +104,9 @@ void RendererCore_RemoveAll() {
   }
   ForgetAlphaSpritesOf(owner);
   ForgetNativeWorldOf(owner);
+  ForgetMagnificationOf(owner);
 }
+bool RendererCore_Active() { return g_worldRenderer && g_worldRenderer == g_renderer; }
 bool RendererCore_CapturingWorld() { return saved.capturing; }
 bool RendererCore_HasWorldSnapshot() { return saved.valid; }
 unsigned long long RendererCore_WorldRevision(bool* replay) {

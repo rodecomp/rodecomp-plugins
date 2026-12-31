@@ -21,34 +21,6 @@
 #pragma comment(lib, "d3dcompiler.lib")
 
 namespace {
-  constexpr unsigned spriteFilter = 1, worldFilter = 2;
-  std::atomic<unsigned> magnification{0};
-  std::atomic<SpriteScaler> spriteScaler{SpriteScaler::Sharp};
-  HMODULE scalerOwner, magnificationOwner;  // RendererDX12_RemoveAll puts the defaults back for these
-}
-
-void RendererDX12_SetSpriteScaler(SpriteScaler scaler) {
-  spriteScaler.store(scaler, std::memory_order_relaxed);
-  scalerOwner = CallerDX12(_ReturnAddress());
-}
-
-void RendererDX12_SetMagnification(bool sprites, bool world) {
-  magnification.store((sprites ? spriteFilter : 0u) | (world ? worldFilter : 0u), std::memory_order_relaxed);
-  magnificationOwner = CallerDX12(_ReturnAddress());
-}
-
-void ForgetMagnificationDX12(HMODULE owner) {
-  if (scalerOwner == owner) {
-    spriteScaler.store(SpriteScaler::Sharp, std::memory_order_relaxed);
-    scalerOwner = nullptr;
-  }
-  if (magnificationOwner == owner) {
-    magnification.store(0, std::memory_order_relaxed);
-    magnificationOwner = nullptr;
-  }
-}
-
-namespace {
   bool Diagnostics(unsigned flag = DiagActive) {
     return (diagFlagsDX12.load(std::memory_order_relaxed) & flag) != 0;
   }
@@ -1028,11 +1000,8 @@ void DeviceDX12::Close() {
   m_pixelShader.Reset();
   m_vertexShaderLightmapped.Reset();
   m_vertexShader.Reset();
-  m_scaledPages.clear();
-  m_scaledBytes = 0;
-  for (auto& work : m_scaleWork) work = {};
+  m_scaling.Release();
   for (auto& pso : m_scalePso) pso.Reset();
-  m_scaleFailed = false;
   m_rootSignature.Reset();
   m_pipeline = nullptr;
   m_tableTextures[0] = m_tableTextures[1] = nullptr;
@@ -1192,8 +1161,7 @@ HRESULT DeviceDX12::Resize(UINT targetWidth, UINT targetHeight) {
 }
 
 void DeviceDX12::BeginSceneFrame() {
-  m_magnification = magnification.load(std::memory_order_relaxed);
-  BeginScaling();
+  m_scaling.BeginFrame();
   m_sceneCleared = false;
   DiagStageDX12("Runtime:BeginFrame", m_backBuffer, m_fenceValue);
   if (m_directEnabled < 0) {
@@ -2787,7 +2755,7 @@ void DeviceDX12::Clear(bool color, bool depth, DWORD argb) {
 // with the swap chain. Resize and device teardown release both copies after draining.
 bool DeviceDX12::OpaqueCache(unsigned long long revision, unsigned mode, bool store) {
   // Queue mode occupies the low three bytes. A live filter change invalidates retained scenery.
-  mode |= (m_magnification & worldFilter) << 24;
+  mode |= unsigned(m_scaling.World()) << 25;
   auto& cache = m_opaque;
   auto* profile = m_profiles ? &m_profiles->pending[m_frame] : nullptr;
   if (!store) {
@@ -2977,17 +2945,12 @@ void DeviceDX12::DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void
   Rebind();
 
   unsigned filter = 0;
-  if (m_magnification && !(key & keyTextureTarget) && texture0->rtv == UINT(-1)) {
-    const auto stage = RendererCore_CurrentStage();
-    if (stage == RendererStageOpaque || stage == RendererStageGround || stage == RendererStageAuxiliary)
-      filter = m_magnification & worldFilter;
-    else if (stage == RendererStageSorted || (stage == RendererStageAlpha && (key & keyZEnable))) {
-      filter = m_magnification & spriteFilter;
-      if (filter && m_spriteScaler != SpriteScaler::Sharp && constants.stage[1][0] <= 1) {
-        if (auto* scaled = ScaledSprite(*texture0)) {
-          texture1 = scaled;
-          filter = 3;
-        }
+  if (!texture0->renderTarget) {
+    filter = m_scaling.Filter(RendererCore_CurrentStage(), key);
+    if (filter == MagnifySharp && m_scaling.Enlarging() && constants.stage[1][0] <= 1) {
+      if (auto* scaled = ScaledSprite(*texture0)) {
+        texture1 = scaled;
+        filter = MagnifyScaled;
       }
     }
   }
@@ -3415,6 +3378,7 @@ bool DeviceDX12::CreateTextureResource(UINT textureWidth, UINT textureHeight, bo
   output.height = textureHeight;
   output.srv = srv;
   output.rtv = rtv;
+  output.renderTarget = renderTarget;
   NameObject(output.resource.Get(), &output == &m_scene ? L"Scene" : L"Texture", srv, textureWidth, textureHeight);
   if (Diagnostics(DiagResources)) {
     TrackTexture("Resource:Create", output, m_fenceValue + 1);
@@ -3427,7 +3391,7 @@ bool DeviceDX12::CreateTextureResource(UINT textureWidth, UINT textureHeight, bo
 
 void DeviceDX12::ReleaseTexture(DX12Texture& texture) {
   const std::lock_guard<RenderLock> lock(m_lock);
-  InvalidateScale(texture);
+  m_scaling.Retired(texture);
   if (&texture == m_target) {
     SetRenderTarget(nullptr);
   }
@@ -3758,7 +3722,7 @@ void DeviceDX12::UploadTexture(GpuResource& output, const std::uint32_t* pixels,
   if (!texture.resource || copyWidth == 0 || copyHeight == 0) {
     return;
   }
-  InvalidateScale(texture);
+  m_scaling.Changed(texture);
   UINT glyph = UINT(-1);
   if (fastEnabled && m_optimized && x == 0 && y == 0 && copyWidth == 32 && copyHeight == 32 &&
       IsReserveTexture(texture) && CopyGlyphTile(texture, pixels, pitchPixels, glyph)) return;
@@ -3800,7 +3764,7 @@ void DeviceDX12::CopyTexture(DX12Texture& destination, DX12Texture& source) {
     DemoteDirect(&source == &m_scene || destination.width > source.width || destination.height > source.height);
   }
   Transition(source, D3D12_RESOURCE_STATE_COPY_SOURCE);
-  InvalidateScale(destination);
+  m_scaling.Changed(destination);
   Transition(destination, D3D12_RESOURCE_STATE_COPY_DEST);
   if (destination.width == source.width && destination.height == source.height) {
     Record(OpCopyResource{OpType::CopyResource, destination.resource.Get(), source.resource.Get()});
@@ -3929,7 +3893,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
   const Allocation memory = Allocate(UINT64(count) * kSpriteStride, 16);
   if (!memory.cpu) return false;
   const UINT white = FrameSlot(m_white);
-  const bool scale = m_spriteScaler != SpriteScaler::Sharp && constants.stage[1][0] <= 1 && !(key & keyTextureTarget);
+  const bool scale = m_scaling.Enlarging() && constants.stage[1][0] <= 1 && !(key & keyTextureTarget);
   // Sorted actors repeat a sprite page: its state and slot are looked up once per run of one texture.
   const GpuResource* lastTexture = nullptr;
   UINT lastSlot = white, secondSlot = white;
@@ -3981,7 +3945,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
     Record(OpPipeline{OpType::Pipeline, pipeline});
     m_pipeline = pipeline;
   }
-  const unsigned filter = scale ? 3u : (key & keyTextureTarget) ? 0u : (m_magnification & spriteFilter);
+  const unsigned filter = scale ? MagnifyScaled : !(key & keyTextureTarget) && m_scaling.Sprites() ? MagnifySharp : MagnifyNone;
   BindConstants(constants, filter);
   if (m_boundTopology != D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP) {
     Record(OpTopology{OpType::Topology, D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP});

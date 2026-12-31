@@ -4,6 +4,8 @@
 #include "NativeWorld.h"
 #include "FastShadersSPIRV.h"
 #include "NativeShadersSPIRV.h"
+#include "ScaleShadersSPIRV.h"
+#include "Upscaling.h"
 
 // Khronos' headers (vulkan/), no SDK: vulkan-1.dll, installed with every Vulkan driver, is loaded at run time.
 #define VK_NO_PROTOTYPES
@@ -299,7 +301,8 @@ namespace {
   // It wraps the device in ReShade's Vulkan layer, which needs private data (Vulkan 1.3 or VK_EXT_private_data),
   // push descriptors, dynamic rendering and a dynamic vertex stride: the device enables what the GPU has of those,
   // and RenderLayer decides from apiVersion and the extensions whether it can draw.
-  struct VulkanDevice final : NativeDevice, FastDraw, NativeWorldDevice {
+  struct VulkanDevice final : NativeDevice, FastDraw, NativeWorldDevice, ScalePasses {
+    VkPipeline scalePipelines[unsigned(ScalePass::Count)] = {};
     HMODULE library = nullptr;
     PFN_vkGetInstanceProcAddr vkGetInstanceProcAddr = nullptr;
 #define DECLARE_VK(name) PFN_##name name = nullptr;
@@ -482,6 +485,7 @@ namespace {
         if (instanceLayout) vkDestroyDescriptorSetLayout(device, instanceLayout, nullptr);
         if (bindlessLayout) vkDestroyDescriptorSetLayout(device, bindlessLayout, nullptr);
         for (auto& pipeline : pipelines) if (pipeline.second) vkDestroyPipeline(device, pipeline.second, nullptr);
+        for (VkPipeline pipeline : scalePipelines) if (pipeline) vkDestroyPipeline(device, pipeline, nullptr);
         for (VkSampler sampler : samplers) if (sampler) vkDestroySampler(device, sampler, nullptr);
         if (vertexModule) vkDestroyShaderModule(device, vertexModule, nullptr);
         if (fragmentModule) vkDestroyShaderModule(device, fragmentModule, nullptr);
@@ -2004,7 +2008,8 @@ namespace {
 
     VkSampler Sampler(std::uint32_t address) const {
       const std::uint32_t mode = address & 0xFF;
-      const UINT index = (mode == ADDRESS_CLAMP ? 1 : mode == ADDRESS_BORDER ? 2 : 0) + ((address & 0x100) ? 3 : 0);
+      // A magnification filter (from bit 16 on) reads linearly too.
+      const UINT index = (mode == ADDRESS_CLAMP ? 1 : mode == ADDRESS_BORDER ? 2 : 0) + ((address >> 8) ? 3 : 0);
       return samplers[index];
     }
 
@@ -2090,7 +2095,8 @@ namespace {
 
       const VkPipeline pipeline = Pipeline(key, topology, stride);
       if (!pipeline) return;
-      const VkDescriptorSet set = DescriptorSet({source0->view, Sampler(constants.address[0]), source1->view, Sampler(constants.address[1])});
+      const bool scaled = constants.address[0] >> MagnifyShift == MagnifyScaled;
+      const VkDescriptorSet set = DescriptorSet({source0->view, Sampler(constants.address[0]), source1->view, Sampler(constants.address[scaled ? 0 : 1])});
       if (!set) return;
       Stream vertexData, indexData = {};
       const VkDeviceSize vertexBytes = VkDeviceSize(vertexCount) * stride;
@@ -2120,6 +2126,103 @@ namespace {
       } else {
         vkCmdDraw(commands, count, 1, 0, 0);
       }
+    }
+
+    // ---- Enlarged sprite pages (Upscaling.h) ----
+
+    bool PrepareScaler(SpriteScaler scaler) override {
+      const bool xbr = scaler == SpriteScaler::Xbrz;
+      const auto first = unsigned(xbr ? ScalePass::XbrCorners : ScalePass::Metric);
+      const auto last = unsigned(xbr ? ScalePass::XbrOutput : ScalePass::ScaleOutput);
+      if (scalePipelines[last]) return true;
+      if (lost || !recording) return false;
+      VkShaderModule vertex = VK_NULL_HANDLE;
+      if (!CreateModule(ScaleVertexSPIRV, sizeof(ScaleVertexSPIRV), vertex)) return false;
+      bool ready = true;
+      for (unsigned i = first; ready && i <= last; ++i) {
+        if (scalePipelines[i]) continue;
+        VkShaderModule fragment = VK_NULL_HANDLE;
+        ready = CreateModule(ScaleFragmentSPIRV[i].code, ScaleFragmentSPIRV[i].size, fragment);
+        if (!ready) break;
+        VkPipelineShaderStageCreateInfo stages[2] = {};
+        stages[0].sType = stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+        stages[0].module = vertex;
+        stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+        stages[1].module = fragment;
+        stages[0].pName = stages[1].pName = "main";
+        const VkPipelineVertexInputStateCreateInfo input = {VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+        VkPipelineInputAssemblyStateCreateInfo assembly = {VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
+        assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+        VkPipelineViewportStateCreateInfo viewport = {VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO};
+        viewport.viewportCount = viewport.scissorCount = 1;
+        VkPipelineRasterizationStateCreateInfo raster = {VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO};
+        raster.lineWidth = 1.0f;
+        VkPipelineMultisampleStateCreateInfo multisample = {VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+        multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+        VkPipelineColorBlendAttachmentState blend = {};
+        blend.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+        VkPipelineColorBlendStateCreateInfo blendState = {VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+        blendState.attachmentCount = 1;
+        blendState.pAttachments = &blend;
+        const VkDynamicState dynamics[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+        VkPipelineDynamicStateCreateInfo dynamic = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
+        dynamic.dynamicStateCount = 2;
+        dynamic.pDynamicStates = dynamics;
+        VkGraphicsPipelineCreateInfo info = {VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
+        info.stageCount = 2;
+        info.pStages = stages;
+        info.pVertexInputState = &input;
+        info.pInputAssemblyState = &assembly;
+        info.pViewportState = &viewport;
+        info.pRasterizationState = &raster;
+        info.pMultisampleState = &multisample;
+        info.pColorBlendState = &blendState;
+        info.pDynamicState = &dynamic;
+        info.layout = pipelineLayout;
+        info.renderPass = texturePass;
+        ready = Check(vkCreateGraphicsPipelines(device, pipelineCache, 1, &info, nullptr, &scalePipelines[i]), "creating a scaling pipeline");
+        vkDestroyShaderModule(device, fragment, nullptr);
+      }
+      vkDestroyShaderModule(device, vertex, nullptr);
+      return ready;
+    }
+
+    GpuResource* CreateScaleTarget(UINT w, UINT h) override {
+      auto texture = std::make_unique<GpuResource>();
+      texture->width = w;
+      texture->height = h;
+      texture->renderTarget = true;
+      return CreateTexture(*texture, true) ? texture.release() : nullptr;
+    }
+
+    void ReleaseScaleTarget(GpuResource* texture) override {
+      ReleaseTexture(*texture);
+      delete texture;
+    }
+
+    void RunScalePass(ScalePass pass, GpuResource& inputResource, GpuResource& secondResource, GpuResource& outputResource,
+                      UINT w, UINT h, UINT sourceWidth, UINT sourceHeight) override {
+      Image* input = Texture(&inputResource);
+      Image* second = Texture(&secondResource);
+      Image* output = Texture(&outputResource);
+      if (lost || !recording || !input || !second || !output) return;
+      Transition(*input, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      Transition(*second, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      const VkDescriptorSet set = DescriptorSet({input->view, Sampler(ADDRESS_CLAMP), second->view, Sampler(ADDRESS_CLAMP)});
+      if (!set || !BeginPass(output)) return;
+      const VkCommandBuffer commands = Commands();
+      const VkViewport viewport = {0.0f, 0.0f, float(w), float(h), 0.0f, 1.0f};
+      vkCmdSetViewport(commands, 0, 1, &viewport);
+      boundPipeline = scalePipelines[unsigned(pass)];
+      vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, boundPipeline);
+      vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 1, &set, 0, nullptr);
+      boundSet = set;
+      const std::int32_t extent[2] = {std::int32_t(sourceWidth), std::int32_t(sourceHeight)};
+      vkCmdPushConstants(commands, pipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(extent), extent);
+      constantsPushed = false;
+      vkCmdDraw(commands, 3, 1, 0, 0);
+      EndPass();  // the next one sets its own viewport
     }
 
     // ---- FastDraw ----
@@ -2225,16 +2328,21 @@ namespace {
       if (!count) return true;
       const VkPipeline pipeline = Pipeline(key, TOPOLOGY_TRIANGLESTRIP, 0, Kind::Sprite);
       if (!pipeline) return false;
+      const bool scaled = constants.address[0] >> MagnifyShift == MagnifyScaled;
       // Every texture gets a slot before anything is recorded.
       for (UINT i = 0; i < count; ++i) {
         Image* image = Texture(quads[i].texture);
         if (Slot(image ? *image : white) < 0) return false;
+        image = scaled ? Texture(quads[i].enlarged) : nullptr;
+        if (image && Slot(*image) < 0) return false;
       }
       const VkDescriptorSet set = DescriptorSet({white.view, Sampler(constants.address[0]), white.view, Sampler(constants.address[1])});
       if (!set) return false;
       Transition(white, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-      for (UINT i = 0; i < count; ++i)
+      for (UINT i = 0; i < count; ++i) {
         if (Image* image = Texture(quads[i].texture)) Transition(*image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+        if (Image* image = scaled ? Texture(quads[i].enlarged) : nullptr) Transition(*image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      }
       if (!BeginPass(nullptr)) return false;
       const VkCommandBuffer commands = Commands();
       BindCommon(pipeline, spriteLayout, set, constants);
@@ -2248,8 +2356,10 @@ namespace {
           const SpriteQuad& quad = quads[done + i];
           Image* image = Texture(quad.texture);
           std::memcpy(out[i].vertices, quad.vertices, sizeof(quad.vertices));
+          Image* page = scaled ? Texture(quad.enlarged) : nullptr;
           out[i].texture[0] = uint32_t((image ? image : &white)->slot);
-          out[i].texture[1] = out[i].texture[2] = out[i].texture[3] = 0;
+          out[i].texture[1] = page ? uint32_t(page->slot) : out[i].texture[0];
+          out[i].texture[2] = out[i].texture[3] = 0;
         }
         chunk.cursor = start + VkDeviceSize(run) * sizeof(GpuSprite);
         const uint32_t offset = uint32_t(chunk.offset + start);

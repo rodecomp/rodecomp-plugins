@@ -1,5 +1,6 @@
 #include "RenderDevice.h"
 #include "FrameStats.h"
+#include "Upscaling.h"
 #include <intrin.h>
 
 void NativeGameDraw(RenderExtensions* world);
@@ -233,10 +234,14 @@ bool RenderDevice::DrawAlphaSprites(const SpriteSource* sprites, UINT count) {
   return true;
 }
 
-bool RenderDevice::DrawSprites(const SpriteQuad* quads, UINT count) {
+bool RenderDevice::DrawSprites(SpriteQuad* quads, UINT count) {
   if (m_lost || Target() || state.textureStage[1][TSS_COLOROP] != STAGEOP_DISABLE) return false;
   const auto& derived = Pipeline(false);
-  if (!fast->Sprites(quads, count, derived.key, derived.constants)) return false;
+  if (const unsigned filter = MagnifySprites(quads, count, derived.key, derived.constants)) {
+    DrawConstants constants = derived.constants;
+    constants.address[0] |= filter << MagnifyShift;
+    if (!fast->Sprites(quads, count, derived.key, constants)) return false;
+  } else if (!fast->Sprites(quads, count, derived.key, derived.constants)) return false;
   if (native) NativeGameDraw(extensions);
   CountDraw(count * 4, count * 2);
   return true;
@@ -310,6 +315,7 @@ namespace {
     explicit NativeRenderer(NativeDevice* driver) : m_driver(driver) { native = driver; }
     ~NativeRenderer() override {
       ForgetNativeWorld(*this);
+      if (m_scaling) m_scaling->Release();
       m_driver.reset();
     }
     HRESULT Initialize(HWND handle, UINT w, UINT h, const char* display, bool uncapped) override {
@@ -323,6 +329,11 @@ namespace {
         fast = native->fast;
         m_world.reset(MakeNativeWorldExtensions(*this, native));
         extensions = m_world.get();
+        if (auto* passes = dynamic_cast<ScalePasses*>(native)) {
+          if (m_scaling) m_scaling->Redraw();
+          else m_scaling = std::make_unique<SpriteScaling>(*passes);
+          m_scaling->BeginFrame();
+        }
       }
       return result;
     }
@@ -338,7 +349,9 @@ namespace {
     }
     HRESULT Present() override {
       auto lock = HoldLock();
-      return native->Present(m_uncapped);
+      const HRESULT result = native->Present(m_uncapped);
+      if (m_scaling) m_scaling->BeginFrame();
+      return result;
     }
     void Clear(bool color, bool depth, DWORD argb) override {
       auto lock = HoldLock();
@@ -351,8 +364,37 @@ namespace {
     }
     void SubmitDraw(DrawTopology topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
                     const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants) override {
+      GpuResource* const first = state.textures[0];
+      GpuResource* second = state.textures[1];
+      unsigned filter = m_scaling && first && !first->renderTarget ? m_scaling->Filter(RendererCore_CurrentStage(), key) : MagnifyNone;
+      if (filter == MagnifySharp && constants.stage[1][0] <= 1)
+        if (GpuResource* page = m_scaling->Page(*first)) {
+          second = page;
+          filter = MagnifyScaled;
+        }
       NativeGameDraw(extensions);
-      native->Draw(m_target, topology, count, vertices, vertexCount, stride, indices, key, constants, state.textures[0], state.textures[1]);
+      if (!filter)
+        return native->Draw(m_target, topology, count, vertices, vertexCount, stride, indices, key, constants, first, second);
+      DrawConstants filtered = constants;
+      filtered.address[0] |= filter << MagnifyShift;
+      native->Draw(m_target, topology, count, vertices, vertexCount, stride, indices, key, filtered, first, second);
+    }
+    unsigned MagnifySprites(SpriteQuad* quads, UINT count, std::uint32_t key, const DrawConstants&) override {
+      const unsigned filter = m_scaling ? m_scaling->Filter(RendererCore_CurrentStage(), key) : MagnifyNone;
+      if (filter != MagnifySharp || !m_scaling->Enlarging()) return filter;
+      // A quad without a page keeps its own texture there, which the shader draws sharp bilinear.
+      const GpuResource* last = nullptr;
+      GpuResource* page = nullptr;
+      for (UINT i = 0; i < count; ++i) {
+        GpuResource* const texture = quads[i].texture;
+        if (texture != last) {
+          last = texture;
+          page = texture ? m_scaling->Page(*texture) : nullptr;
+          if (!page) page = texture;
+        }
+        quads[i].enlarged = page;
+      }
+      return MagnifyScaled;
     }
     void Blit(GpuResource& source, const RECT& from, const RECT& to) override {
       auto lock = HoldLock();
@@ -363,6 +405,7 @@ namespace {
       auto texture = std::make_unique<GpuResource>();
       texture->width = w;
       texture->height = h;
+      texture->renderTarget = target;
       if (!native->CreateTexture(*texture, target)) return nullptr;
       TextureCreated(w, h);
       return texture.release();
@@ -372,6 +415,7 @@ namespace {
       if (texture == m_target) m_target = nullptr;
       for (auto& bound : state.textures) if (bound == texture) bound = nullptr;
       TextureRetired(texture->width, texture->height);
+      if (m_scaling) m_scaling->Retired(*texture);
       native->ReleaseTexture(*texture);
       delete texture;
     }
@@ -379,6 +423,7 @@ namespace {
       auto lock = HoldLock();
       if (w && h) {
         CountUpload(w, h);
+        if (m_scaling) m_scaling->Changed(texture);
         native->UploadTexture(texture, pixels, pitch, x, y, w, h);
       }
     }
@@ -393,6 +438,7 @@ namespace {
   private:
     std::unique_ptr<RenderExtensions, decltype(&DeleteNativeWorld)> m_world{nullptr, DeleteNativeWorld};
     std::unique_ptr<NativeDevice> m_driver;
+    std::unique_ptr<SpriteScaling> m_scaling;  // for a driver that runs its passes
     GpuResource* m_target = nullptr;
     bool m_uncapped = false;
   };

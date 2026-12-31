@@ -39,6 +39,13 @@ extern "C" RENDERERCORE_API bool RendererCore_Register(int id, const char* label
 // Call after resizing the window, then update the viewport with CRenderer::SetSize.
 extern "C" RENDERERCORE_API long RendererCore_Resize(CRenderSystemBase* system, unsigned width, unsigned height, bool fullscreen);
 
+// (6.0.0) How enlarged sprites and scenery are drawn, on every plugin renderer, from the next frame on.
+// RendererCore_RemoveAll puts the game's own sampling back.
+enum class SpriteScaler : unsigned { Sharp, Xbrz, ScaleFX };
+extern "C" RENDERERCORE_API void RendererCore_SetMagnification(bool sprites, bool world, SpriteScaler scaler);
+// (6.0.0) Whether the game draws with a plugin renderer now.
+extern "C" RENDERERCORE_API bool RendererCore_Active();
+
 // Game thread only. Capture surrounds CView::Render, before UI submission. A failed replay
 // requires the normal world render (camera, simulation and pick invalidation belong to the caller).
 extern "C" RENDERERCORE_API bool RendererCore_BeginWorldCapture();
@@ -77,4 +84,6 @@ HMODULE CallerCore(void* address);
 // RendererCore_RemoveAll: clears the alpha sprite drawer and the native world layer when `owner` set them.
 void ForgetAlphaSpritesOf(HMODULE owner);
 void ForgetNativeWorldOf(HMODULE owner);
+// RendererCore_RemoveAll: puts the magnification settings back when `owner` made them.
+void ForgetMagnificationOf(HMODULE owner);
 #endif

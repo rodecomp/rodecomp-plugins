@@ -110,7 +110,8 @@ public:
   NativeDevice* native = nullptr;
   FastDraw* fast = nullptr;
   bool fastEnabled = false;
-  bool DrawSprites(const SpriteQuad* quads, UINT count);
+  // Fills in the quads' enlarged textures.
+  bool DrawSprites(SpriteQuad* quads, UINT count);
   bool DrawAlphaSprites(const SpriteSource* sprites, UINT count);
   DeviceStateDX12 state;
   HWND window = nullptr;
@@ -120,6 +121,8 @@ protected:
   virtual void SubmitDraw(DrawTopology topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
                           const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants) = 0;
   virtual GpuResource* Target() = 0;
+  // The filter for this batch, with the enlarged pages of its quads. RendererDX12 does this in its own sprite path.
+  virtual unsigned MagnifySprites(SpriteQuad*, UINT, std::uint32_t, const DrawConstants&) { return 0; }
   RenderLock m_lock;
   volatile bool m_optimized = true;
   bool m_lost = false;

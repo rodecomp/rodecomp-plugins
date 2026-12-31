@@ -1012,7 +1012,7 @@ Trees.Blossom.label=Floración en primavera
 Trees.Blossom.description=En primavera algunas copas florecen por completo, de blanco a rosa, según la región: Payon, Alberta y Amatsu en marzo y abril, Prontera, Geffen y Juno en abril y mayo, Rachel en mayo. Necesita Estaciones según la región.
 
 # Upscaler
-Upscaler.description=Mejora los sprites y escenarios ampliados en DirectX 12. Puedes cambiar ambos ajustes mientras juegas con GameControl.
+Upscaler.description=Mejora los sprites y escenarios ampliados. No tiene efecto con DirectX 9. Puedes cambiar ambos ajustes mientras juegas con GameControl.
 Upscaler.Sprites.label=Sprites
 Upscaler.Sprites.description=Mantiene la nitidez del pixel art y suaviza los bordes de los personajes y efectos ampliados. Activado por defecto.
 Upscaler.Algorithm.label=Algoritmo para sprites

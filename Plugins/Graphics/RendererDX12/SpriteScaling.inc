@@ -1,5 +1,6 @@
-// Executed on the drawing thread. All passes use the game's existing root signature, descriptor
-// ring and command stream. No readback, command-list handoff or wait for the GPU on a cache miss.
+// RendererCore's scaling passes (Upscaling.h) on the drawing thread. They use the game's existing root signature,
+// descriptor ring and command stream. No readback, command-list handoff or wait for the GPU on a cache miss.
+// The filters are RendererCore/ScaleShaders.h's in HLSL: change both.
 namespace {
   const char scaleShader[] = R"hlsl(
 Texture2D<float4> src : register(t0);
@@ -18,15 +19,13 @@ R"hlsl(
 float4 Main(float4 pos : SV_Position) : SV_Target { return PASS(int2(pos.xy)); }
 #endif
 )hlsl";
-  constexpr UINT64 scaleBudget = 128ull << 20;
-  UINT64 PageBytes(const DX12Texture& image) {
-    return (UINT64(image.width) * image.height * 4 + 65535) & ~65535ull;
-  }
 }
 
-bool DeviceDX12::PrepareScaler() {
-  const bool xbr = m_spriteScaler == SpriteScaler::Xbrz;
-  if (m_scalePso[xbr ? Xbr : Output]) return true;
+bool DeviceDX12::PrepareScaler(SpriteScaler scaler) {
+  const bool xbr = scaler == SpriteScaler::Xbrz;
+  const auto first = unsigned(xbr ? ScalePass::XbrCorners : ScalePass::Metric);
+  const auto last = unsigned(xbr ? ScalePass::XbrOutput : ScalePass::ScaleOutput);
+  if (m_scalePso[last]) return true;
   ComPtr<ID3DBlob> vs;
   if (FAILED(Compile("Fullscreen", "vs_5_0", nullptr, vs, scaleShader, sizeof(scaleShader)-1))) return false;
   D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
@@ -34,7 +33,7 @@ bool DeviceDX12::PrepareScaler() {
   desc.VS = {vs->GetBufferPointer(), vs->GetBufferSize()};
   FillPipelineState(keyTextureTarget, desc);
   constexpr const char* names[] = {"XbrCorners", "XbrOutput", "Metric", "Strength", "Junctions", "Tags", "ScaleOutput"};
-  for (int i = xbr ? Corners : Metric; i <= (xbr ? Xbr : Output); ++i) {
+  for (unsigned i = first; i <= last; ++i) {
     const D3D_SHADER_MACRO defines[] = {{"PASS", names[i]}, {nullptr, nullptr}};
     ComPtr<ID3DBlob> ps;
     if (FAILED(Compile("Main", "ps_5_0", defines, ps, scaleShader, sizeof(scaleShader)-1))) return false;
@@ -44,35 +43,32 @@ bool DeviceDX12::PrepareScaler() {
   return true;
 }
 
-void DeviceDX12::BeginScaling() {
-  ++m_scaleFrame;
-  const auto next = (m_magnification & spriteFilter) ? spriteScaler.load(std::memory_order_relaxed) : SpriteScaler::Sharp;
-  if (next != m_spriteScaler) {
-    m_spriteScaler = next;
-    m_scaleFailed = false;
-    for (auto& pair : m_scaledPages) pair.second.dirty = true;
-  }
-  if (next == SpriteScaler::Sharp && m_scaleWork[0].resource) {
-    for (auto& work : m_scaleWork) if (work.resource) ReleaseTexture(work);
-  }
-  if (m_scaledPages.empty() || (next != SpriteScaler::Sharp && m_scaleFrame % 60)) return;
-  for (auto it = m_scaledPages.begin(); it != m_scaledPages.end();) {
-    if (next != SpriteScaler::Sharp && it->second.lastFrame + 120 >= m_scaleFrame) { ++it; continue; }
-    m_scaledBytes -= PageBytes(it->second.image);
-    ReleaseTexture(it->second.image);
-    it = m_scaledPages.erase(it);
-  }
+// Leaves two descriptors for the following classic draw. Never flush in the middle of an instance batch.
+bool DeviceDX12::RoomForPasses(unsigned passes) { return m_gpuSrvUsed + 2 * passes + 2 <= gpuSrvPerFrame; }
+
+GpuResource* DeviceDX12::CreateScaleTarget(UINT w, UINT h) {
+  auto texture = std::make_unique<DX12Texture>();
+  return CreateTexture(w, h, true, *texture) ? texture.release() : nullptr;
 }
 
-void DeviceDX12::InvalidateScale(const DX12Texture& source) {
-  if (source.rtv != UINT(-1) || m_scaledPages.empty()) return;
-  auto it = m_scaledPages.find(source.srv);
-  if (it != m_scaledPages.end()) it->second.dirty = true;
+void DeviceDX12::ReleaseScaleTarget(GpuResource* resource) {
+  auto* texture = static_cast<DX12Texture*>(resource);
+  ReleaseTexture(*texture);
+  delete texture;
 }
 
-void DeviceDX12::ScaleDraw(ScalePass pass, DX12Texture& input, DX12Texture& aux, DX12Texture& output, UINT w, UINT h) {
+void DeviceDX12::RunScalePass(ScalePass pass, GpuResource& inputResource, GpuResource& secondResource,
+                              GpuResource& outputResource, UINT w, UINT h, UINT sourceWidth, UINT sourceHeight) {
+  auto& input = static_cast<DX12Texture&>(inputResource);
+  auto& second = static_cast<DX12Texture&>(secondResource);
+  auto& output = static_cast<DX12Texture&>(outputResource);
+  OpConstants bounds = {};
+  bounds.values[0] = sourceWidth;
+  bounds.values[1] = sourceHeight;
+  Record(bounds);
+  Record(OpTopology{OpType::Topology, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST});
   Transition(input, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-  Transition(aux, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  Transition(second, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
   Transition(output, D3D12_RESOURCE_STATE_RENDER_TARGET);
   const UINT base = transientSrvBase + m_frame * gpuSrvPerFrame + m_gpuSrvUsed;
   m_gpuSrvUsed += 2;
@@ -83,7 +79,7 @@ void DeviceDX12::ScaleDraw(ScalePass pass, DX12Texture& input, DX12Texture& aux,
   copy.destination.ptr += SIZE_T(base) * m_srvSize;
   const auto cpu = m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart();
   copy.sources[0].ptr = cpu.ptr + SIZE_T(input.srv) * m_srvSize;
-  copy.sources[1].ptr = cpu.ptr + SIZE_T(aux.srv) * m_srvSize;
+  copy.sources[1].ptr = cpu.ptr + SIZE_T(second.srv) * m_srvSize;
   Record(copy);
   OpTable table;
   table.table = m_gpuSrvHeap->GetGPUDescriptorHandleForHeapStart();
@@ -93,70 +89,16 @@ void DeviceDX12::ScaleDraw(ScalePass pass, DX12Texture& input, DX12Texture& aux,
   rtv.ptr += SIZE_T(output.rtv) * m_rtvSize;
   Record(OpTargets{OpType::Targets, FALSE, rtv, {}});
   Record(OpViewport{OpType::Viewport, w, h});
-  Record(OpPipeline{OpType::Pipeline, m_scalePso[pass].Get()});
+  Record(OpPipeline{OpType::Pipeline, m_scalePso[unsigned(pass)].Get()});
   Record(OpDraw{OpType::Draw, 3, 0});
+  m_rebind = true;
 }
 
+// The enlarged page, ready to be sampled, with the device's own state bound again.
 DX12Texture* DeviceDX12::ScaledSprite(DX12Texture& source) {
-  if (&source == &m_white || source.rtv != UINT(-1) || m_scaleFailed) return nullptr;
-  const UINT w = source.width, h = source.height;
-  const bool xbr = m_spriteScaler == SpriteScaler::Xbrz;
-  auto it = m_scaledPages.find(source.srv);
-  if (it != m_scaledPages.end()) {
-    auto& page = it->second;
-    if (page.image.width != 3*w || page.image.height != 3*h) {
-      m_scaledBytes -= PageBytes(page.image);
-      ReleaseTexture(page.image);
-      m_scaledPages.erase(it);
-      it = m_scaledPages.end();
-    } else {
-      page.lastFrame = m_scaleFrame;
-      if (!page.dirty) return &page.image;
-    }
-  }
-  // Leave two descriptors for the following classic draw. Never flush in the middle of an instance batch.
-  if (m_gpuSrvUsed + (xbr ? 6 : 12) > gpuSrvPerFrame || w > 2048 || h > 2048) return nullptr;
-  if (!PrepareScaler()) {
-    LogDX12("RendererDX12: sprite scaling pipeline unavailable, using sharp bilinear");
-    m_scaleFailed = true;
-    return nullptr;
-  }
-  if (it == m_scaledPages.end()) {
-    if (m_scaledPages.size() >= 256 || m_scaledBytes + UINT64(w)*h*36 > scaleBudget) return nullptr;
-    DX12Texture image;
-    if (!CreateTexture(3*w, 3*h, true, image)) return nullptr;
-    m_scaledBytes += PageBytes(image);
-    it = m_scaledPages.emplace(source.srv, ScaledPage{std::move(image), m_scaleFrame, true}).first;
-  }
-  for (unsigned i = 0; i < (xbr ? 1u : 3u); ++i) {
-    auto& work = m_scaleWork[i];
-    if (work.width >= w && work.height >= h) continue;
-    const UINT widthNeeded = std::max(w, work.width), heightNeeded = std::max(h, work.height);
-    if (work.resource) ReleaseTexture(work);
-    if (!CreateTexture(widthNeeded, heightNeeded, true, work)) return nullptr;
-  }
-  auto& page = it->second;
-  auto& a = m_scaleWork[0];
-  OpConstants bounds = {};
-  bounds.values[0] = w;
-  bounds.values[1] = h;
-  Record(bounds);
-  Record(OpTopology{OpType::Topology, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST});
-  if (xbr) {
-    ScaleDraw(Corners, source, source, a, w, h);
-    ScaleDraw(Xbr, source, a, page.image, 3*w, 3*h);
-  } else {
-    auto& b = m_scaleWork[1];
-    auto& c = m_scaleWork[2];
-    ScaleDraw(Metric, source, source, a, w, h);
-    ScaleDraw(Strength, a, a, b, w, h);
-    ScaleDraw(Junctions, b, a, c, w, h);
-    ScaleDraw(Tags, c, c, a, w, h);
-    ScaleDraw(Output, a, source, page.image, 3*w, 3*h);
-  }
-  Transition(page.image, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-  page.dirty = false;
-  m_rebind = true;
+  if (&source == &m_white) return nullptr;
+  auto* page = static_cast<DX12Texture*>(m_scaling.Page(source));
+  if (page) Transition(*page, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
   Rebind();
-  return &page.image;
+  return page;
 }

@@ -11,10 +11,6 @@
 #define RENDERERDX12_API __declspec(dllimport)
 #endif
 
-// Applied together at the next scene boundary, not between sprite depth and colour passes.
-extern "C" RENDERERDX12_API void RendererDX12_SetMagnification(bool sprites, bool world);
-enum class SpriteScaler : unsigned { Sharp, Xbrz, ScaleFX };
-extern "C" RENDERERDX12_API void RendererDX12_SetSpriteScaler(SpriteScaler scaler);
 class DeviceDX12;
 struct DeviceStateDX12;
 
@@ -175,8 +171,6 @@ extern "C" RENDERERDX12_API void RendererDX12_Finish();
 void SetActiveDeviceDX12(DeviceDX12* device);
 // The module `address` is in: the owner of a registration made from there (RendererDX12_RemoveAll).
 HMODULE CallerDX12(void* address);
-// RendererDX12_RemoveAll: the magnification and sprite scaler `owner` set go back to the defaults.
-void ForgetMagnificationDX12(HMODULE owner);
 // Logs through the plugin host (RoPluginHost.log), once SetLogDX12 has its Log (RoPlugin_Init).
 void SetLogDX12(void (*log)(const char*, ...));
 void LogDX12(const char* format, ...);

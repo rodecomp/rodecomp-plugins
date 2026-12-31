@@ -1,7 +1,7 @@
 #pragma once
 
-// FastDraw sprite variant: compiles the native combiner source with texture(texture0, uv) redirected to a
-// per-instance texture selected by SpriteFragmentSuffix.
+// FastDraw sprite variant: compiles the native combiner source with its lookups (RO_LOOKUPS) redirected to
+// per-instance textures selected by SpriteFragmentSuffix.
 
 inline constexpr const char* FastDrawConstants = R"glsl(
 layout(std140, binding = 0) uniform DrawConstants {
@@ -19,7 +19,7 @@ layout(std140, binding = 0) uniform DrawConstants {
 // Instanced pretransformed quads: four triangle-strip corners and a texture selector per instance.
 inline constexpr const char* SpriteVertexShader = R"glsl(
 struct Corner { vec4 position; uint diffuse; uint specular; vec2 uv; };
-struct Sprite { Corner corners[4]; uvec2 selector; };
+struct Sprite { Corner corners[4]; uvec2 selector, enlarged; };
 layout(std430, binding = 2) readonly buffer Sprites { Sprite sprites[]; };
 layout(location = 0) uniform uint spriteBase;
 
@@ -28,6 +28,7 @@ layout(location = 1) out vec4 specular;
 layout(location = 2) out vec2 uv0;
 layout(location = 3) out vec2 uv1;
 layout(location = 4) flat out uvec2 selector;
+layout(location = 5) flat out uvec2 enlarged;
 
 void main() {
   uint index = spriteBase + uint(gl_InstanceID);
@@ -43,28 +44,44 @@ void main() {
   uv0 = corner.uv;
   uv1 = corner.uv;
   selector = sprites[index].selector;
+  enlarged = sprites[index].enlarged;
 }
 )glsl";
 
 inline constexpr const char* SpriteFragmentPrefix = R"glsl(
 layout(location = 4) flat in uvec2 selector;
-vec4 SpriteSample(vec2 uv);
-// Sprites() rejects an enabled second stage, so only texture0 lookups execute.
-#define texture(s, uv) SpriteSample(uv)
+layout(location = 5) flat in uvec2 enlarged;
+// Sprites() rejects an enabled second stage, so only these lookups execute.
+#define RO_LOOKUPS
+vec4 First(vec2 uv);
+vec2 FirstSize();
+vec4 Enlarged(vec2 uv);
+vec2 EnlargedSize();
 )glsl";
 
 // Bindless handles need NV_gpu_shader5 for a handle that varies within a draw. Without it, an array bound from
 // unit 2 is indexed by a uniform loop counter; textures have one level, so textureLod matches texture() exactly.
 inline constexpr const char* SpriteFragmentSuffix = R"glsl(
-#undef texture
 #ifdef RO_BINDLESS
-vec4 SpriteSample(vec2 uv) { return texture(sampler2D(selector), uv); }
+vec4 First(vec2 uv) { return textureLod(sampler2D(selector), uv, 0.0); }
+vec2 FirstSize() { return vec2(textureSize(sampler2D(selector), 0)); }
+vec4 Enlarged(vec2 uv) { return textureLod(sampler2D(enlarged), uv, 0.0); }
+vec2 EnlargedSize() { return vec2(textureSize(sampler2D(enlarged), 0)); }
 #else
 layout(binding = 2) uniform sampler2D spriteTextures[RO_SPRITE_UNITS];
-vec4 SpriteSample(vec2 uv) {
+vec4 UnitSample(uint unit, vec2 uv) {
   for (int i = 0; i < RO_SPRITE_UNITS; ++i)
-    if (selector.x == uint(i)) return textureLod(spriteTextures[i], uv, 0.0);
+    if (unit == uint(i)) return textureLod(spriteTextures[i], uv, 0.0);
   return vec4(1.0);
 }
+vec2 UnitSize(uint unit) {
+  for (int i = 0; i < RO_SPRITE_UNITS; ++i)
+    if (unit == uint(i)) return vec2(textureSize(spriteTextures[i], 0));
+  return vec2(1.0);
+}
+vec4 First(vec2 uv) { return UnitSample(selector.x, uv); }
+vec2 FirstSize() { return UnitSize(selector.x); }
+vec4 Enlarged(vec2 uv) { return UnitSample(enlarged.x, uv); }
+vec2 EnlargedSize() { return UnitSize(enlarged.x); }
 #endif
 )glsl";

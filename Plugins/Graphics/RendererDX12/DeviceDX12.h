@@ -10,6 +10,7 @@
 #include "RendererDX12Api.h"
 #include "../RendererCore/RenderDevice.h"
 #include "../RendererCore/FastDraw.h"
+#include "../RendererCore/Upscaling.h"
 
 #include <cstdint>
 #include <functional>
@@ -27,7 +28,7 @@ struct DX12Texture : GpuResource {
   UINT rtv = UINT(-1);
 };
 
-class DeviceDX12 final : public RenderDevice, public RenderExtensions, public FastDraw {
+class DeviceDX12 final : public RenderDevice, public RenderExtensions, public FastDraw, private ScalePasses {
 public:
   // Frames in flight: the CPU records one while the GPU runs the others, so neither waits for the other each frame.
   static constexpr UINT FrameCount = 3;
@@ -335,24 +336,15 @@ public:
 
 private:
   DrawConstants m_boundConstants = {};
-  unsigned m_magnification = 0;
-  SpriteScaler m_spriteScaler = SpriteScaler::Sharp;
-  struct ScaledPage {
-    DX12Texture image;
-    UINT64 lastFrame = 0;
-    bool dirty = true;
-  };
-  std::unordered_map<UINT, ScaledPage> m_scaledPages;
-  UINT64 m_scaledBytes = 0, m_scaleFrame = 0;
-  DX12Texture m_scaleWork[3];
-  enum ScalePass { Corners, Xbr, Metric, Strength, Junctions, Tags, Output, PassCount };
-  ComPtr<ID3D12PipelineState> m_scalePso[PassCount];
-  bool m_scaleFailed = false;
-  bool PrepareScaler();
-  void BeginScaling();
-  void InvalidateScale(const DX12Texture& source);
+  SpriteScaling m_scaling{*this};
+  ComPtr<ID3D12PipelineState> m_scalePso[unsigned(ScalePass::Count)];
+  bool PrepareScaler(SpriteScaler scaler) override;
+  bool RoomForPasses(unsigned passes) override;
+  GpuResource* CreateScaleTarget(UINT width, UINT height) override;
+  void ReleaseScaleTarget(GpuResource* texture) override;
+  void RunScalePass(ScalePass pass, GpuResource& input, GpuResource& second, GpuResource& output,
+                    UINT width, UINT height, UINT sourceWidth, UINT sourceHeight) override;
   DX12Texture* ScaledSprite(DX12Texture& source);
-  void ScaleDraw(ScalePass pass, DX12Texture& input, DX12Texture& aux, DX12Texture& output, UINT w, UINT h);
   unsigned m_boundFilter = 0;
   bool m_constantsBound = false;
   std::uint32_t m_lastPipelineKey = ~0u;

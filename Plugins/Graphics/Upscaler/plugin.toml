@@ -1,15 +1,15 @@
 name = "Upscaler"
 category = "Graphics"
-version = "1.2.1"
+version = "2.0.0"
 unload = "live"
-description = "Improves enlarged sprites and scenery in DirectX 12. Change either setting while playing with GameControl."
+description = "Improves enlarged sprites and scenery. It has no effect with DirectX 9. Change either setting while playing with GameControl."
 
 [[preview]]
 type = "live"
 scene = "village"
 
 [dependencies]
-RendererDX12 = "^5.7.0"
+RendererCore = "^6.0.0"
 
 [settings.Sprites]
 type = "bool"

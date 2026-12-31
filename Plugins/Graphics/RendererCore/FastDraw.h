@@ -4,6 +4,7 @@
 struct SpriteQuad {
   struct Vertex { float x, y, z, rhw; std::uint32_t diffuse, specular; float u, v; } vertices[4];
   GpuResource* texture;
+  GpuResource* enlarged = nullptr;  // the texture's enlarged copy (Upscaling.h), for constants with MagnifyScaled
 };
 // A queued sprite read in place: its four strip vertices (the game's RenderVertex, the same 32 bytes as
 // SpriteQuad::Vertex) and its texture. The backend copies the vertices straight into GPU upload memory.

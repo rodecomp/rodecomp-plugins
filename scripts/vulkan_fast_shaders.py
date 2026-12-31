@@ -42,7 +42,7 @@ def sprite_vertex(native: str) -> str:
 struct SpriteVertex { vec4 position; uint diffuse, specular; vec2 uv; };
 struct Sprite { SpriteVertex vertices[4]; uvec4 texture; };
 layout(set = 1, binding = 0, std430) readonly buffer Sprites { Sprite sprites[]; };
-layout(location = 4) flat out uint textureIndex;
+layout(location = 4) flat out uvec2 textureIndex;
 
 void main() {
   SpriteVertex v = sprites[gl_InstanceIndex].vertices[gl_VertexIndex];
@@ -51,24 +51,29 @@ void main() {
   specularBGRA = unpackUnorm4x8(v.specular);
   texcoord0 = v.uv;
   texcoord1 = v.uv;
-  textureIndex = sprites[gl_InstanceIndex].texture.x;
+  textureIndex = sprites[gl_InstanceIndex].texture.xy;
   NativeMain();
 }
 """
 
 
 def sprite_fragment(native: str) -> str:
-    source = replace_once(native, "layout(binding = 0) uniform sampler2D texture0;", f"""\
+    # First and Enlarged replace the native shader's own lookups (RO_LOOKUPS).
+    return replace_once(native, "layout(binding = 0) uniform sampler2D texture0;", f"""\
 // VulkanDevice's samplers in its order: {{point, linear}} x {{wrap, clamp, border}}.
 layout(set = 2, binding = 0) uniform sampler samplers[6];
 layout(set = 2, binding = 1) uniform texture2D textures[{SPRITE_TEXTURE_SLOTS}];
-layout(location = 4) flat in uint textureIndex;
+layout(location = 4) flat in uvec2 textureIndex;
 uint SamplerIndex(uint mode) {{
   uint m = mode & 0xFFu;
-  return (m == 3u ? 1u : m == 4u ? 2u : 0u) + ((mode & 0x100u) != 0u ? 3u : 0u);
-}}""")
-    return replace_once(source, "texture(texture0, ",
-                        "texture(sampler2D(textures[nonuniformEXT(textureIndex)], samplers[SamplerIndex(address.x)]), ")
+  return (m == 3u ? 1u : m == 4u ? 2u : 0u) + ((mode >> 8) != 0u ? 3u : 0u);
+}}
+#define RO_LOOKUPS
+#define PAGE(k) sampler2D(textures[nonuniformEXT(textureIndex[k])], samplers[SamplerIndex(address.x)])
+vec4 First(vec2 uv) {{ return textureLod(PAGE(0), uv, 0.0); }}
+vec2 FirstSize() {{ return vec2(textureSize(PAGE(0), 0)); }}
+vec4 Enlarged(vec2 uv) {{ return textureLod(PAGE(1), uv, 0.0); }}
+vec2 EnlargedSize() {{ return vec2(textureSize(PAGE(1), 0)); }}""")
 
 
 def compile_shaders(compiler: str, folder: Path) -> str:
