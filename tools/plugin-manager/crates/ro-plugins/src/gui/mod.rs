@@ -10,6 +10,7 @@ mod preview;
 mod media;
 mod model;
 mod search;
+mod sections;
 #[cfg(windows)]
 mod stills;
 mod theme;
@@ -2275,10 +2276,12 @@ impl App {
                 let setting = manifest.settings.iter().find(|setting| setting.key == key)?;
                 Some(self.drafts.get(&(name.clone(), setting.key.clone())).unwrap_or_else(|| setting.current()))
             };
-            let shown: Vec<&Setting> = display_order(&manifest.settings).into_iter().filter(|setting| setting.is_shown(value_of)).collect();
-            // One "Reset all" for the whole section, beside the note just above the card; disabled when every shown
-            // setting is at its default (a hidden one is ignored by its plugin), but it resets hidden ones too.
-            let changed = shown.iter().any(|setting| setting.is_changed());
+            let section = sections::select(ui, &name, &manifest.settings, value_of, |s| {
+                self.feedback.get(&(name.clone(), Some(s.key.clone()))).is_some_and(|f| f.error.is_some())
+            });
+            let shown: Vec<&Setting> = display_order(&manifest.settings).into_iter()
+                .filter(|s| sections::includes(&section, s) && s.is_shown(value_of)).collect();
+            let changed = if section.is_empty() { shown.iter().any(|s| s.is_changed()) } else { manifest.settings.iter().any(Setting::is_changed) };
             ui.horizontal(|ui| {
                 ui.label(RichText::new(note).size(12.5).color(if running { theme::AMBER } else { theme::MUTED }));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -3837,6 +3840,27 @@ fn int_field(ui: &mut Ui, value: &mut i64, min: Option<i64>, max: Option<i64>) -
     ui.add(egui::DragValue::new(value).range(range).speed(1.0))
 }
 
+// Keep wide ranges in the number box and avoid rounding large integers through f64.
+fn integer_slider(min: i64, max: i64) -> bool {
+    min < max && min.abs_diff(max) <= 255 && i32::try_from(min).is_ok() && i32::try_from(max).is_ok()
+}
+
+// Keep the slider and its numeric input on the same draft. Save once on release.
+fn slider_field(ui: &mut Ui, key: &str, number: &mut f64, range: std::ops::RangeInclusive<f64>, step: Option<f64>, enabled: bool) -> Edit {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(160.0, 22.0), Sense::hover());
+    let id = ui.id().with(("setting", key));
+    let slid = theme::slider(ui, rect, id, number, range.clone(), step, enabled);
+    let decimals = if step.is_some_and(|s| s.fract() == 0.0) { 0 } else { 2 };
+    let typed = ui.add(egui::DragValue::new(number).range(range).fixed_decimals(decimals).speed(step.unwrap_or(0.1)));
+    if slid.drag_stopped() || (slid.changed() && (slid.clicked() || !slid.dragged())) {
+        Edit::Commit
+    } else if slid.changed() {
+        Edit::Draft
+    } else {
+        Edit::of(&typed)
+    }
+}
+
 /// One setting: label (with a marker when it differs from its default), description, the inline save result, a reset
 /// button on changed rows, its control by type, and the error of an invalid value in the file.
 fn setting_field(ui: &mut Ui, plugin: &str, setting: &Setting, value: &mut Value, enabled: bool, feedback: Option<&Feedback>) -> Edit {
@@ -3852,6 +3876,7 @@ fn setting_field(ui: &mut Ui, plugin: &str, setting: &Setting, value: &mut Value
                 // The text wraps in what the controls on the right leave, so a long description never runs under them.
                 let controls = match &setting.kind {
                     Kind::Bool => 40.0,
+                    Kind::Int { min: Some(min), max: Some(max) } if integer_slider(*min, *max) => 160.0 + 70.0,
                     Kind::Float { min: Some(_), max: Some(_), .. } => 160.0 + 70.0,
                     Kind::Path(_) | Kind::String => 300.0,
                     Kind::List(_) | Kind::Enum(_) => 0.0,
@@ -3883,21 +3908,15 @@ fn setting_field(ui: &mut Ui, plugin: &str, setting: &Setting, value: &mut Value
                             let (rect, _) = ui.allocate_exact_size(Vec2::new(40.0, 22.0), Sense::hover());
                             if theme::toggle(ui, rect, ui.id().with(("setting", &setting.key)), on, enabled).changed() { Edit::Commit } else { Edit::None }
                         }
+                        (Kind::Int { min: Some(min), max: Some(max) }, Value::Int(number)) if integer_slider(*min, *max) => {
+                            let mut next = *number as f64;
+                            let edit = slider_field(ui, &setting.key, &mut next, *min as f64..=*max as f64, Some(1.0), enabled);
+                            *number = next.round() as i64;
+                            edit
+                        }
                         (Kind::Int { min, max }, Value::Int(number)) => Edit::of(&int_field(ui, number, *min, *max)),
                         (Kind::Float { min: Some(min), max: Some(max), step }, Value::Float(number)) => {
-                            // Right to left: the slider, then its number box on its left.
-                            let (rect, _) = ui.allocate_exact_size(Vec2::new(160.0, 22.0), Sense::hover());
-                            let id = ui.id().with(("setting", &setting.key));
-                            let slid = theme::slider(ui, rect, id, number, *min..=*max, *step, enabled);
-                            let decimals = if step.is_some_and(|s| s.fract() == 0.0) { 0 } else { 2 };
-                            let typed = ui.add(egui::DragValue::new(number).range(*min..=*max).fixed_decimals(decimals).speed(step.unwrap_or(0.1)));
-                            if slid.drag_stopped() || (slid.clicked() && slid.changed()) || (slid.changed() && !slid.dragged()) {
-                                Edit::Commit
-                            } else if slid.changed() {
-                                Edit::Draft
-                            } else {
-                                Edit::of(&typed)
-                            }
+                            slider_field(ui, &setting.key, number, *min..=*max, *step, enabled)
                         }
                         (Kind::Float { min, max, step }, Value::Float(number)) => {
                             let range = min.unwrap_or(f64::MIN)..=max.unwrap_or(f64::MAX);

@@ -1,6 +1,6 @@
 name = "SmartEffects"
 category = "Graphics"
-version = "1.8.4"
+version = "1.8.5"
 unload = "live"
 description = "Dims skill effects on your character, party, guild and other players, each with its own opacity."
 
@@ -10,6 +10,7 @@ scene = "village"
 example = { Self = 100, Party = 25, Guild = 25, Others = 25 }
 
 [settings.Preset]
+section = "Players"
 type = "enum"
 label = "Player opacity preset"
 description = "Sets opacity for self, party, guild and other players. Custom restores your sliders. Effect types stay as configured."
@@ -23,6 +24,7 @@ MVP = { label = "MVP (100 / 85 / 60 / 30)" }
 Minimal = { label = "Minimal (100 / 30 / 20 / 10)" }
 
 [settings.Self]
+section = "Players"
 when = { Preset = "Custom" }
 type = "int"
 label = "My character (%)"
@@ -31,6 +33,7 @@ min = 10
 max = 100
 
 [settings.Party]
+section = "Players"
 when = { Preset = "Custom" }
 type = "int"
 label = "Party members (%)"
@@ -40,6 +43,7 @@ min = 10
 max = 100
 
 [settings.Guild]
+section = "Players"
 when = { Preset = "Custom" }
 type = "int"
 label = "Guild members (%)"
@@ -49,6 +53,7 @@ min = 10
 max = 100
 
 [settings.Others]
+section = "Players"
 when = { Preset = "Custom" }
 type = "int"
 label = "Other players (%)"
@@ -57,6 +62,7 @@ min = 10
 max = 100
 
 [settings.EffectOpacity]
+section = "Lists"
 type = "list"
 of = "string"
 label = "Per-effect opacity"
@@ -64,6 +70,7 @@ description = "Add ID=percent, for example 42=50 for Blessing. Enable the effect
 default = []
 
 [settings.KeepEffects]
+section = "Lists"
 type = "list"
 of = "int"
 label = "Always keep at full brightness"
@@ -71,12 +78,14 @@ description = "Add effect IDs to ignore all dimming, including 0%. Examples incl
 default = []
 
 [settings.DimHits]
+section = "Combat"
 type = "bool"
 label = "Dim hits and attacks"
 description = "Holy Cross, Bash, elemental hits. Uses the opacity of the player the effect appears on. Hits on monsters stay at full brightness."
 default = true
 
 [settings.HitsPercent]
+section = "Combat"
 when = { DimHits = true }
 type = "int"
 label = "Hits (%)"
@@ -85,12 +94,14 @@ min = 0
 max = 100
 
 [settings.DimDebuffs]
+section = "Combat"
 type = "bool"
 label = "Dim debuffs"
 description = "Lex Divina, Dark Crow, Chill."
 default = false
 
 [settings.DebuffsPercent]
+section = "Combat"
 when = { DimDebuffs = true }
 type = "int"
 label = "Debuffs (%)"
@@ -99,18 +110,21 @@ min = 0
 max = 100
 
 [settings.ReduceFlash]
+section = "Combat"
 type = "bool"
 label = "Soften additive flashes"
 description = "Makes the bright, glowing parts of some effects another 25% dimmer. Only affects groups dimmed below 100%."
 default = false
 
 [settings.DimHealing]
+section = "Support"
 type = "bool"
 label = "Dim healing and SP recovery"
 description = "Heal, colored heals, SP recovery."
 default = true
 
 [settings.HealingPercent]
+section = "Support"
 when = { DimHealing = true }
 type = "int"
 label = "Healing (%)"
@@ -119,12 +133,14 @@ min = 0
 max = 100
 
 [settings.DimBuffs]
+section = "Support"
 type = "bool"
 label = "Dim buffs and shields"
 description = "Blessing, Kyrie, Gloria, Endure."
 default = true
 
 [settings.BuffsPercent]
+section = "Support"
 when = { DimBuffs = true }
 type = "int"
 label = "Buffs (%)"
@@ -133,12 +149,14 @@ min = 0
 max = 100
 
 [settings.DimAuras]
+section = "Support"
 type = "bool"
 label = "Dim skill auras"
 description = "Lord Knight Concentration, Telekinesis Intense, Offertorium ring."
 default = false
 
 [settings.AurasPercent]
+section = "Support"
 when = { DimAuras = true }
 type = "int"
 label = "Auras (%)"
@@ -147,12 +165,14 @@ min = 0
 max = 100
 
 [settings.DimLevelUp]
+section = "Progression"
 type = "bool"
 label = "Dim level-up effects"
 description = "Base and job level celebrations."
 default = true
 
 [settings.LevelUpPercent]
+section = "Progression"
 when = { DimLevelUp = true }
 type = "int"
 label = "Level up (%)"
@@ -161,12 +181,14 @@ min = 0
 max = 100
 
 [settings.DimLevelAuras]
+section = "Progression"
 type = "bool"
 label = "Dim persistent level auras"
 description = "Rings, sparkles and orbs around high-level characters. Level-up celebrations have their own setting."
 default = false
 
 [settings.LevelAurasPercent]
+section = "Progression"
 when = { DimLevelAuras = true }
 type = "int"
 label = "Level auras (%)"
@@ -175,12 +197,14 @@ min = 0
 max = 100
 
 [settings.DimCrafting]
+section = "Progression"
 type = "bool"
 label = "Dim crafting and refining"
 description = "Success and failure effects for refining, potions, runes and mixtures."
 default = false
 
 [settings.CraftingPercent]
+section = "Progression"
 when = { DimCrafting = true }
 type = "int"
 label = "Crafting (%)"
@@ -189,12 +213,14 @@ min = 0
 max = 100
 
 [settings.DimTints]
+section = "Appearance"
 type = "bool"
 label = "Dim red and blue body glows"
 description = "Soften the colored overlay without changing the character sprite."
 default = false
 
 [settings.TintsPercent]
+section = "Appearance"
 when = { DimTints = true }
 type = "int"
 label = "Body glows (%)"
@@ -203,12 +229,14 @@ min = 0
 max = 100
 
 [settings.DimAfterimages]
+section = "Appearance"
 type = "bool"
 label = "Dim afterimages"
 description = "Fade blur trails and ninja afterimages without changing stealth or the original character."
 default = false
 
 [settings.AfterimagesPercent]
+section = "Appearance"
 when = { DimAfterimages = true }
 type = "int"
 label = "Afterimages (%)"
@@ -217,12 +245,14 @@ min = 0
 max = 100
 
 [settings.DimEquipment]
+section = "Appearance"
 type = "bool"
 label = "Dim equipment effects"
 description = "Weapon effects and supported headgear animations. Keeps the items visible."
 default = false
 
 [settings.EquipmentPercent]
+section = "Appearance"
 when = { DimEquipment = true }
 type = "int"
 label = "Equipment (%)"
@@ -231,12 +261,14 @@ min = 0
 max = 100
 
 [settings.DimFootprints]
+section = "Appearance"
 type = "bool"
 label = "Dim decorative footprints"
 description = "Static and animated costume trails. Requires a footprint effect equipped in the game."
 default = false
 
 [settings.FootprintsPercent]
+section = "Appearance"
 when = { DimFootprints = true }
 type = "int"
 label = "Footprints (%)"
@@ -245,12 +277,14 @@ min = 0
 max = 100
 
 [settings.Adaptive]
+section = "Automatic"
 type = "bool"
 label = "Adaptive opacity"
 description = "Dims effects on other players further, by up to half, while your FPS is below the target. Your own effects stay unchanged. This reduces clutter but does not raise FPS."
 default = false
 
 [settings.TargetFPS]
+section = "Automatic"
 when = { Adaptive = true }
 type = "int"
 label = "Target FPS"
@@ -259,6 +293,7 @@ min = 15
 max = 240
 
 [settings.SmoothAdaptive]
+section = "Automatic"
 when = { Adaptive = true }
 type = "bool"
 label = "Smooth adaptive opacity"
@@ -266,12 +301,14 @@ description = "Gradually adjust brightness as FPS changes."
 default = true
 
 [settings.DistanceFade]
+section = "Automatic"
 type = "bool"
 label = "Fade distant effects"
 description = "Other players’ effects fade to 25% of their selected opacity over ten cells."
 default = false
 
 [settings.FadeStart]
+section = "Automatic"
 when = { DistanceFade = true }
 type = "int"
 label = "Start fading (cells)"
@@ -280,12 +317,14 @@ min = 1
 max = 30
 
 [settings.CrowdMode]
+section = "Automatic"
 type = "bool"
 label = "Crowd mode"
 description = "Gradually dim effects on other players as more visible players gather nearby. Your own effects stay unchanged."
 default = false
 
 [settings.CrowdRadius]
+section = "Automatic"
 when = { CrowdMode = true }
 type = "int"
 label = "Crowd radius (cells)"

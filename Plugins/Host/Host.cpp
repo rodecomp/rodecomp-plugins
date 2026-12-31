@@ -852,7 +852,7 @@ namespace {
     if (!typeName || !ParseType(*typeName, setting.type)) {
       return "type must be bool, int, float, string, path, enum or list";
     }
-    std::set<std::string_view> allowed = {"type", "label", "description", "default", "value", "when"};
+    std::set<std::string_view> allowed = {"type", "label", "description", "default", "value", "when", "section"};
     switch (setting.type) {
       case Type::Int:
         allowed.insert({"min", "max"});
@@ -912,7 +912,7 @@ namespace {
     if (std::string why = CheckWhen(declaration->get("when")); !why.empty()) {
       return why;
     }
-    for (const char* text : {"label", "description"}) {
+    for (const char* text : {"label", "description", "section"}) {
       if (declaration->contains(text) && !(*declaration)[text].is_string()) {
         return std::string(text) + " must be a string";
       }

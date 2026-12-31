@@ -885,6 +885,13 @@ SkillAttackAnimation.ArrowVulcan.description=Restore Arrow Vulcan's attacker ani
 
 # SmartEffects
 SmartEffects.description=Dims skill effects on your character, party, guild and other players, each with its own opacity.
+SmartEffects.section.Players=Players
+SmartEffects.section.Lists=Lists
+SmartEffects.section.Combat=Combat
+SmartEffects.section.Support=Support
+SmartEffects.section.Progression=Progression
+SmartEffects.section.Appearance=Appearance
+SmartEffects.section.Automatic=Automatic
 SmartEffects.Preset.label=Player opacity preset
 SmartEffects.Preset.description=Sets opacity for self, party, guild and other players. Custom restores your sliders. Effect types stay as configured.
 SmartEffects.Preset.Custom.label=Custom

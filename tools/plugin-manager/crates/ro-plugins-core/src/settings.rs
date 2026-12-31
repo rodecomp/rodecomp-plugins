@@ -313,6 +313,8 @@ pub struct Setting {
     pub error: Option<ValueError>,
     /// `when`: the setting applies only for some values of another setting.
     pub when: Option<Condition>,
+    /// Optional manager navigation, never a setting value.
+    pub section: String,
 }
 
 impl Setting {
@@ -380,7 +382,7 @@ impl Setting {
             other => return Err(format!("unknown type \"{other}\"")),
         };
         for (name, _) in table.iter() {
-            if !["type", "label", "description", "default", "value", "when"].contains(&name) && !extra.contains(&name) {
+            if !["type", "label", "description", "default", "value", "when", "section"].contains(&name) && !extra.contains(&name) {
                 return Err(format!("unknown key {name} for type {kind_name}"));
             }
         }
@@ -396,7 +398,7 @@ impl Setting {
                 Err(why) => (None, Some(why)),
             },
         };
-        Ok(Setting { key: key.to_owned(), kind, label, description, default, value, error, when })
+        Ok(Setting { key: key.to_owned(), kind, label, description, default, value, error, when, section: text("section")?.unwrap_or_default() })
     }
 }
 
@@ -511,6 +513,17 @@ pub fn client_relative(client: &Path, picked: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn section_is_optional_display_metadata() {
+        let plain = declared("type = 'bool'\ndefault = false").unwrap();
+        let grouped = declared("type = 'bool'\ndefault = false\nsection = 'General'").unwrap();
+        assert_eq!(grouped.section, "General");
+        assert!(plain.section.is_empty());
+        assert_eq!(plain.current(), grouped.current());
+        assert!(!grouped.is_changed());
+        assert!(declared("type = 'bool'\ndefault = false\nsection = 5").is_err());
+    }
 
     fn declared(text: &str) -> Result<Setting, String> {
         let document: DocumentMut = text.parse().unwrap();

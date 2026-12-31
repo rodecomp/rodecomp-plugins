@@ -58,6 +58,10 @@ def english() -> list[tuple[str, str, str]]:
         name = data["name"]
         add = lambda key, text: entries.append((name, f"{name}.{key}", text)) if text.strip() else None
         add("description", data.get("description", ""))
+        sections = dict.fromkeys(s.get("section") for s in data.get("settings", {}).values())
+        for section in sections:
+            if section:
+                add(f"section.{segment(section)}", section)
         for key, setting in data.get("settings", {}).items():
             add(f"{key}.label", setting.get("label", ""))
             add(f"{key}.description", setting.get("description", ""))

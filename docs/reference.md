@@ -188,8 +188,8 @@ max = 1.0
 - `[settings.<Key>]` tables declare user settings, in display order. `type` is `bool`, `int` (optional `min`,
   `max`), `float` (optional `min`, `max`, `step`), `string`, `path` (optional `kind = "file" | "directory"`,
   `filter = ["*.ico"]`; relative to the client folder), `enum` (required `values`, optional `choices`) or `list`
-  (required `of = "string" | "path" | "int"`). `default` is required and must be valid; `label`, `description` and
-  `when` are optional. Any other key fails the build. The source never has `value` keys.
+  (required `of = "string" | "path" | "int"`). `default` is required and must be valid; `label`, `description`,
+  `section` and `when` are optional. Any other key fails the build. The source never has `value` keys.
 - An enum's `values` are what is stored. Its optional `[settings.<Key>.choices]` table gives a value the text players
   see: `<value> = { label = "…", description = "…" }`, both optional. Every key must be one of `values`; a value
   without an entry shows its raw name. The manager lists every choice with its label and description, so put what
@@ -212,6 +212,18 @@ max = 1.0
   this, the host the shape). The manager hides the setting while the other one holds another value and shows it right
   after that one, so its description needs no "With X:" prefix. The plugin must ignore it then; its stored `value` is
   kept.
+
+### Manager sections
+
+Add `section = "Combat"` to a setting declaration to show it on a named tab. Tabs follow the order of first
+appearance. Settings without a section stay visible on every tab. The manager marks a tab with a warning
+if a visible setting has an invalid value or failed to save. The selected tab is temporary and never written to settings or profiles.
+Use `when` separately to control visibility based on another setting.
+
+For integer settings with both bounds, the manager adds a slider beside the number box when the range spans
+1 to 255 steps and both bounds fit in a signed 32-bit integer. Wider ranges keep the number box alone.
+
+### Installed settings and dependencies
 
 The build writes `build/plugins/<Name>.toml`, the same file with every range normalised to comparator sets
 (`RendererDX12 = ">=1.1.0 <2.0.0-0"`). The user sets a setting by adding `value = ...` under its `[settings.<Key>]`

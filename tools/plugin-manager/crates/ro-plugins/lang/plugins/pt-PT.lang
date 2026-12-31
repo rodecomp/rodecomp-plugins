@@ -885,6 +885,13 @@ SkillAttackAnimation.ArrowVulcan.description=Repor a animação do atacante de A
 
 # SmartEffects
 SmartEffects.description=Atenua os efeitos de habilidades na tua personagem, no grupo, no clã e nos outros jogadores, cada um com a sua própria opacidade.
+SmartEffects.section.Players=Jogadores
+SmartEffects.section.Lists=Listas
+SmartEffects.section.Combat=Combate
+SmartEffects.section.Support=Apoio
+SmartEffects.section.Progression=Progressão
+SmartEffects.section.Appearance=Aparência
+SmartEffects.section.Automatic=Automático
 SmartEffects.Preset.label=Perfil de opacidade dos jogadores
 SmartEffects.Preset.description=Define a opacidade da tua personagem, do grupo, do clã e dos demais jogadores. Personalizado recupera os teus ajustes. Os tipos de efeitos não mudam.
 SmartEffects.Preset.Custom.label=Personalizado

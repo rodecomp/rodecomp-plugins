@@ -109,7 +109,7 @@ def check_declaration(declaration, allow_value: bool):
     kind = declaration.get("type")
     if kind not in TYPES:
         return f"type must be one of {', '.join(TYPES)}"
-    allowed = {"type", "label", "description", "default", "when"} | ({"value"} if allow_value else set())
+    allowed = {"type", "label", "description", "default", "when", "section"} | ({"value"} if allow_value else set())
     if kind == "int":
         allowed |= {"min", "max"}
         for key in ("min", "max"):
@@ -140,7 +140,7 @@ def check_declaration(declaration, allow_value: bool):
     unknown = declaration.keys() - allowed
     if unknown:
         return f"unknown keys {sorted(unknown)}"
-    for key in ("label", "description"):
+    for key in ("label", "description", "section"):
         if key in declaration and not isinstance(declaration[key], str):
             return f"{key} must be a string"
     if "when" in declaration:
