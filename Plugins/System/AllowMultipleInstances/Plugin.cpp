@@ -1,7 +1,8 @@
 // WinMain refuses to start when the "MutexInit" mutex already exists. That check (AcquireInstanceMutex) is inlined
 // into WinMain, which no exe hook can reach without copying all of WinMain, so this plugin is the one exception that
-// hooks a system function: kernel32!CreateMutexA. For the exe's own "MutexInit" call it clears ERROR_ALREADY_EXISTS,
-// the error WinMain reads right after; every other caller and mutex name passes through untouched.
+// hooks a system function: kernel32!CreateMutexA. The exe's own "MutexInit" becomes an unnamed mutex: this client
+// neither stops at another client's nor makes one without this plugin, started meanwhile, quit without a word. Every
+// other caller and mutex name passes through untouched.
 // Restart-only: WinMain creates the mutex once at startup, before any live load could happen.
 #include "RoPlugin.h"
 
@@ -24,12 +25,8 @@ namespace {
   }
 
   HANDLE WINAPI CreateInstanceMutex(LPSECURITY_ATTRIBUTES attributes, BOOL initialOwner, LPCSTR name) {
-    const void* caller = _ReturnAddress();
-    HANDLE mutex = g_original(attributes, initialOwner, name);
-    if (name && std::strcmp(name, kMutexName) == 0 && GetLastError() == ERROR_ALREADY_EXISTS && CalledByExe(caller)) {
-      SetLastError(ERROR_SUCCESS);
-    }
-    return mutex;
+    if (name && std::strcmp(name, kMutexName) == 0 && CalledByExe(_ReturnAddress())) name = nullptr;
+    return g_original(attributes, initialOwner, name);
   }
 }
 

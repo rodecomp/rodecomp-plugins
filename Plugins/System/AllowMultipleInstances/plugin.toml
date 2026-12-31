@@ -1,10 +1,10 @@
 name = "AllowMultipleInstances"
 category = "System"
-version = "1.0.4"
+version = "1.0.5"
 unload = "restart"
 description = "Lets you run several game clients at the same time."
-# Technical: Allows several game clients to run at the same time by ignoring the single-instance "MutexInit" check at
-# startup.
+# Technical: Allows several game clients to run at the same time by keeping this client out of the single-instance
+# "MutexInit" check at startup.
 
 [[preview]]
 type = "runtime"
