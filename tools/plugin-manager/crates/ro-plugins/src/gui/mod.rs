@@ -595,8 +595,7 @@ fn exe_count(dir: &Path) -> usize {
         .count()
 }
 
-/// Starts the game detached: its own folder as working directory, no console, no inherited std handles, not waited
-/// for.
+/// Starts the game detached: its own folder as working directory, no console, no inherited std handles.
 fn launch(exe: &Path) -> std::io::Result<()> {
     let mut command = std::process::Command::new(exe);
     command
@@ -612,7 +611,7 @@ fn launch(exe: &Path) -> std::io::Result<()> {
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
-    command.spawn().map(drop)
+    status::start_game(&mut command)
 }
 
 /// `first, second and third`.

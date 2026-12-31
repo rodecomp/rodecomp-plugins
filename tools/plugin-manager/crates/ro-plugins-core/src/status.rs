@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
@@ -233,9 +236,28 @@ impl Processes {
     }
 }
 
-/// A preview client this manager started: it reads a private snapshot of the plugins, so it never locks edits.
+/// The games started by [`start_game`]. Keeping each `Child` keeps its pid from being reused.
+static GAMES: Mutex<Vec<Child>> = Mutex::new(Vec::new());
+
+fn games() -> MutexGuard<'static, Vec<Child>> {
+    GAMES.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// Starts the player's game, not waited for. It is a child of this process like the preview clients are, so it is
+/// recorded here for [`Processes`] to tell them apart.
+pub fn start_game(command: &mut Command) -> io::Result<()> {
+    // Held while spawning: a process table read meanwhile never takes the new game for a preview client.
+    let mut games = games();
+    games.retain_mut(|game| matches!(game.try_wait(), Ok(None)));
+    games.push(command.spawn()?);
+    Ok(())
+}
+
+/// A preview client this manager started (any child that isn't a game from [`start_game`]): it reads a private snapshot
+/// of the plugins, so it never locks edits.
 fn own_worker(process: &sysinfo::Process) -> bool {
     process.parent().is_some_and(|parent| parent.as_u32() == std::process::id())
+        && !games().iter().any(|game| game.id() == process.pid().as_u32())
 }
 
 /// Whether status.txt is live, and why it may not describe the installed files any more.
@@ -470,6 +492,48 @@ Short\t1.0.0\n";
         // Exact-exe detection: the test binary itself counts, a sibling exe of the same folder does not.
         assert!(processes.instances(&image).iter().any(|process| process.pid == own));
         assert!(processes.instances(&client.join("Other.exe")).is_empty());
+    }
+
+    /// Not a test: what the copies of this test binary run in the test below.
+    #[test]
+    #[ignore = "run as a child process"]
+    fn stays_open() {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+    }
+
+    #[test]
+    fn a_started_game_counts_and_a_preview_client_does_not() {
+        let dir = TempDir::new();
+        let exe = dir.path().join("Game.exe");
+        fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+        let command = || {
+            let mut command = Command::new(&exe);
+            command.args(["--exact", "status::tests::stays_open", "--ignored"]).stdout(std::process::Stdio::null());
+            command
+        };
+        let mut processes = Processes::new();
+        let mut preview = command().spawn().unwrap();
+        processes.refresh();
+        assert!(processes.image(preview.id()).is_some());
+        assert!(processes.instances(&exe).is_empty());
+        assert!(processes.game(dir.path(), &Status::default()).is_empty());
+
+        start_game(&mut command()).unwrap();
+        processes.refresh();
+        let launched = processes.instances(&exe);
+        assert_eq!(launched.len(), 1);
+        assert_ne!(launched[0].pid, preview.id());
+        assert_eq!(processes.game(dir.path(), &Status::default()), launched);
+
+        preview.kill().unwrap();
+        preview.wait().unwrap();
+        // The kept handle does not make a closed game look running.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !processes.instances(&exe).is_empty() {
+            assert!(std::time::Instant::now() < deadline, "the closed game still counts as running");
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            processes.refresh();
+        }
     }
 
     #[test]

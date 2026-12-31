@@ -1258,13 +1258,13 @@ namespace {
     }
   };
 
-  // WinMain exits when "MutexInit" exists, which every client holds while it starts. The manager may start a worker
-  // while another is still starting (AllowMultipleInstances explains why this is a system hook).
+  // WinMain exits when "MutexInit" exists, which every client holds while it starts. A worker's is unnamed: it neither
+  // stops at another client's nor makes the player's game, started meanwhile, quit without a word
+  // (AllowMultipleInstances explains why this is a system hook).
   decltype(&::CreateMutexA) g_createMutex;
   HANDLE WINAPI CreateInstanceMutex(LPSECURITY_ATTRIBUTES attributes, BOOL owner, LPCSTR name) {
-    const HANDLE mutex = g_createMutex(attributes, owner, name);
-    if (name && std::strcmp(name, "MutexInit") == 0 && GetLastError() == ERROR_ALREADY_EXISTS) SetLastError(ERROR_SUCCESS);
-    return mutex;
+    if (name && std::strcmp(name, "MutexInit") == 0) name = nullptr;
+    return g_createMutex(attributes, owner, name);
   }
 
   // A worker is hidden while it starts and has no window of its own afterwards: a system message box would wait for an
