@@ -11,6 +11,7 @@
 // no bounds; the leaves' object lists are read live by CView::Render. Recursive CollectNode calls and picking
 // (WorldRayQuery, its own walk) run unchanged.
 #include "Renderer.h"
+#include "RoPlugin.h"
 #include "OptimizeSwitchApi.h"
 
 #include "Contents/World/WorldModelView.h"

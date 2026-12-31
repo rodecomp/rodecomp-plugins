@@ -1,4 +1,5 @@
 #pragma once
+#include "Platform.h"
 #include "RendererCoreApi.h"
 #include <cstddef>
 #include <cstdint>
@@ -105,11 +106,7 @@ struct BuildTotals {
 extern BuildTotals g_build;
 void PresentMeasured(RenderDevice& device);
 
-inline long long StatsNow() {
-  LARGE_INTEGER t;
-  QueryPerformanceCounter(&t);
-  return t.QuadPart;
-}
+inline long long StatsNow() { return core::Ticks(); }
 
 // ---- Draw path (device lock held) ----
 // One device draw. `triangles` 0 for points and lines.
@@ -189,10 +186,4 @@ void BuildFrameEnd();
 #endif
 
 // Native drivers: once a frame, any thread. Safe to call when no PerfMonitor runs.
-extern "C"
-#ifdef RENDERERCORE_EXPORTS
-__declspec(dllexport)
-#else
-__declspec(dllimport)
-#endif
-void RendererCore_ReportDriver(const RendererDriverFrame* frame);
+extern "C" RENDERERCORE_API void RendererCore_ReportDriver(const RendererDriverFrame* frame);

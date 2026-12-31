@@ -17,14 +17,14 @@ namespace QueueBatch {
   constexpr UINT kMaxIndices = 65535 * 3;
 
   inline bool Triangulated(std::uint32_t type) {
-    return type == D3DPT_TRIANGLELIST || type == D3DPT_TRIANGLESTRIP || type == D3DPT_TRIANGLEFAN;
+    return type == PRIM_TRIANGLELIST || type == PRIM_TRIANGLESTRIP || type == PRIM_TRIANGLEFAN;
   }
 
   // The indices a command adds at most (exactly, but for dropped degenerate triangles).
   template <class Command>
   UINT IndexBound(const Command& command) {
     const UINT count = command.indices ? command.indexCount : UINT(command.vertexCount);
-    if (command.primitiveType == D3DPT_TRIANGLELIST) return count - count % 3;
+    if (command.primitiveType == PRIM_TRIANGLELIST) return count - count % 3;
     return count > 2 ? (count - 2) * 3 : 0;
   }
 
@@ -96,14 +96,14 @@ namespace QueueBatch {
       const UINT count = in ? command.indexCount : vertexCount;
       const auto at = [&](UINT i) { return std::uint16_t((in ? in[i] : i) + base); };
       switch (command.primitiveType) {
-        case D3DPT_TRIANGLELIST: {
+        case PRIM_TRIANGLELIST: {
           const UINT n = count - count % 3;
           if (in) Rebase(out, in, n, base);
           else Sequence(out, n, base);
           out += n;
           break;
         }
-        case D3DPT_TRIANGLESTRIP:
+        case PRIM_TRIANGLESTRIP:
           for (UINT i = 0; i + 2 < count; ++i) {
             const std::uint16_t a = at(i), b = at(i + 1), c = at(i + 2);
             if (a == b || b == c || a == c) continue;
@@ -113,7 +113,7 @@ namespace QueueBatch {
             out += 3;
           }
           break;
-        default: {  // D3DPT_TRIANGLEFAN
+        default: {  // PRIM_TRIANGLEFAN
           const std::uint16_t a = at(0);
           for (UINT i = 1; i + 1 < count; ++i) {
             out[0] = a;

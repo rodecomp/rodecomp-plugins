@@ -12,23 +12,6 @@
 namespace {
   constexpr UINT MaxDimension = MaxTextureDimension;
 
-  D3DFORMAT NativeFormat(int format) {
-    switch (format) {
-    case TextureFormat::A1R5G5B5:
-      return D3DFMT_A1R5G5B5;
-    case TextureFormat::A4R4G4B4:
-      return D3DFMT_A4R4G4B4;
-    case TextureFormat::R5G6B5:
-      return D3DFMT_R5G6B5;
-    case TextureFormat::X1R5G5B5:
-      return D3DFMT_X1R5G5B5;
-    case TextureFormat::A8R8G8B8:
-      return D3DFMT_A8R8G8B8;
-    default:
-      return D3DFMT_UNKNOWN;
-    }
-  }
-
   int FormatBitsPerPixel(int format) {
     switch (format) {
     case TextureFormat::A1R5G5B5:
@@ -187,7 +170,7 @@ PluginTexture::PluginTexture(RenderDevice& device, int width, int height, int fo
 }
 
 PluginTexture::~PluginTexture() {
-  this->FreeDib();
+  this->m_canvas.reset();
   this->Release();
 }
 
@@ -201,20 +184,6 @@ void PluginTexture::Release() {
   this->m_pixels.clear();
   this->m_pixels.shrink_to_fit();
   this->m_pitch = 0;
-}
-
-void PluginTexture::FreeDib() {
-  if (this->m_dc) {
-    SelectObject(this->m_dc, this->m_previousBitmap);
-    DeleteDC(this->m_dc);
-    this->m_dc = nullptr;
-  }
-  if (this->m_dib) {
-    DeleteObject(this->m_dib);
-    this->m_dib = nullptr;
-  }
-  this->m_dibBits = nullptr;
-  this->m_previousBitmap = nullptr;
 }
 
 int PluginTexture::BitsPerPixel() const {
@@ -234,7 +203,7 @@ bool PluginTexture::Clip(RECT& rectangle) const {
 }
 
 bool PluginTexture::Create(int width, int height, int format) {
-  this->FreeDib();
+  this->m_canvas.reset();
   this->Release();
 
   this->m_textureWidth = RoundUp(width);
@@ -265,7 +234,7 @@ bool PluginTexture::Resize(int width, int height) {
 }
 
 bool PluginTexture::CreateRenderTarget(int width, int height) {
-  this->FreeDib();
+  this->m_canvas.reset();
   this->Release();
   this->m_renderTarget = true;
   this->m_format = TextureFormat::A8R8G8B8;
@@ -317,7 +286,7 @@ void PluginTexture::CommitAll() {
 SurfaceLock PluginTexture::Lock() {
   SurfaceLock output{};
   // Render targets live in video memory only, as D3DPOOL_DEFAULT render targets do.
-  if (this->m_renderTarget || this->m_pixels.empty() || this->m_locked || this->m_dc) {
+  if (this->m_renderTarget || this->m_pixels.empty() || this->m_locked || this->m_canvas) {
     return output;
   }
 
@@ -339,60 +308,45 @@ void PluginTexture::Unlock() {
 }
 
 bool PluginTexture::GetDC(HDC* output) {
-  if (this->m_renderTarget || this->m_pixels.empty() || this->m_locked || this->m_dc) {
+  if (this->m_renderTarget || this->m_pixels.empty() || this->m_locked || this->m_canvas) {
     return false;
   }
 
-  BITMAPINFO information{};
-  information.bmiHeader.biSize = sizeof(information.bmiHeader);
-  information.bmiHeader.biWidth = static_cast<LONG>(this->m_textureWidth);
-  information.bmiHeader.biHeight = -static_cast<LONG>(this->m_textureHeight);
-  information.bmiHeader.biPlanes = 1;
-  information.bmiHeader.biBitCount = 32;
-  information.bmiHeader.biCompression = BI_RGB;
-  void* bits = nullptr;
-  this->m_dib = CreateDIBSection(nullptr, &information, DIB_RGB_COLORS, &bits, nullptr, 0);
-  if (!this->m_dib) {
+  this->m_canvas = core::OpenCanvas(this->m_textureWidth, this->m_textureHeight);
+  if (!this->m_canvas) {
     return false;
   }
-  this->m_dc = CreateCompatibleDC(nullptr);
-  if (!this->m_dc) {
-    this->FreeDib();
-    return false;
-  }
-  this->m_dibBits = static_cast<std::uint32_t*>(bits);
-  this->m_previousBitmap = SelectObject(this->m_dc, this->m_dib);
-
   // GDI only writes RGB; the snapshot tells ReleaseDC which pixels it touched.
   const int bitsPerPixel = this->BitsPerPixel();
   const std::size_t count = static_cast<std::size_t>(this->m_textureWidth) * this->m_textureHeight;
   this->m_scratch.resize(count);
   for (UINT y = 0; y < this->m_textureHeight; ++y) {
     const std::uint8_t* row = this->Row(y);
-    std::uint32_t* output = this->m_dibBits + static_cast<std::size_t>(y) * this->m_textureWidth;
+    const std::size_t offset = static_cast<std::size_t>(y) * this->m_textureWidth;
     for (UINT x = 0; x < this->m_textureWidth; ++x) {
-      output[x] = ToArgb(ReadPixel(row, x, bitsPerPixel), this->m_format) & 0xFFFFFFu;
+      const std::uint32_t color = ToArgb(ReadPixel(row, x, bitsPerPixel), this->m_format) & 0xFFFFFFu;
+      this->m_scratch[offset + x] = color;
+      this->m_canvas->pixels[offset + x] = 0xFF000000u | color;
     }
   }
-  std::memcpy(this->m_scratch.data(), this->m_dibBits, count * sizeof(std::uint32_t));
 
-  *output = this->m_dc;
+  *output = this->m_canvas->dc;
   return true;
 }
 
 void PluginTexture::ReleaseDC(HDC dc) {
-  if (!this->m_dc || dc != this->m_dc) {
+  if (!this->m_canvas || dc != this->m_canvas->dc) {
     return;
   }
 
-  GdiFlush();
+  this->m_canvas->Flush();
   const int bitsPerPixel = this->BitsPerPixel();
   RECT dirty{LONG(this->m_textureWidth), LONG(this->m_textureHeight), 0, 0};
   for (UINT y = 0; y < this->m_textureHeight; ++y) {
     std::uint8_t* row = this->Row(y);
     const std::size_t offset = static_cast<std::size_t>(y) * this->m_textureWidth;
     for (UINT x = 0; x < this->m_textureWidth; ++x) {
-      const std::uint32_t color = this->m_dibBits[offset + x] & 0xFFFFFFu;
+      const std::uint32_t color = this->m_canvas->pixels[offset + x] & 0xFFFFFFu;
       if (color != this->m_scratch[offset + x]) {
         WritePixel(row, x, bitsPerPixel, FromArgb(0xFF000000u | color, this->m_format));
         dirty.left = std::min<LONG>(dirty.left, x);
@@ -403,7 +357,7 @@ void PluginTexture::ReleaseDC(HDC dc) {
     }
   }
 
-  this->FreeDib();
+  this->m_canvas.reset();
   this->Commit(dirty);
 }
 

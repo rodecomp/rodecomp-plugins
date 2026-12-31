@@ -6,6 +6,7 @@
 #include "RenderDevice.h"
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 // CSurfaceDX9's two kinds: an off-screen X8R8G8B8 surface (CPU pixels mirrored in a GPU texture so Draw/Stretch can
@@ -37,7 +38,6 @@ private:
   void Commit(const RECT& rectangle);
   RECT Bounds() const;
   RECT ClipToScene(const RECT& rectangle) const;
-  void FreeDib();
 
   RenderDevice* m_device;
   bool m_backBuffer;
@@ -46,10 +46,7 @@ private:
   GpuResource* m_gpu = nullptr;  // handed to RenderDevice::RetireTexture on release
   std::vector<std::uint32_t> m_pixels;
   bool m_locked = false;
-  HDC m_dc = nullptr;
-  HBITMAP m_dib = nullptr;
-  HGDIOBJ m_previousBitmap = nullptr;
-  std::uint32_t* m_dibBits = nullptr;
+  std::unique_ptr<core::Canvas> m_canvas;  // while the game holds a DC
 };
 
 #endif

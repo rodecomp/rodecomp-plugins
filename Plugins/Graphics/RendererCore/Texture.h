@@ -6,6 +6,7 @@
 #include "RenderDevice.h"
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 // A CPU copy of the texture in its native D3D9 format (16 or 32 bits per pixel) is the image Lock, GetDC and the
@@ -49,7 +50,6 @@ private:
   void Commit(const RECT& rectangle);
   void CommitAll();
   bool UploadCopy(int x, int y, int width, int height, const std::uint32_t* pixels, std::uint8_t blackTransparent, int sourceWidth);
-  void FreeDib();
 
   RenderDevice* m_device;
   bool m_allowDynamic = false;
@@ -60,10 +60,7 @@ private:
   std::vector<std::uint8_t> m_pixels;
   UINT m_pitch = 0;
   std::vector<std::uint32_t> m_scratch;
-  HDC m_dc = nullptr;
-  HBITMAP m_dib = nullptr;
-  HGDIOBJ m_previousBitmap = nullptr;
-  std::uint32_t* m_dibBits = nullptr;
+  std::unique_ptr<core::Canvas> m_canvas;  // while the game holds a DC
 };
 
 #endif

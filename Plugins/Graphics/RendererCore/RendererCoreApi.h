@@ -1,10 +1,16 @@
 #pragma once
 
-#ifdef RENDERERCORE_EXPORTS
+#include <windows.h>
+
+#ifndef _WIN32
+#define RENDERERCORE_API  // linked into the client, not a DLL
+#elif defined(RENDERERCORE_EXPORTS)
 #define RENDERERCORE_API __declspec(dllexport)
-void LogRenderer(const char* format, ...);
 #else
 #define RENDERERCORE_API __declspec(dllimport)
+#endif
+#ifdef RENDERERCORE_EXPORTS
+void LogRenderer(const char* format, ...);
 #endif
 
 class CRenderSystemBase;

@@ -494,9 +494,9 @@ float4 PSMain(PSIn input) : SV_Target {
   D3D12_BLEND ColorBlend(std::uint32_t blend, bool source, bool textureTarget) {
     blend = OpaqueBlend(blend, textureTarget);
     switch (blend) {
-      case D3DBLEND_BOTHSRCALPHA:
+      case BLEND_BOTHSRCALPHA:
         return source ? D3D12_BLEND_SRC_ALPHA : D3D12_BLEND_INV_SRC_ALPHA;
-      case D3DBLEND_BOTHINVSRCALPHA:
+      case BLEND_BOTHINVSRCALPHA:
         return source ? D3D12_BLEND_INV_SRC_ALPHA : D3D12_BLEND_SRC_ALPHA;
       case 0:
         return source ? D3D12_BLEND_ONE : D3D12_BLEND_ZERO;
@@ -1500,10 +1500,10 @@ void DeviceDX12::FillPipelineState(std::uint32_t key, D3D12_GRAPHICS_PIPELINE_ST
   desc.SampleMask = UINT_MAX;
   desc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
   switch ((key >> keyCullShift) & 3) {
-    case D3DCULL_CW:
+    case CULL_CW:
       desc.RasterizerState.CullMode = D3D12_CULL_MODE_FRONT;
       break;
-    case D3DCULL_CCW:
+    case CULL_CCW:
       desc.RasterizerState.CullMode = D3D12_CULL_MODE_BACK;
       break;
     default:
@@ -2844,8 +2844,8 @@ bool DeviceDX12::OpaqueCache(unsigned long long revision, unsigned mode, bool st
       if (profile) profile->opaqueReason = "adaptive redraw";
       return false;
     }
-    const DWORD fog[] = {state.render[D3DRS_FOGENABLE], state.render[D3DRS_FOGCOLOR], state.render[D3DRS_FOGSTART],
-                         state.render[D3DRS_FOGEND], state.render[D3DRS_FOGDENSITY], state.render[D3DRS_FOGVERTEXMODE]};
+    const DWORD fog[] = {state.render[RS_FOGENABLE], state.render[RS_FOGCOLOR], state.render[RS_FOGSTART],
+                         state.render[RS_FOGEND], state.render[RS_FOGDENSITY], state.render[RS_FOGVERTEXMODE]};
     if (revision != cache.revision || mode != cache.mode || cache.clear != m_clearColour || std::memcmp(cache.fog, fog, sizeof fog)) {
       if (profile) profile->opaqueReason = revision != cache.revision ? "revision" : mode != cache.mode ? "mode" :
                                            cache.clear != m_clearColour ? "clear" : "fog";
@@ -2943,14 +2943,15 @@ DX12Texture* DeviceDX12::Bound(UINT stage) {
   return resource && resource->resource ? resource : &m_white;
 }
 
-void DeviceDX12::Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride,
+void DeviceDX12::Draw(PrimitiveKind type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride,
                       const std::uint16_t* indices, UINT indexCount, bool lightmapped) {
   RenderDevice::Draw(type, primitiveCount, vertices, vertexCount, stride, indices, indexCount, lightmapped);
 }
 
-void DeviceDX12::SubmitDraw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
+void DeviceDX12::SubmitDraw(DrawTopology topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
                             const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants) {
-  DrawRaw(topology, count, vertices, vertexCount, stride, indices, key, constants, Bound(0), Bound(1));
+  // DrawTopology has Direct3D's own values.
+  DrawRaw(static_cast<D3D_PRIMITIVE_TOPOLOGY>(topology), count, vertices, vertexCount, stride, indices, key, constants, Bound(0), Bound(1));
 }
 
 void DeviceDX12::DrawRaw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
@@ -3162,7 +3163,7 @@ bool DeviceDX12::RunDrawCallbacks(const void* command) {
     D3D12_CPU_DESCRIPTOR_HANDLE textureSrv = m_cpuSrvHeap->GetCPUDescriptorHandleForHeapStart();
     textureSrv.ptr += SIZE_T(texture->srv) * m_srvSize;
     const DWORD* rs = state.render;
-    const RendererDX12Draw draw = {command, texture->resource.Get(), textureSrv, continued, rs[D3DRS_ALPHATESTENABLE], rs[D3DRS_ALPHAFUNC], rs[D3DRS_ALPHAREF]};
+    const RendererDX12Draw draw = {command, texture->resource.Get(), textureSrv, continued, rs[RS_ALPHATESTENABLE], rs[RS_ALPHAFUNC], rs[RS_ALPHAREF]};
     drawn = RunDrawCallbacksDX12(WorldContext(), draw);
   }
   if (drawn) {
@@ -3283,22 +3284,22 @@ void DeviceDX12::Blit(GpuResource& input, const RECT& from, const RECT& to) {
   DrawConstants constants = {};
   constants.targetWidth = float(m_scene.width);
   constants.targetHeight = float(m_scene.height);
-  constants.stage[0][0] = D3DTOP_SELECTARG1;
-  constants.stage[0][1] = D3DTA_TEXTURE;
-  constants.stage[0][2] = D3DTA_DIFFUSE;
-  constants.stage[0][3] = D3DTOP_SELECTARG1;
-  constants.stage[0][4] = D3DTA_TEXTURE;
-  constants.stage[0][5] = D3DTA_DIFFUSE;
-  constants.stage[1][0] = D3DTOP_DISABLE;
-  constants.stage[1][3] = D3DTOP_DISABLE;
-  constants.address[0] = D3DTADDRESS_CLAMP | (stretched ? 0x100u : 0u);
-  constants.address[1] = D3DTADDRESS_CLAMP;
-  constants.alphaFunction = D3DCMP_ALWAYS;
+  constants.stage[0][0] = STAGEOP_SELECTARG1;
+  constants.stage[0][1] = STAGEARG_TEXTURE;
+  constants.stage[0][2] = STAGEARG_DIFFUSE;
+  constants.stage[0][3] = STAGEOP_SELECTARG1;
+  constants.stage[0][4] = STAGEARG_TEXTURE;
+  constants.stage[0][5] = STAGEARG_DIFFUSE;
+  constants.stage[1][0] = STAGEOP_DISABLE;
+  constants.stage[1][3] = STAGEOP_DISABLE;
+  constants.address[0] = ADDRESS_CLAMP | (stretched ? 0x100u : 0u);
+  constants.address[1] = ADDRESS_CLAMP;
+  constants.alphaFunction = CMP_ALWAYS;
   constants.textureFactor = 0xFFFFFFFFu;
 
   DX12Texture* previous = m_target;
   SetRenderTarget(nullptr);
-  DrawRaw(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, 4, quad, 4, sizeof(Vertex), nullptr, std::uint32_t(D3DCULL_NONE) << keyCullShift, constants,
+  DrawRaw(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, 4, quad, 4, sizeof(Vertex), nullptr, std::uint32_t(CULL_NONE) << keyCullShift, constants,
           &source, &m_white);
   SetRenderTarget(previous);
 }
@@ -3997,7 +3998,7 @@ bool DeviceDX12::SubmitSprites(const Sprite* quads, UINT count, std::uint32_t ke
       m_pipeline = translucent;
     }
     DrawConstants alpha = constants;
-    alpha.alphaFunction = D3DCMP_LESS;
+    alpha.alphaFunction = CMP_LESS;
     BindConstants(alpha, filter);
     Record(OpDrawInstances{OpType::DrawInstances, 4, count, 0});
   }

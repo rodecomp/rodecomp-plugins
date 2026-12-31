@@ -26,7 +26,7 @@ PluginSurface::PluginSurface(RenderDevice& device) : m_device(&device), m_backBu
 }
 
 PluginSurface::~PluginSurface() {
-  this->FreeDib();
+  this->m_canvas.reset();
   this->Release();
 }
 
@@ -53,20 +53,6 @@ void PluginSurface::Release() {
     this->m_pixels.clear();
     this->m_pixels.shrink_to_fit();
   }
-}
-
-void PluginSurface::FreeDib() {
-  if (this->m_dc) {
-    SelectObject(this->m_dc, this->m_previousBitmap);
-    DeleteDC(this->m_dc);
-    this->m_dc = nullptr;
-  }
-  if (this->m_dib) {
-    DeleteObject(this->m_dib);
-    this->m_dib = nullptr;
-  }
-  this->m_dibBits = nullptr;
-  this->m_previousBitmap = nullptr;
 }
 
 RECT PluginSurface::Bounds() const {
@@ -115,7 +101,7 @@ bool PluginSurface::Resize(int width, int height) {
   if (this->m_backBuffer) {
     return false;
   }
-  this->FreeDib();
+  this->m_canvas.reset();
   this->Release();
   this->m_width = AlignDimension(width);
   this->m_height = AlignDimension(height);
@@ -124,7 +110,7 @@ bool PluginSurface::Resize(int width, int height) {
 
 SurfaceLock PluginSurface::Lock() {
   SurfaceLock output{};
-  if (this->m_locked || this->m_dc || !this->Acquire()) {
+  if (this->m_locked || this->m_canvas || !this->Acquire()) {
     return output;
   }
 
@@ -146,44 +132,31 @@ void PluginSurface::Unlock() {
 }
 
 bool PluginSurface::GetDC(HDC* output) {
-  if (this->m_locked || this->m_dc || !this->Acquire()) {
+  if (this->m_locked || this->m_canvas || !this->Acquire()) {
     return false;
   }
 
-  BITMAPINFO information{};
-  information.bmiHeader.biSize = sizeof(information.bmiHeader);
-  information.bmiHeader.biWidth = static_cast<LONG>(this->m_width);
-  information.bmiHeader.biHeight = -static_cast<LONG>(this->m_height);
-  information.bmiHeader.biPlanes = 1;
-  information.bmiHeader.biBitCount = 32;
-  information.bmiHeader.biCompression = BI_RGB;
-  void* bits = nullptr;
-  this->m_dib = CreateDIBSection(nullptr, &information, DIB_RGB_COLORS, &bits, nullptr, 0);
-  if (!this->m_dib) {
+  this->m_canvas = core::OpenCanvas(this->m_width, this->m_height);
+  if (!this->m_canvas) {
     return false;
   }
-  this->m_dc = CreateCompatibleDC(nullptr);
-  if (!this->m_dc) {
-    this->FreeDib();
-    return false;
+  for (std::size_t i = 0; i < this->m_pixels.size(); ++i) {
+    this->m_canvas->pixels[i] = this->m_pixels[i] | 0xFF000000u;
   }
-  this->m_dibBits = static_cast<std::uint32_t*>(bits);
-  this->m_previousBitmap = SelectObject(this->m_dc, this->m_dib);
-  std::memcpy(this->m_dibBits, this->m_pixels.data(), this->m_pixels.size() * sizeof(std::uint32_t));
-  *output = this->m_dc;
+  *output = this->m_canvas->dc;
   return true;
 }
 
 void PluginSurface::ReleaseDC(HDC dc) {
-  if (!this->m_dc || dc != this->m_dc) {
+  if (!this->m_canvas || dc != this->m_canvas->dc) {
     return;
   }
 
-  GdiFlush();
+  this->m_canvas->Flush();
   for (std::size_t i = 0; i < this->m_pixels.size(); ++i) {
-    this->m_pixels[i] = this->m_dibBits[i] | 0xFF000000u;
+    this->m_pixels[i] = this->m_canvas->pixels[i] | 0xFF000000u;
   }
-  this->FreeDib();
+  this->m_canvas.reset();
   this->Commit(this->Bounds());
 }
 

@@ -1,5 +1,6 @@
 #include "RenderDevice.h"
 #include "FrameStats.h"
+#include <intrin.h>
 
 void NativeGameDraw(RenderExtensions* world);
 void DeleteNativeWorld(RenderExtensions* world);
@@ -17,76 +18,76 @@ namespace {
 
 // DeviceStateDX9::Initialize reads these from a fresh D3D9 device; they are the documented D3D9 defaults.
 DeviceStateDX12::DeviceStateDX12() : render{}, textureStage{}, sampler{}, textures{} {
-  render[D3DRS_ZENABLE] = D3DZB_TRUE;
-  render[D3DRS_FILLMODE] = D3DFILL_SOLID;
-  render[D3DRS_SHADEMODE] = D3DSHADE_GOURAUD;
-  render[D3DRS_ZWRITEENABLE] = TRUE;
-  render[D3DRS_LASTPIXEL] = TRUE;
-  render[D3DRS_SRCBLEND] = D3DBLEND_ONE;
-  render[D3DRS_DESTBLEND] = D3DBLEND_ZERO;
-  render[D3DRS_CULLMODE] = D3DCULL_CCW;
-  render[D3DRS_ZFUNC] = D3DCMP_LESSEQUAL;
-  render[D3DRS_ALPHAFUNC] = D3DCMP_ALWAYS;
-  render[D3DRS_FOGEND] = DwordBits(1.0f);
-  render[D3DRS_FOGDENSITY] = DwordBits(1.0f);
-  render[D3DRS_STENCILFUNC] = D3DCMP_ALWAYS;
-  render[D3DRS_STENCILFAIL] = D3DSTENCILOP_KEEP;
-  render[D3DRS_STENCILZFAIL] = D3DSTENCILOP_KEEP;
-  render[D3DRS_STENCILPASS] = D3DSTENCILOP_KEEP;
-  render[D3DRS_STENCILMASK] = 0xFFFFFFFFu;
-  render[D3DRS_STENCILWRITEMASK] = 0xFFFFFFFFu;
-  render[D3DRS_TEXTUREFACTOR] = 0xFFFFFFFFu;
-  render[D3DRS_CLIPPING] = TRUE;
-  render[D3DRS_LIGHTING] = TRUE;
-  render[D3DRS_COLORVERTEX] = TRUE;
-  render[D3DRS_LOCALVIEWER] = TRUE;
-  render[D3DRS_DIFFUSEMATERIALSOURCE] = D3DMCS_COLOR1;
-  render[D3DRS_SPECULARMATERIALSOURCE] = D3DMCS_COLOR2;
-  render[D3DRS_POINTSIZE] = DwordBits(1.0f);
-  render[D3DRS_POINTSIZE_MIN] = DwordBits(1.0f);
-  render[D3DRS_POINTSCALE_A] = DwordBits(1.0f);
-  render[D3DRS_POINTSIZE_MAX] = DwordBits(64.0f);
-  render[D3DRS_MULTISAMPLEANTIALIAS] = TRUE;
-  render[D3DRS_MULTISAMPLEMASK] = 0xFFFFFFFFu;
-  render[D3DRS_COLORWRITEENABLE] = 0x0000000Fu;
-  render[D3DRS_BLENDOP] = D3DBLENDOP_ADD;
-  render[D3DRS_POSITIONDEGREE] = D3DDEGREE_CUBIC;
-  render[D3DRS_NORMALDEGREE] = D3DDEGREE_LINEAR;
-  render[D3DRS_MINTESSELLATIONLEVEL] = DwordBits(1.0f);
-  render[D3DRS_MAXTESSELLATIONLEVEL] = DwordBits(1.0f);
-  render[D3DRS_CCW_STENCILFAIL] = D3DSTENCILOP_KEEP;
-  render[D3DRS_CCW_STENCILZFAIL] = D3DSTENCILOP_KEEP;
-  render[D3DRS_CCW_STENCILPASS] = D3DSTENCILOP_KEEP;
-  render[D3DRS_CCW_STENCILFUNC] = D3DCMP_ALWAYS;
-  render[D3DRS_COLORWRITEENABLE1] = 0x0000000Fu;
-  render[D3DRS_COLORWRITEENABLE2] = 0x0000000Fu;
-  render[D3DRS_COLORWRITEENABLE3] = 0x0000000Fu;
-  render[D3DRS_BLENDFACTOR] = 0xFFFFFFFFu;
-  render[D3DRS_SRCBLENDALPHA] = D3DBLEND_ONE;
-  render[D3DRS_DESTBLENDALPHA] = D3DBLEND_ZERO;
-  render[D3DRS_BLENDOPALPHA] = D3DBLENDOP_ADD;
+  render[RS_ZENABLE] = DEPTH_TRUE;
+  render[RS_FILLMODE] = FILLMODE_SOLID;
+  render[RS_SHADEMODE] = SHADEMODE_GOURAUD;
+  render[RS_ZWRITEENABLE] = TRUE;
+  render[RS_LASTPIXEL] = TRUE;
+  render[RS_SRCBLEND] = BLEND_ONE;
+  render[RS_DESTBLEND] = BLEND_ZERO;
+  render[RS_CULLMODE] = CULL_CCW;
+  render[RS_ZFUNC] = CMP_LESSEQUAL;
+  render[RS_ALPHAFUNC] = CMP_ALWAYS;
+  render[RS_FOGEND] = DwordBits(1.0f);
+  render[RS_FOGDENSITY] = DwordBits(1.0f);
+  render[RS_STENCILFUNC] = CMP_ALWAYS;
+  render[RS_STENCILFAIL] = STENCILOP_KEEP;
+  render[RS_STENCILZFAIL] = STENCILOP_KEEP;
+  render[RS_STENCILPASS] = STENCILOP_KEEP;
+  render[RS_STENCILMASK] = 0xFFFFFFFFu;
+  render[RS_STENCILWRITEMASK] = 0xFFFFFFFFu;
+  render[RS_TEXTUREFACTOR] = 0xFFFFFFFFu;
+  render[RS_CLIPPING] = TRUE;
+  render[RS_LIGHTING] = TRUE;
+  render[RS_COLORVERTEX] = TRUE;
+  render[RS_LOCALVIEWER] = TRUE;
+  render[RS_DIFFUSEMATERIALSOURCE] = MATERIAL_COLOR1;
+  render[RS_SPECULARMATERIALSOURCE] = MATERIAL_COLOR2;
+  render[RS_POINTSIZE] = DwordBits(1.0f);
+  render[RS_POINTSIZE_MIN] = DwordBits(1.0f);
+  render[RS_POINTSCALE_A] = DwordBits(1.0f);
+  render[RS_POINTSIZE_MAX] = DwordBits(64.0f);
+  render[RS_MULTISAMPLEANTIALIAS] = TRUE;
+  render[RS_MULTISAMPLEMASK] = 0xFFFFFFFFu;
+  render[RS_COLORWRITEENABLE] = 0x0000000Fu;
+  render[RS_BLENDOP] = BLENDOP_ADD;
+  render[RS_POSITIONDEGREE] = DEGREE_CUBIC;
+  render[RS_NORMALDEGREE] = DEGREE_LINEAR;
+  render[RS_MINTESSELLATIONLEVEL] = DwordBits(1.0f);
+  render[RS_MAXTESSELLATIONLEVEL] = DwordBits(1.0f);
+  render[RS_CCW_STENCILFAIL] = STENCILOP_KEEP;
+  render[RS_CCW_STENCILZFAIL] = STENCILOP_KEEP;
+  render[RS_CCW_STENCILPASS] = STENCILOP_KEEP;
+  render[RS_CCW_STENCILFUNC] = CMP_ALWAYS;
+  render[RS_COLORWRITEENABLE1] = 0x0000000Fu;
+  render[RS_COLORWRITEENABLE2] = 0x0000000Fu;
+  render[RS_COLORWRITEENABLE3] = 0x0000000Fu;
+  render[RS_BLENDFACTOR] = 0xFFFFFFFFu;
+  render[RS_SRCBLENDALPHA] = BLEND_ONE;
+  render[RS_DESTBLENDALPHA] = BLEND_ZERO;
+  render[RS_BLENDOPALPHA] = BLENDOP_ADD;
 
   for (UINT stage = 0; stage < 2; ++stage) {
     DWORD* ts = textureStage[stage];
-    ts[D3DTSS_COLOROP] = stage == 0 ? D3DTOP_MODULATE : D3DTOP_DISABLE;
-    ts[D3DTSS_COLORARG1] = D3DTA_TEXTURE;
-    ts[D3DTSS_COLORARG2] = D3DTA_CURRENT;
-    ts[D3DTSS_ALPHAOP] = stage == 0 ? D3DTOP_SELECTARG1 : D3DTOP_DISABLE;
-    ts[D3DTSS_ALPHAARG1] = D3DTA_TEXTURE;
-    ts[D3DTSS_ALPHAARG2] = D3DTA_CURRENT;
-    ts[D3DTSS_TEXCOORDINDEX] = stage;
-    ts[D3DTSS_COLORARG0] = D3DTA_CURRENT;
-    ts[D3DTSS_ALPHAARG0] = D3DTA_CURRENT;
-    ts[D3DTSS_RESULTARG] = D3DTA_CURRENT;
+    ts[TSS_COLOROP] = stage == 0 ? STAGEOP_MODULATE : STAGEOP_DISABLE;
+    ts[TSS_COLORARG1] = STAGEARG_TEXTURE;
+    ts[TSS_COLORARG2] = STAGEARG_CURRENT;
+    ts[TSS_ALPHAOP] = stage == 0 ? STAGEOP_SELECTARG1 : STAGEOP_DISABLE;
+    ts[TSS_ALPHAARG1] = STAGEARG_TEXTURE;
+    ts[TSS_ALPHAARG2] = STAGEARG_CURRENT;
+    ts[TSS_TEXCOORDINDEX] = stage;
+    ts[TSS_COLORARG0] = STAGEARG_CURRENT;
+    ts[TSS_ALPHAARG0] = STAGEARG_CURRENT;
+    ts[TSS_RESULTARG] = STAGEARG_CURRENT;
 
     DWORD* ss = sampler[stage];
-    ss[D3DSAMP_ADDRESSU] = D3DTADDRESS_WRAP;
-    ss[D3DSAMP_ADDRESSV] = D3DTADDRESS_WRAP;
-    ss[D3DSAMP_ADDRESSW] = D3DTADDRESS_WRAP;
-    ss[D3DSAMP_MAGFILTER] = D3DTEXF_POINT;
-    ss[D3DSAMP_MINFILTER] = D3DTEXF_POINT;
-    ss[D3DSAMP_MIPFILTER] = D3DTEXF_NONE;
-    ss[D3DSAMP_MAXANISOTROPY] = 1;
+    ss[SAMP_ADDRESSU] = ADDRESS_WRAP;
+    ss[SAMP_ADDRESSV] = ADDRESS_WRAP;
+    ss[SAMP_ADDRESSW] = ADDRESS_WRAP;
+    ss[SAMP_MAGFILTER] = FILTER_POINT;
+    ss[SAMP_MINFILTER] = FILTER_POINT;
+    ss[SAMP_MIPFILTER] = FILTER_NONE;
+    ss[SAMP_MAXANISOTROPY] = 1;
   }
 }
 
@@ -100,14 +101,14 @@ void DeviceStateDX12::End() {
   textures[1] = nullptr;
 }
 
-void DeviceStateDX12::SetRenderState(D3DRENDERSTATETYPE state, DWORD value) {
+void DeviceStateDX12::SetRenderState(RenderStateId state, DWORD value) {
   if (static_cast<UINT>(state) < 210 && render[state] != value) {
     render[state] = value;
     ++version;
   }
 }
 
-void DeviceStateDX12::SetSamplerState(UINT stage, D3DSAMPLERSTATETYPE state, DWORD value) {
+void DeviceStateDX12::SetSamplerState(UINT stage, SamplerStateId state, DWORD value) {
   if (stage < 2 && static_cast<UINT>(state) < 14 && sampler[stage][state] != value) {
     sampler[stage][state] = value;
     ++version;
@@ -120,7 +121,7 @@ void DeviceStateDX12::SetTexture(UINT stage, GpuResource* texture) {
   }
 }
 
-void DeviceStateDX12::SetTextureStageState(UINT stage, D3DTEXTURESTAGESTATETYPE state, DWORD value) {
+void DeviceStateDX12::SetTextureStageState(UINT stage, StageStateId state, DWORD value) {
   if (stage < 2 && static_cast<UINT>(state) < 33 && textureStage[stage][state] != value) {
     textureStage[stage][state] = value;
     ++version;
@@ -140,7 +141,7 @@ ScopedDeviceStateDX12::~ScopedDeviceStateDX12() {
   ++m_state->version;
 }
 
-void RenderDevice::Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride, const std::uint16_t* indices,
+void RenderDevice::Draw(PrimitiveKind type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride, const std::uint16_t* indices,
                       UINT indexCount, bool lightmapped) {
   const std::lock_guard<RenderLock> lock(m_lock);
   if (m_lost) return;
@@ -148,40 +149,40 @@ void RenderDevice::Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* 
     return;
   }
 
-  D3D_PRIMITIVE_TOPOLOGY topology;
+  DrawTopology topology;
   std::uint32_t topologyType = 0;
   UINT count;
   switch (type) {
-    case D3DPT_POINTLIST:
-      topology = D3D_PRIMITIVE_TOPOLOGY_POINTLIST;
+    case PRIM_POINTLIST:
+      topology = TOPOLOGY_POINTLIST;
       topologyType = 2;
       count = primitiveCount;
       break;
-    case D3DPT_LINELIST:
-      topology = D3D_PRIMITIVE_TOPOLOGY_LINELIST;
+    case PRIM_LINELIST:
+      topology = TOPOLOGY_LINELIST;
       topologyType = 1;
       count = primitiveCount * 2;
       break;
-    case D3DPT_LINESTRIP:
-      topology = D3D_PRIMITIVE_TOPOLOGY_LINESTRIP;
+    case PRIM_LINESTRIP:
+      topology = TOPOLOGY_LINESTRIP;
       topologyType = 1;
       count = primitiveCount + 1;
       break;
-    case D3DPT_TRIANGLESTRIP:
-      topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
+    case PRIM_TRIANGLESTRIP:
+      topology = TOPOLOGY_TRIANGLESTRIP;
       count = primitiveCount + 2;
       break;
-    case D3DPT_TRIANGLEFAN:
-      topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+    case PRIM_TRIANGLEFAN:
+      topology = TOPOLOGY_TRIANGLELIST;
       count = primitiveCount * 3;
       break;
     default:
-      topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+      topology = TOPOLOGY_TRIANGLELIST;
       count = primitiveCount * 3;
       break;
   }
 
-  if (type == D3DPT_TRIANGLEFAN) {
+  if (type == PRIM_TRIANGLEFAN) {
     m_fanIndices.resize(count);
     for (UINT i = 0; i < primitiveCount; ++i) {
       std::uint16_t* triangle = &m_fanIndices[i * 3];
@@ -202,7 +203,7 @@ void RenderDevice::Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* 
 
   const DerivedState& derived = Pipeline(lightmapped);
   const auto key = derived.key | (topologyType << keyTopologyShift);
-  CountDraw(vertexCount, topologyType ? 0 : (topology == D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP ? count - 2 : count / 3));
+  CountDraw(vertexCount, topologyType ? 0 : (topology == TOPOLOGY_TRIANGLESTRIP ? count - 2 : count / 3));
   SubmitDraw(topology, count, vertices, vertexCount, stride, indices, key, derived.constants);
 }
 
@@ -223,7 +224,7 @@ void ForgetAlphaSpritesOf(HMODULE owner) {
 
 bool RenderDevice::DrawAlphaSprites(const SpriteSource* sprites, UINT count) {
   // RendererDX12's (it casts `fast` to its device): native renderers have extensions too, for world callbacks.
-  if (!extensions || native || !alphaSprites || m_lost || Target() || state.textureStage[1][D3DTSS_COLOROP] != D3DTOP_DISABLE)
+  if (!extensions || native || !alphaSprites || m_lost || Target() || state.textureStage[1][TSS_COLOROP] != STAGEOP_DISABLE)
     return false;
   const auto& derived = Pipeline(false);
   if (!alphaSprites(fast, sprites, count, derived.key, derived.constants)) return false;
@@ -233,7 +234,7 @@ bool RenderDevice::DrawAlphaSprites(const SpriteSource* sprites, UINT count) {
 }
 
 bool RenderDevice::DrawSprites(const SpriteQuad* quads, UINT count) {
-  if (m_lost || Target() || state.textureStage[1][D3DTSS_COLOROP] != D3DTOP_DISABLE) return false;
+  if (m_lost || Target() || state.textureStage[1][TSS_COLOROP] != STAGEOP_DISABLE) return false;
   const auto& derived = Pipeline(false);
   if (!fast->Sprites(quads, count, derived.key, derived.constants)) return false;
   if (native) NativeGameDraw(extensions);
@@ -261,13 +262,13 @@ const RenderDevice::DerivedState& RenderDevice::Pipeline(bool lightmapped) {
 
 void RenderDevice::DeriveState(DerivedState& derived, const GpuResource& target, bool textureTarget, bool lightmapped) {
   const DWORD* rs = state.render;
-  std::uint32_t key = (rs[D3DRS_CULLMODE] & 3) << keyCullShift;
-  if (rs[D3DRS_ALPHABLENDENABLE]) {
-    key |= keyBlend | ((rs[D3DRS_SRCBLEND] & 15) << keySrcShift) | ((rs[D3DRS_DESTBLEND] & 15) << keyDstShift) | ((rs[D3DRS_BLENDOP] & 7) << keyOpShift);
+  std::uint32_t key = (rs[RS_CULLMODE] & 3) << keyCullShift;
+  if (rs[RS_ALPHABLENDENABLE]) {
+    key |= keyBlend | ((rs[RS_SRCBLEND] & 15) << keySrcShift) | ((rs[RS_DESTBLEND] & 15) << keyDstShift) | ((rs[RS_BLENDOP] & 7) << keyOpShift);
   }
-  if (!textureTarget && rs[D3DRS_ZENABLE]) {
-    key |= keyZEnable | ((rs[D3DRS_ZFUNC] & 15) << keyZFuncShift);
-    if (rs[D3DRS_ZWRITEENABLE]) {
+  if (!textureTarget && rs[RS_ZENABLE]) {
+    key |= keyZEnable | ((rs[RS_ZFUNC] & 15) << keyZFuncShift);
+    if (rs[RS_ZWRITEENABLE]) {
       key |= keyZWrite;
     }
   }
@@ -281,22 +282,22 @@ void RenderDevice::DeriveState(DerivedState& derived, const GpuResource& target,
   for (UINT stage = 0; stage < 2; ++stage) {
     const DWORD* ts = state.textureStage[stage];
     const DWORD* ss = state.sampler[stage];
-    constants.stage[stage][0] = ts[D3DTSS_COLOROP];
-    constants.stage[stage][1] = ts[D3DTSS_COLORARG1];
-    constants.stage[stage][2] = ts[D3DTSS_COLORARG2];
-    constants.stage[stage][3] = ts[D3DTSS_ALPHAOP];
-    constants.stage[stage][4] = ts[D3DTSS_ALPHAARG1];
-    constants.stage[stage][5] = ts[D3DTSS_ALPHAARG2];
-    const bool linearFilter = ss[D3DSAMP_MAGFILTER] >= D3DTEXF_LINEAR || ss[D3DSAMP_MINFILTER] >= D3DTEXF_LINEAR;
-    constants.address[stage] = (ss[D3DSAMP_ADDRESSU] & 0xFF) | (linearFilter ? 0x100u : 0u);
-    constants.coordinate[stage] = lightmapped ? (ts[D3DTSS_TEXCOORDINDEX] & 1) : 0;
+    constants.stage[stage][0] = ts[TSS_COLOROP];
+    constants.stage[stage][1] = ts[TSS_COLORARG1];
+    constants.stage[stage][2] = ts[TSS_COLORARG2];
+    constants.stage[stage][3] = ts[TSS_ALPHAOP];
+    constants.stage[stage][4] = ts[TSS_ALPHAARG1];
+    constants.stage[stage][5] = ts[TSS_ALPHAARG2];
+    const bool linearFilter = ss[SAMP_MAGFILTER] >= FILTER_LINEAR || ss[SAMP_MINFILTER] >= FILTER_LINEAR;
+    constants.address[stage] = (ss[SAMP_ADDRESSU] & 0xFF) | (linearFilter ? 0x100u : 0u);
+    constants.coordinate[stage] = lightmapped ? (ts[TSS_TEXCOORDINDEX] & 1) : 0;
   }
-  constants.alphaTest = rs[D3DRS_ALPHATESTENABLE] ? 1 : 0;
-  constants.alphaFunction = rs[D3DRS_ALPHAFUNC];
-  constants.alphaReference = rs[D3DRS_ALPHAREF] & 0xFF;
-  constants.fog = ((rs[D3DRS_FOGENABLE] && rs[D3DRS_FOGTABLEMODE] == D3DFOG_NONE) ? 1u : 0u) | (rs[D3DRS_SPECULARENABLE] ? 2u : 0u);
-  constants.fogColor = rs[D3DRS_FOGCOLOR];
-  constants.textureFactor = rs[D3DRS_TEXTUREFACTOR];
+  constants.alphaTest = rs[RS_ALPHATESTENABLE] ? 1 : 0;
+  constants.alphaFunction = rs[RS_ALPHAFUNC];
+  constants.alphaReference = rs[RS_ALPHAREF] & 0xFF;
+  constants.fog = ((rs[RS_FOGENABLE] && rs[RS_FOGTABLEMODE] == FOGMODE_NONE) ? 1u : 0u) | (rs[RS_SPECULARENABLE] ? 2u : 0u);
+  constants.fogColor = rs[RS_FOGCOLOR];
+  constants.textureFactor = rs[RS_TEXTUREFACTOR];
 }
 
 // NativeWorld.cpp: the queues' world callbacks for a driver that offers them, else null.
@@ -348,7 +349,7 @@ namespace {
       auto lock = HoldLock();
       m_target = target;
     }
-    void SubmitDraw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
+    void SubmitDraw(DrawTopology topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
                     const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants) override {
       NativeGameDraw(extensions);
       native->Draw(m_target, topology, count, vertices, vertexCount, stride, indices, key, constants, state.textures[0], state.textures[1]);

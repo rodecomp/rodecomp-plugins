@@ -9,7 +9,6 @@
 #include "FrameStats.h"
 #include "Contents/Actors/RenderObject.h"
 #include "UI/Window/UIWindowMgr.h"
-#include <d3d9.h>
 
 #include "Client/Session/Session.h"
 #include "File/File.h"

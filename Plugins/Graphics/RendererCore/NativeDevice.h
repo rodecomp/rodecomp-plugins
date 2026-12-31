@@ -1,10 +1,10 @@
 #pragma once
-#include <d3d9.h>
-#include <d3dcommon.h>
+#include <windows.h>
 #include <cstdint>
 #include <memory>
 #include <vector>
 
+#include "DrawStates.h"
 #include "RendererCoreApi.h"
 
 // Packed by RenderDevice::DeriveState for all three pipeline implementations.
@@ -24,8 +24,8 @@ inline constexpr std::uint32_t keyTextureTarget = 1u << 24;
 // for additive light, independent of alpha written by earlier draws.
 inline DWORD OpaqueBlend(DWORD blend, bool textureTarget) {
   if (!textureTarget) {
-    if (blend == D3DBLEND_DESTALPHA) return D3DBLEND_ONE;
-    if (blend == D3DBLEND_INVDESTALPHA || blend == D3DBLEND_SRCALPHASAT) return D3DBLEND_ZERO;
+    if (blend == BLEND_DESTALPHA) return BLEND_ONE;
+    if (blend == BLEND_INVDESTALPHA || blend == BLEND_SRCALPHASAT) return BLEND_ZERO;
   }
   return blend;
 }
@@ -75,7 +75,7 @@ struct NativeDevice {
   virtual void WriteScene(const std::uint32_t* pixels) = 0;
   virtual void Blit(GpuResource& source, const RECT& from, const RECT& to) = 0;
   virtual void Clear(GpuResource* target, bool color, bool depth, DWORD argb) = 0;
-  virtual void Draw(GpuResource* target, D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount,
+  virtual void Draw(GpuResource* target, DrawTopology topology, UINT count, const void* vertices, UINT vertexCount,
                     UINT stride, const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants,
                     GpuResource* texture0, GpuResource* texture1) = 0;
 };

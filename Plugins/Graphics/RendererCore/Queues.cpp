@@ -2,7 +2,6 @@
 // DeviceStateDX9 calls, recorded by DeviceStateDX12.
 #include "Renderer.h"
 #include "FrameStats.h"
-#include "OptimizeSwitchApi.h"
 #include "QueueBatch.h"
 
 #include "Contents/Configuration/ServiceOptions.h"
@@ -26,8 +25,8 @@ namespace {
     const std::size_t n = queue.size();
     if (n < 2) return;
     const SortTimer sortTimer(n);
-    LARGE_INTEGER start;
-    if (device.extensions && device.extensions->Counting()) QueryPerformanceCounter(&start);
+    const bool counting = device.extensions && device.extensions->Counting();
+    const long long start = counting ? core::Ticks() : 0;
     struct Item {
       std::uint64_t key;
       DepthPrimitive entry;
@@ -65,11 +64,7 @@ namespace {
       }
       for (std::size_t i = 0; i < n; ++i) queue[i] = items[i].entry;
     }
-    if (device.extensions && device.extensions->Counting()) {
-      LARGE_INTEGER end;
-      QueryPerformanceCounter(&end);
-      device.extensions->CountSort(n, end.QuadPart - start.QuadPart);
-    }
+    if (counting) device.extensions->CountSort(n, core::Ticks() - start);
   }
 
   bool WritesDepth(const RenderCommand& command) {
@@ -103,209 +98,208 @@ namespace {
   // One merged draw of a QueueBatch run.
   template <class Vertex>
   void DrawBatch(RenderDevice& device, const QueueBatch::Batch<Vertex>& batch, unsigned commands, bool lightmapped) {
-    device.Draw(D3DPT_TRIANGLELIST, batch.IndexCount() / 3, batch.Vertices(), batch.VertexCount(), sizeof(Vertex), batch.Indices(),
+    device.Draw(PRIM_TRIANGLELIST, batch.IndexCount() / 3, batch.Vertices(), batch.VertexCount(), sizeof(Vertex), batch.Indices(),
                 batch.IndexCount(), lightmapped);
     CountQueueBatch(1, commands);
   }
 }
 
-
 void PluginRenderer::SetTextureMode(int mode) {
   switch (mode) {
     case 0:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_DISABLE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_DISABLE);
       break;
     case 1:
     case 2:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG1);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_DISABLE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_DISABLE);
       break;
     case 3:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_ADD);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_ADD);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_DISABLE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_DISABLE);
       break;
     case 4:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_BLENDTEXTUREALPHA);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_BLENDTEXTUREALPHA);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_DISABLE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_DISABLE);
       break;
     case 5:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 6:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE | D3DTA_COMPLEMENT);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE | D3DTA_COMPLEMENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE | STAGEARG_COMPLEMENT);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE | STAGEARG_COMPLEMENT);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 7:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE | D3DTA_ALPHAREPLICATE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG1);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE | STAGEARG_ALPHAREPLICATE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 8:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_ADD);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG1);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_ADD);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 9:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_BLENDTEXTUREALPHA);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_BLENDTEXTUREALPHA);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 10:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_BLENDDIFFUSEALPHA);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_BLENDDIFFUSEALPHA);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 11:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_ADD);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_ADD);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 12:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE | D3DTA_COMPLEMENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_ADD);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE | STAGEARG_COMPLEMENT);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_ADD);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 13:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_ADD);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_ADD);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG1);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 14:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_MODULATE2X);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
     case 15:
-      this->device->state.SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-      this->device->state.SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_ADDSIGNED);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-      this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_TEXCOORDINDEX, 0);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_MODULATE);
+      this->device->state.SetTextureStageState(0, TSS_COLORARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG2);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAARG2, STAGEARG_DIFFUSE);
+      this->device->state.SetTextureStageState(1, TSS_TEXCOORDINDEX, 1);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_ADDSIGNED);
+      this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+      this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_SELECTARG1);
       break;
   }
 }
@@ -362,20 +356,20 @@ void PluginRenderer::DrawMultiTextureQueue() {
 
   ScopedDeviceStateDX12 restore(this->device->state);
   SortByTexture(queue);
-  this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-  this->device->state.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-  this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-  this->device->state.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-  this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
-  this->device->state.SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-  this->device->state.SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-  this->device->state.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-  this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-  this->device->state.SetTextureStageState(1, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
-  this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-  this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-  this->device->state.SetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-  this->device->state.SetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+  this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_SELECTARG1);
+  this->device->state.SetTextureStageState(0, TSS_COLORARG1, STAGEARG_TEXTURE);
+  this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG1);
+  this->device->state.SetTextureStageState(0, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+  this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_MODULATE);
+  this->device->state.SetTextureStageState(1, TSS_COLORARG1, STAGEARG_TEXTURE);
+  this->device->state.SetTextureStageState(1, TSS_COLORARG2, STAGEARG_CURRENT);
+  this->device->state.SetTextureStageState(1, TSS_ALPHAOP, STAGEOP_MODULATE);
+  this->device->state.SetTextureStageState(1, TSS_ALPHAARG1, STAGEARG_TEXTURE);
+  this->device->state.SetTextureStageState(1, TSS_ALPHAARG2, STAGEARG_CURRENT);
+  this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_WRAP);
+  this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_WRAP);
+  this->device->state.SetSamplerState(1, SAMP_ADDRESSU, ADDRESS_CLAMP);
+  this->device->state.SetSamplerState(1, SAMP_ADDRESSV, ADDRESS_CLAMP);
 
   DrawLightmappedRuns(*this, queue);
 }
@@ -397,19 +391,15 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
     ext->CountQueues(sizes, sizeof(sizes) / sizeof(sizes[0]));
   }
   this->ApplyFog();
-  this->device->state.SetRenderState(D3DRS_ALPHATESTENABLE, 1);
-  this->device->state.SetRenderState(D3DRS_ALPHAREF, 207);
-  this->device->state.SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
-  this->device->state.SetRenderState(D3DRS_ZENABLE, D3DZB_TRUE);
-  this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 1);
+  this->device->state.SetRenderState(RS_ALPHATESTENABLE, 1);
+  this->device->state.SetRenderState(RS_ALPHAREF, 207);
+  this->device->state.SetRenderState(RS_ALPHABLENDENABLE, 0);
+  this->device->state.SetRenderState(RS_ZENABLE, DEPTH_TRUE);
+  this->device->state.SetRenderState(RS_ZWRITEENABLE, 1);
 
   // A backend may retain the opaque result only for repeated immutable queue packets.
   // Late draw handlers and all translucent queues still run on every frame.
-  using OpaqueCache = bool (*)(unsigned long long, unsigned, bool);
-  static const auto cache = reinterpret_cast<OpaqueCache>(GetProcAddress(GetModuleHandleA("RendererDX12.dll"), "RendererDX12_OpaqueCache"));
-  const bool eligible = queues.opaqueRevision && cache && ext && !device->native && !queues.fogDirty && OptimizeSwitch_Enabled();
-  const unsigned mode = unsigned(queues.lightmapOn) | (unsigned(queues.multitexture) << 8) | (unsigned(queues.twoPass) << 16);
-  if (!eligible || !cache(queues.opaqueRevision, mode, false)) {
+  if (!this->OpaqueCache(queues, false)) {
     timing.Restart();
     {
       const StageScope stage(RendererStageOpaque);
@@ -423,11 +413,11 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
       timing.Sample(g_stages.ground);
     }
     this->device->Mark("ground");
-    if (eligible) cache(queues.opaqueRevision, mode, true);
+    this->OpaqueCache(queues, true);
   }
 
-  this->device->state.SetRenderState(D3DRS_ALPHAREF, 1);
-  this->device->state.SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
+  this->device->state.SetRenderState(RS_ALPHAREF, 1);
+  this->device->state.SetRenderState(RS_ALPHABLENDENABLE, 1);
   {
     const StageScope stage(RendererStageAuxiliary);
     this->DrawMultiTextureQueue();
@@ -453,13 +443,13 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
     const auto apply = [&](const RenderCommand& command) {
       this->device->state.SetTexture(0, this->Texture(command.texture));
       this->SetTextureMode(command.textureMode);
-      this->device->state.SetRenderState(D3DRS_SRCBLEND, command.sourceBlend);
-      this->device->state.SetRenderState(D3DRS_DESTBLEND, command.destinationBlend);
+      this->device->state.SetRenderState(RS_SRCBLEND, command.sourceBlend);
+      this->device->state.SetRenderState(RS_DESTBLEND, command.destinationBlend);
     };
-    const bool skipInvisible = this->device->state.render[D3DRS_ZWRITEENABLE] == 0 && OptimizeSwitch_Enabled();
+    const bool skipInvisible = this->device->state.render[RS_ZWRITEENABLE] == 0 && core::Optimized();
     const auto invisible = [&](const RenderCommand& command) {
-      if (!skipInvisible || command.sourceBlend != D3DBLEND_SRCALPHA || command.textureMode != 0 ||
-          (command.destinationBlend != D3DBLEND_ONE && command.destinationBlend != D3DBLEND_INVSRCALPHA) ||
+      if (!skipInvisible || command.sourceBlend != BLEND_SRCALPHA || command.textureMode != 0 ||
+          (command.destinationBlend != BLEND_ONE && command.destinationBlend != BLEND_INVSRCALPHA) ||
           command.vertexCount <= 0 || !command.vertices || wanted(command))
         return false;
       for (int i = 0; i < command.vertexCount; ++i)
@@ -488,15 +478,15 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
     const StageScope stage(RendererStageSorted);
     {
       ScopedDeviceStateDX12 restore(this->device->state);
-      this->device->state.SetRenderState(D3DRS_FOGENABLE, 0);
-      this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 0);
+      this->device->state.SetRenderState(RS_FOGENABLE, 0);
+      this->device->state.SetRenderState(RS_ZWRITEENABLE, 0);
 
       drawCommands(this->m_queues->topmostCustomBlend);
     }
 
     {
       ScopedDeviceStateDX12 restore(this->device->state);
-      this->device->state.SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+      this->device->state.SetRenderState(RS_ZENABLE, DEPTH_FALSE);
       this->DrawDepthQueue(true, this->m_queues->topmostAlpha);
     }
 
@@ -504,31 +494,31 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
       ScopedDeviceStateDX12 restore(this->device->state);
       SortByDepth(*this->m_queues, this->m_queues->depthSortedAlpha, *this->device);
       if (!PrepareSortedSprites(m_queues->depthSortedAlpha)) m_sortedSprites.clear();
-      this->device->state.SetRenderState(D3DRS_ALPHATESTENABLE, 1);
-      this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 1);
-      this->device->state.SetRenderState(D3DRS_ALPHAREF, 159);
-      this->device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+      this->device->state.SetRenderState(RS_ALPHATESTENABLE, 1);
+      this->device->state.SetRenderState(RS_ZWRITEENABLE, 1);
+      this->device->state.SetRenderState(RS_ALPHAREF, 159);
+      this->device->state.SetRenderState(RS_ALPHAFUNC, CMP_GREATEREQUAL);
       if (!m_sortedSprites.empty() && device->DrawAlphaSprites(m_sortedSprites.data(), UINT(m_sortedSprites.size()))) {
         g_stages.spriteBatches += 2;
         g_stages.sprites += 2 * m_sortedSprites.size();
       } else {
         DrawSortedSprites(m_queues->depthSortedAlpha);
-        device->state.SetRenderState(D3DRS_ZWRITEENABLE, 0);
-        device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_LESS);
+        device->state.SetRenderState(RS_ZWRITEENABLE, 0);
+        device->state.SetRenderState(RS_ALPHAFUNC, CMP_LESS);
         DrawSortedSprites(m_queues->depthSortedAlpha);
       }
     }
 
     {
       ScopedDeviceStateDX12 restore(this->device->state);
-      this->device->state.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-      this->device->state.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+      this->device->state.SetRenderState(RS_SRCBLEND, BLEND_ONE);
+      this->device->state.SetRenderState(RS_DESTBLEND, BLEND_ONE);
       this->DrawDepthQueue(true, this->m_queues->depthSortedAdditive);
     }
   }
 
   this->device->Mark("sorted alpha");
-  this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 0);
+  this->device->state.SetRenderState(RS_ZWRITEENABLE, 0);
   const StageScope stage(RendererStageAlpha);
   timing.Restart();
   this->DrawAlphaQueues();
@@ -539,25 +529,25 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
 
   {
     ScopedDeviceStateDX12 restore(this->device->state);
-    this->device->state.SetRenderState(D3DRS_ALPHAREF, 207);
+    this->device->state.SetRenderState(RS_ALPHAREF, 207);
     this->DrawDepthQueue(true, this->m_queues->highAlphaRef);
   }
 
-  this->device->state.SetRenderState(D3DRS_FOGENABLE, 0);
+  this->device->state.SetRenderState(RS_FOGENABLE, 0);
 
   {
     ScopedDeviceStateDX12 restore(this->device->state);
-    this->device->state.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-    this->device->state.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+    this->device->state.SetRenderState(RS_SRCBLEND, BLEND_ONE);
+    this->device->state.SetRenderState(RS_DESTBLEND, BLEND_ONE);
     this->DrawDepthQueue(true, this->m_queues->additive);
   }
 
   {
     ScopedDeviceStateDX12 restore(this->device->state);
-    this->device->state.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-    this->device->state.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    this->device->state.SetRenderState(RS_SRCBLEND, BLEND_ONE);
+    this->device->state.SetRenderState(RS_DESTBLEND, BLEND_ONE);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_WRAP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_WRAP);
 
     drawCommands(this->m_queues->customBlend);
   }
@@ -567,19 +557,19 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
   if (ext) ext->RunWorldCallbacks();
   this->device->Mark("world callbacks (post)");
 
-  this->device->state.SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
+  this->device->state.SetRenderState(RS_ZENABLE, DEPTH_FALSE);
 
   {
     ScopedDeviceStateDX12 restore(this->device->state);
-    this->device->state.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-    this->device->state.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+    this->device->state.SetRenderState(RS_SRCBLEND, BLEND_ONE);
+    this->device->state.SetRenderState(RS_DESTBLEND, BLEND_ONE);
     this->DrawDepthQueue(true, this->m_queues->noDepthAdditive);
   }
 
   {
     ScopedDeviceStateDX12 restore(this->device->state);
-    this->device->state.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-    this->device->state.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    this->device->state.SetRenderState(RS_SRCBLEND, BLEND_SRCALPHA);
+    this->device->state.SetRenderState(RS_DESTBLEND, BLEND_INVSRCALPHA);
     this->DrawDepthQueue(false, this->m_queues->noDepthAlpha);
   }
 
@@ -588,17 +578,17 @@ void PluginRenderer::DrawQueues(PluginFrameQueues& queues) {
     // Entries at depth >= 0.99 draw with plain alpha blending instead of their own (CRendererDX9::DrawQueues).
     const auto& entries = this->m_queues->noDepthCustomBlend;
     const auto source = [&](std::size_t k) {
-      return entries[k].first >= 0.99f ? DWORD(D3DBLEND_SRCALPHA) : DWORD(entries[k].second->sourceBlend);
+      return entries[k].first >= 0.99f ? DWORD(BLEND_SRCALPHA) : DWORD(entries[k].second->sourceBlend);
     };
     const auto destination = [&](std::size_t k) {
-      return entries[k].first >= 0.99f ? DWORD(D3DBLEND_INVSRCALPHA) : DWORD(entries[k].second->destinationBlend);
+      return entries[k].first >= 0.99f ? DWORD(BLEND_INVSRCALPHA) : DWORD(entries[k].second->destinationBlend);
     };
     const auto apply = [&](std::size_t k) {
       const RenderCommand& command = *entries[k].second;
       this->device->state.SetTexture(0, this->Texture(command.texture));
       this->SetTextureMode(command.textureMode);
-      this->device->state.SetRenderState(D3DRS_SRCBLEND, source(k));
-      this->device->state.SetRenderState(D3DRS_DESTBLEND, destination(k));
+      this->device->state.SetRenderState(RS_SRCBLEND, source(k));
+      this->device->state.SetRenderState(RS_DESTBLEND, destination(k));
     };
     QueueBatch::DrawRuns<RenderVertex>(
       entries.size(), [&](std::size_t k) { return entries[k].second; },
@@ -628,7 +618,7 @@ bool PluginRenderer::PrepareSortedSprites(const std::vector<DepthPrimitive>& ent
   if (!m_queues->batchSprites || entries.size() < 32 || (ext && ext->HasDrawCallbacks())) return false;
   for (const auto& entry : entries) {
     const auto& cmd = *entry.second;
-    if (cmd.vertexCount != 4 || cmd.indices || cmd.primitiveType != D3DPT_TRIANGLESTRIP) return false;
+    if (cmd.vertexCount != 4 || cmd.indices || cmd.primitiveType != PRIM_TRIANGLESTRIP) return false;
   }
   ReserveCounted(m_sortedSprites, entries.size());
   m_sortedSprites.resize(entries.size());
@@ -678,13 +668,13 @@ void PluginRenderer::DrawDepthQueue(bool sort, std::vector<DepthPrimitive>& queu
 
 void PluginRenderer::DrawOpaqueQueues() {
   ScopedDeviceStateDX12 restore(this->device->state);
-  this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-  this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+  this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_CLAMP);
+  this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_CLAMP);
   SortByTexture(this->m_queues->opaque);
   DrawTextureRuns(*this, this->m_queues->opaque);
 
-  this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-  this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+  this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_WRAP);
+  this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_WRAP);
   SortByTexture(this->m_queues->secondaryOpaque);
   DrawTextureRuns(*this, this->m_queues->secondaryOpaque);
 }
@@ -697,27 +687,27 @@ void PluginRenderer::DrawGroundBaseQueue() {
 
 void PluginRenderer::DrawGroundQueues() {
   ScopedDeviceStateDX12 restore(this->device->state);
-  this->device->state.SetRenderState(D3DRS_AMBIENT, 0xFFFFFFFFu);
-  this->device->state.SetRenderState(D3DRS_CULLMODE, D3DCULL_CW);
+  this->device->state.SetRenderState(RS_AMBIENT, 0xFFFFFFFFu);
+  this->device->state.SetRenderState(RS_CULLMODE, CULL_CW);
 
   if (this->m_queues->lightmapOn) {
     if (this->m_queues->multitexture == 1) {
       ScopedDeviceStateDX12 restoreDual(this->device->state);
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATEALPHA_ADDCOLOR);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_MODULATEALPHA_ADDCOLOR);
       auto& queue = this->m_queues->lightmapped;
       SortByTexture(queue);
       DrawLightmappedRuns(*this, queue);
 
-      this->device->state.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+      this->device->state.SetTextureStageState(1, TSS_COLOROP, STAGEOP_DISABLE);
     } else {
       this->DrawGroundBaseQueue();
       ScopedDeviceStateDX12 restoreLightmap(this->device->state);
-      this->device->state.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-      this->device->state.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-      this->device->state.SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
-      this->device->state.SetRenderState(D3DRS_ALPHAREF, 1);
-      this->device->state.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-      this->device->state.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCALPHA);
+      this->device->state.SetTextureStageState(0, TSS_COLOROP, STAGEOP_SELECTARG1);
+      this->device->state.SetTextureStageState(0, TSS_ALPHAOP, STAGEOP_SELECTARG1);
+      this->device->state.SetRenderState(RS_ALPHABLENDENABLE, 1);
+      this->device->state.SetRenderState(RS_ALPHAREF, 1);
+      this->device->state.SetRenderState(RS_SRCBLEND, BLEND_ONE);
+      this->device->state.SetRenderState(RS_DESTBLEND, BLEND_SRCALPHA);
       SortByTexture(this->m_queues->postOpaque);
       DrawTextureRuns(*this, this->m_queues->postOpaque);
     }
@@ -725,8 +715,8 @@ void PluginRenderer::DrawGroundQueues() {
     this->DrawGroundBaseQueue();
   }
 
-  this->device->state.SetRenderState(D3DRS_AMBIENT, 0);
-  this->device->state.SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+  this->device->state.SetRenderState(RS_AMBIENT, 0);
+  this->device->state.SetRenderState(RS_CULLMODE, CULL_NONE);
 }
 
 // Depth-ordered entries whose state is the queue's but for the texture and (unless `fixed`) a depth policy: adjacent
@@ -742,12 +732,12 @@ void PluginRenderer::DrawSpriteRuns(const std::vector<DepthPrimitive>& entries, 
   const std::size_t size = entries.size();
   for (std::size_t first = 0; first < size;) {
     const DWORD value = policy(*entries[first].second);
-    if (!fixed) device->state.SetRenderState(alphaRef ? D3DRS_ALPHAREF : D3DRS_ZWRITEENABLE, value);
+    if (!fixed) device->state.SetRenderState(alphaRef ? RS_ALPHAREF : RS_ZWRITEENABLE, value);
     if (m_queues->batchSprites) {
       UINT n = 0;
       while (first + n < size && n < std::size(m_sprites)) {
         const auto& cmd = *entries[first + n].second;
-        if (cmd.vertexCount != 4 || cmd.indices || cmd.primitiveType != D3DPT_TRIANGLESTRIP || policy(cmd) != value) break;
+        if (cmd.vertexCount != 4 || cmd.indices || cmd.primitiveType != PRIM_TRIANGLESTRIP || policy(cmd) != value) break;
         // Filters inspect the published frame on the drawing thread. Leave the selected command
         // at the head of the next run so DrawPrimitive invokes the original callback chain.
         if (drawCallbacks && ext->DrawWanted(&cmd)) break;
@@ -788,41 +778,41 @@ void PluginRenderer::DrawAlphaQueues() {
   ScopedDeviceStateDX12 restore(this->device->state);
   SortByDepth(*this->m_queues, this->m_queues->alphaTested, *this->device);
   SortByDepth(*this->m_queues, this->m_queues->secondaryAlpha, *this->device);
-  this->device->state.SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
-  this->device->state.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-  this->device->state.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-  this->device->state.SetRenderState(D3DRS_ALPHATESTENABLE, 1);
-  this->device->state.SetRenderState(D3DRS_ALPHAREF, 1);
-  this->device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+  this->device->state.SetRenderState(RS_ALPHABLENDENABLE, 1);
+  this->device->state.SetRenderState(RS_SRCBLEND, BLEND_SRCALPHA);
+  this->device->state.SetRenderState(RS_DESTBLEND, BLEND_INVSRCALPHA);
+  this->device->state.SetRenderState(RS_ALPHATESTENABLE, 1);
+  this->device->state.SetRenderState(RS_ALPHAREF, 1);
+  this->device->state.SetRenderState(RS_ALPHAFUNC, CMP_GREATEREQUAL);
 
   if (this->m_queues->twoPass == 1) {
-    this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 1);
-    this->device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    this->device->state.SetRenderState(RS_ZWRITEENABLE, 1);
+    this->device->state.SetRenderState(RS_ALPHAFUNC, CMP_GREATEREQUAL);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_CLAMP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_CLAMP);
     DrawSpriteRuns(m_queues->alphaTested, true);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_WRAP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_WRAP);
     DrawSpriteRuns(m_queues->secondaryAlpha, true);
 
-    this->device->state.SetRenderState(D3DRS_ZWRITEENABLE, 0);
-    this->device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_LESS);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    this->device->state.SetRenderState(RS_ZWRITEENABLE, 0);
+    this->device->state.SetRenderState(RS_ALPHAFUNC, CMP_LESS);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_CLAMP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_CLAMP);
     DrawSpriteRuns(m_queues->alphaTested, true);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_WRAP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_WRAP);
     DrawSpriteRuns(m_queues->secondaryAlpha, true);
 
-    this->device->state.SetRenderState(D3DRS_ALPHAREF, 1);
-    this->device->state.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+    this->device->state.SetRenderState(RS_ALPHAREF, 1);
+    this->device->state.SetRenderState(RS_ALPHAFUNC, CMP_GREATEREQUAL);
     this->DrawDepthQueue(true, this->m_queues->alpha);
   } else {
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_CLAMP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_CLAMP);
     DrawSpriteRuns(m_queues->alphaTested, false);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-    this->device->state.SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSU, ADDRESS_WRAP);
+    this->device->state.SetSamplerState(0, SAMP_ADDRESSV, ADDRESS_WRAP);
     DrawSpriteRuns(m_queues->secondaryAlpha, false);
   }
 }

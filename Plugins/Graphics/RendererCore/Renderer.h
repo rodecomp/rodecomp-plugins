@@ -5,7 +5,6 @@
 
 #include "RenderDevice.h"
 #include "Texture.h"
-#include "RoPlugin.h"
 
 #include <cstdint>
 #include <cstring>
@@ -183,10 +182,20 @@ public:
 
 private:
   bool SaveBitmapResource(const char* filename, int format, CBitmapRes* overlay);
-  void Draw(D3DPRIMITIVETYPE type, const void* vertices, int vertexCount, UINT stride, const std::uint16_t* indices, UINT indexCount, bool lightmapped);
+  void Draw(PrimitiveKind type, const void* vertices, int vertexCount, UINT stride, const std::uint16_t* indices, UINT indexCount, bool lightmapped);
   void DrawLightmapped(const LightmappedCommand* primitive);
   // The fog and options of this frame, read on the game's thread.
   void CaptureState(PluginFrameQueues& queues);
+  // FrameThread.cpp: what the render thread and the world snapshots add to a frame.
+  // Hands the frame to the render thread; false: draw it here.
+  bool DrawOnThread();
+  // Whether this frame is one the world snapshots keep or play again.
+  void CaptureWorld(PluginFrameQueues& queues);
+  // A driver's copy of an unchanged opaque world: `store` keeps the one just drawn, else true when it was put back.
+  bool OpaqueCache(const PluginFrameQueues& queues, bool store);
+  bool m_opaqueCached = false;
+  void BeforePresent();
+  void PresentFrame();
   // Moves the frame's queues and pools into `queues` and copies what lives outside the pools (RenderThread).
   void Snapshot(PluginFrameQueues& queues);
   QueuePoolIndex m_commandIndex, m_primitiveIndex;  // of the pools the game holds now
@@ -199,10 +208,10 @@ private:
     int choice = 1;                             // threaded, one GPU submission until measured
     int candidate = -1;                         // won the last round by the margin; switched to if it wins this one
     int slice = -1;                             // in a round: the slice being run, -1 between rounds
-    LONGLONG sliceStart = 0;
+    long long sliceStart = 0;
     unsigned sliceFrames = 0;
     std::vector<double> samples[kChoices];      // ms per frame of each slice this round
-    LONGLONG settledAt = 0;
+    long long settledAt = 0;
     unsigned stableRounds = 0;
     bool allowed = false;
     // RENDERERDX12_TUNE=0: no measuring, the choice of 2.0 (the render thread with its setting, early submit on);
@@ -223,9 +232,12 @@ private:
   std::vector<std::uint32_t> m_lockedBackBuffer;
 };
 
+// Swaps the game's queues with the frame's, except the lightmapped ones.
+void SwapQueues(CRenderer& game, PluginFrameQueues& queues);
 extern PluginRenderer* g_worldRenderer;
 // The FastGeometry setting: sprite batching and the view culling cache (SpatialCache.cpp).
 extern bool g_fastGeometry;
+struct RoHostApi;
 bool InstallSpatialCache(const RoHostApi* host);
 
 #endif

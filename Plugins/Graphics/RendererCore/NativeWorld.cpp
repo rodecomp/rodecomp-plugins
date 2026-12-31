@@ -7,6 +7,7 @@
 
 #include "RenderDevice.h"
 #include "Texture.h"
+#include <intrin.h>
 
 namespace {
   NativeWorldLayer g_layer;
@@ -37,7 +38,7 @@ namespace {
       if (g_subscribed && g_layer.publish) g_layer.publish(sequence, g_layer.user);
     }
     bool Counting() const override { return false; }
-    void CountSort(std::size_t, LONGLONG) override {}
+    void CountSort(std::size_t, long long) override {}
     bool Timing() const override { return false; }
     void CountQueues(const std::size_t*, std::size_t) override {}
     void Mark(const char*) override {}
@@ -73,9 +74,9 @@ namespace {
       draw.textureWidth = texture ? texture->width : 1;
       draw.textureHeight = texture ? texture->height : 1;
       const DWORD* rs = m_owner.state.render;
-      draw.alphaTest = rs[D3DRS_ALPHATESTENABLE];
-      draw.alphaFunction = rs[D3DRS_ALPHAFUNC];
-      draw.alphaReference = rs[D3DRS_ALPHAREF];
+      draw.alphaTest = rs[RS_ALPHATESTENABLE];
+      draw.alphaFunction = rs[RS_ALPHAFUNC];
+      draw.alphaReference = rs[RS_ALPHAREF];
       const bool drawn = g_layer.draw(context, draw, g_layer.user);
       m_device.EndWorldCallback();
       m_continued = drawn;

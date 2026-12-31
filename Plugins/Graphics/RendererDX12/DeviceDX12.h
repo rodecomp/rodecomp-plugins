@@ -1,9 +1,6 @@
 #ifndef RAGEXE_PLUGIN_RENDERERDX12_DEVICEDX12_H
 #define RAGEXE_PLUGIN_RENDERERDX12_DEVICEDX12_H
 
-// The D3D9 enums (D3DRS_*, D3DTSS_*, D3DSAMP_*, D3DBLEND_*, ...) are the vocabulary of the game's DX9 queue code;
-// DeviceStateDX12 keeps them so that code ports onto DX12 line for line.
-#include <d3d9.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
 #include <wrl/client.h>
@@ -63,7 +60,7 @@ public:
   bool OpaqueCache(unsigned long long revision, unsigned mode, bool store);
 
   // DrawPrimitiveUP / DrawIndexedPrimitiveUP with the current state.
-  RENDERERDX12_API void Draw(D3DPRIMITIVETYPE type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride,
+  RENDERERDX12_API void Draw(PrimitiveKind type, UINT primitiveCount, const void* vertices, UINT vertexCount, UINT stride,
                              const std::uint16_t* indices, UINT indexCount, bool lightmapped);
   // Runs the world-stage callbacks (RendererDX12World.h) on the scene, then binds the device's own state again.
   void RunWorldCallbacks();
@@ -166,7 +163,7 @@ public:
   bool DrawWanted(const void* command) const override;
   GpuResource* AllocateTexture(UINT width, UINT height, bool target) override;
   GpuResource* Target() override { return m_target; }
-  void SubmitDraw(D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
+  void SubmitDraw(DrawTopology topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
                   const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants) override;
 
   // FastDraw (RendererCore/FastDraw.h), on the recording thread under the device lock: sprites drawn instanced, their

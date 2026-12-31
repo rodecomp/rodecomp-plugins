@@ -46,7 +46,7 @@ namespace {
 
   UINT SamplerIndex(UINT address) {
     UINT mode = address & 255;
-    return (mode == D3DTADDRESS_CLAMP ? 1 : mode == D3DTADDRESS_BORDER ? 2 : 0) + ((address & 256) ? 3 : 0);
+    return (mode == ADDRESS_CLAMP ? 1 : mode == ADDRESS_BORDER ? 2 : 0) + ((address & 256) ? 3 : 0);
   }
 
   template<class T>
@@ -59,8 +59,8 @@ namespace {
   GLenum Blend(UINT factor, bool source, bool textureTarget) {
     factor = OpaqueBlend(factor, textureTarget);
     if (!factor) return source ? GL_ONE : GL_ZERO;
-    if (factor == D3DBLEND_BOTHSRCALPHA) return source ? GL_SRC_ALPHA : GL_ONE_MINUS_SRC_ALPHA;
-    if (factor == D3DBLEND_BOTHINVSRCALPHA) return source ? GL_ONE_MINUS_SRC_ALPHA : GL_SRC_ALPHA;
+    if (factor == BLEND_BOTHSRCALPHA) return source ? GL_SRC_ALPHA : GL_ONE_MINUS_SRC_ALPHA;
+    if (factor == BLEND_BOTHINVSRCALPHA) return source ? GL_ONE_MINUS_SRC_ALPHA : GL_SRC_ALPHA;
     constexpr GLenum factors[] = {0, GL_ZERO, GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA,
                                   GL_ONE_MINUS_SRC_ALPHA, GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_DST_COLOR,
                                   GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE, 0, 0, constantColor, inverseConstantColor};
@@ -514,13 +514,13 @@ namespace {
     // Validates each program with the scene's formats and the two common pipeline states, so drivers finish
     // state-dependent compilation before the first frame. Every triangle is degenerate: nothing is written.
     void Prewarm() {
-      const std::uint32_t keys[] = {keyZEnable | keyZWrite | (std::uint32_t(D3DCULL_NONE) << keyCullShift),
-                                    keyBlend | (D3DBLEND_SRCALPHA << keySrcShift) | (D3DBLEND_INVSRCALPHA << keyDstShift) |
-                                        keyZEnable | (std::uint32_t(D3DCULL_NONE) << keyCullShift)};
+      const std::uint32_t keys[] = {keyZEnable | keyZWrite | (std::uint32_t(CULL_NONE) << keyCullShift),
+                                    keyBlend | (BLEND_SRCALPHA << keySrcShift) | (BLEND_INVSRCALPHA << keyDstShift) |
+                                        keyZEnable | (std::uint32_t(CULL_NONE) << keyCullShift)};
       DrawConstants constants = {};
       constants.targetWidth = float(width);
       constants.targetHeight = float(height);
-      constants.alphaFunction = D3DCMP_ALWAYS;
+      constants.alphaFunction = CMP_ALWAYS;
       Sample(0, nullptr, 0);
       Sample(1, nullptr, 0);
       // Three zero vertices at a multiple of both the record stride (144 = 16 * 9) and the storage alignment.
@@ -984,11 +984,11 @@ namespace {
         glDisable(GL_DEPTH_TEST);
       }
       UINT cull = (key >> keyCullShift) & 3;
-      if (cull == D3DCULL_CW || cull == D3DCULL_CCW) {
+      if (cull == CULL_CW || cull == CULL_CCW) {
         glEnable(GL_CULL_FACE);
         // A clockwise triangle on the game screen is CCW in the bottom-up framebuffer. The upper-left clip origin
         // of direct frames flips rows and facing together, so the same face is culled there.
-        glCullFace(cull == D3DCULL_CW ? GL_FRONT : GL_BACK);
+        glCullFace(cull == CULL_CW ? GL_FRONT : GL_BACK);
       } else {
         glDisable(GL_CULL_FACE);
       }
@@ -1182,7 +1182,7 @@ namespace {
       return true;
     }
 
-    void Draw(GpuResource* target, D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* data, UINT vertexCount,
+    void Draw(GpuResource* target, DrawTopology topology, UINT count, const void* data, UINT vertexCount,
               UINT stride, const std::uint16_t* elements, std::uint32_t key, const DrawConstants& constants,
               GpuResource* texture0, GpuResource* texture1) override {
       Current current(dc, context);

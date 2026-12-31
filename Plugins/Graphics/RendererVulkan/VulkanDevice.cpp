@@ -183,21 +183,21 @@ namespace {
     factor = OpaqueBlend(factor, textureTarget);
     switch (factor) {
       case 0: return source ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ZERO;
-      case D3DBLEND_ZERO: return VK_BLEND_FACTOR_ZERO;
-      case D3DBLEND_ONE: return VK_BLEND_FACTOR_ONE;
-      case D3DBLEND_SRCCOLOR: return VK_BLEND_FACTOR_SRC_COLOR;
-      case D3DBLEND_INVSRCCOLOR: return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-      case D3DBLEND_SRCALPHA: return VK_BLEND_FACTOR_SRC_ALPHA;
-      case D3DBLEND_INVSRCALPHA: return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-      case D3DBLEND_DESTALPHA: return VK_BLEND_FACTOR_DST_ALPHA;
-      case D3DBLEND_INVDESTALPHA: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
-      case D3DBLEND_DESTCOLOR: return VK_BLEND_FACTOR_DST_COLOR;
-      case D3DBLEND_INVDESTCOLOR: return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
-      case D3DBLEND_SRCALPHASAT: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
-      case D3DBLEND_BOTHSRCALPHA: return source ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-      case D3DBLEND_BOTHINVSRCALPHA: return source ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_SRC_ALPHA;
-      case D3DBLEND_BLENDFACTOR: return VK_BLEND_FACTOR_CONSTANT_COLOR;
-      case D3DBLEND_INVBLENDFACTOR: return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
+      case BLEND_ZERO: return VK_BLEND_FACTOR_ZERO;
+      case BLEND_ONE: return VK_BLEND_FACTOR_ONE;
+      case BLEND_SRCCOLOR: return VK_BLEND_FACTOR_SRC_COLOR;
+      case BLEND_INVSRCCOLOR: return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
+      case BLEND_SRCALPHA: return VK_BLEND_FACTOR_SRC_ALPHA;
+      case BLEND_INVSRCALPHA: return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+      case BLEND_DESTALPHA: return VK_BLEND_FACTOR_DST_ALPHA;
+      case BLEND_INVDESTALPHA: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
+      case BLEND_DESTCOLOR: return VK_BLEND_FACTOR_DST_COLOR;
+      case BLEND_INVDESTCOLOR: return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
+      case BLEND_SRCALPHASAT: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
+      case BLEND_BOTHSRCALPHA: return source ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+      case BLEND_BOTHINVSRCALPHA: return source ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_SRC_ALPHA;
+      case BLEND_BLENDFACTOR: return VK_BLEND_FACTOR_CONSTANT_COLOR;
+      case BLEND_INVBLENDFACTOR: return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
       default: return source ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ZERO;
     }
   }
@@ -894,7 +894,7 @@ namespace {
       for (std::uint64_t cacheKey : keys) {
         const Kind kind = Kind(cacheKey >> 56);
         if ((kind == Kind::Sprite && !spritesReady) || kind > Kind::Sprite) continue;
-        if (Pipeline(std::uint32_t(cacheKey), D3D_PRIMITIVE_TOPOLOGY((cacheKey >> 32) & 0xFF), UINT((cacheKey >> 40) & 0xFFFF), kind)) ++built;
+        if (Pipeline(std::uint32_t(cacheKey), DrawTopology((cacheKey >> 32) & 0xFF), UINT((cacheKey >> 40) & 0xFFFF), kind)) ++built;
       }
       if (built) g_host->Log("%s: prebuilt %u Vulkan pipelines", kName, built);
     }
@@ -1889,7 +1889,7 @@ namespace {
       BeginPass(target, clears, values);
     }
 
-    VkPipeline Pipeline(std::uint32_t key, D3D_PRIMITIVE_TOPOLOGY topology, UINT stride, Kind kind = Kind::Native) {
+    VkPipeline Pipeline(std::uint32_t key, DrawTopology topology, UINT stride, Kind kind = Kind::Native) {
       const std::uint64_t cacheKey = key | std::uint64_t(topology) << 32 | std::uint64_t(stride) << 40 | std::uint64_t(kind) << 56;
       auto found = pipelines.find(cacheKey);
       if (found != pipelines.end()) return found->second;
@@ -1923,10 +1923,10 @@ namespace {
 
       VkPipelineInputAssemblyStateCreateInfo assembly = {VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO};
       switch (topology) {
-        case D3D_PRIMITIVE_TOPOLOGY_POINTLIST: assembly.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST; break;
-        case D3D_PRIMITIVE_TOPOLOGY_LINELIST: assembly.topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST; break;
-        case D3D_PRIMITIVE_TOPOLOGY_LINESTRIP: assembly.topology = VK_PRIMITIVE_TOPOLOGY_LINE_STRIP; break;
-        case D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP: assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP; break;
+        case TOPOLOGY_POINTLIST: assembly.topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST; break;
+        case TOPOLOGY_LINELIST: assembly.topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST; break;
+        case TOPOLOGY_LINESTRIP: assembly.topology = VK_PRIMITIVE_TOPOLOGY_LINE_STRIP; break;
+        case TOPOLOGY_TRIANGLESTRIP: assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP; break;
         default: assembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; break;
       }
 
@@ -1939,8 +1939,8 @@ namespace {
       raster.frontFace = VK_FRONT_FACE_CLOCKWISE;
       raster.lineWidth = 1.0f;
       switch ((key >> keyCullShift) & 3) {
-        case D3DCULL_CW: raster.cullMode = VK_CULL_MODE_FRONT_BIT; break;
-        case D3DCULL_CCW: raster.cullMode = VK_CULL_MODE_BACK_BIT; break;
+        case CULL_CW: raster.cullMode = VK_CULL_MODE_FRONT_BIT; break;
+        case CULL_CCW: raster.cullMode = VK_CULL_MODE_BACK_BIT; break;
         default: raster.cullMode = VK_CULL_MODE_NONE; break;
       }
 
@@ -1952,7 +1952,7 @@ namespace {
         const std::uint32_t func = (key >> keyZFuncShift) & 15;
         depthState.depthTestEnable = VK_TRUE;
         depthState.depthWriteEnable = (key & keyZWrite) ? VK_TRUE : VK_FALSE;
-        depthState.depthCompareOp = func >= D3DCMP_NEVER && func <= D3DCMP_ALWAYS ? VkCompareOp(func - 1) : VK_COMPARE_OP_LESS_OR_EQUAL;
+        depthState.depthCompareOp = func >= CMP_NEVER && func <= CMP_ALWAYS ? VkCompareOp(func - 1) : VK_COMPARE_OP_LESS_OR_EQUAL;
       }
 
       VkPipelineColorBlendAttachmentState blend = {};
@@ -1970,7 +1970,7 @@ namespace {
       VkPipelineColorBlendStateCreateInfo blendState = {VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
       blendState.attachmentCount = 1;
       blendState.pAttachments = &blend;
-      for (float& constant : blendState.blendConstants) constant = 1.0f;  // D3DRS_BLENDFACTOR's default
+      for (float& constant : blendState.blendConstants) constant = 1.0f;  // RS_BLENDFACTOR's default
 
       const VkDynamicState dynamics[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
       VkPipelineDynamicStateCreateInfo dynamic = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
@@ -2004,7 +2004,7 @@ namespace {
 
     VkSampler Sampler(std::uint32_t address) const {
       const std::uint32_t mode = address & 0xFF;
-      const UINT index = (mode == D3DTADDRESS_CLAMP ? 1 : mode == D3DTADDRESS_BORDER ? 2 : 0) + ((address & 0x100) ? 3 : 0);
+      const UINT index = (mode == ADDRESS_CLAMP ? 1 : mode == ADDRESS_BORDER ? 2 : 0) + ((address & 0x100) ? 3 : 0);
       return samplers[index];
     }
 
@@ -2074,7 +2074,7 @@ namespace {
       }
     }
 
-    void Draw(GpuResource* targetResource, D3D_PRIMITIVE_TOPOLOGY topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
+    void Draw(GpuResource* targetResource, DrawTopology topology, UINT count, const void* vertices, UINT vertexCount, UINT stride,
               const std::uint16_t* indices, std::uint32_t key, const DrawConstants& constants, GpuResource* texture0,
               GpuResource* texture1) override {
       if (lost || !recording || !count || !vertexCount || !stride) return;
@@ -2223,7 +2223,7 @@ namespace {
     bool Sprites(const SpriteQuad* quads, UINT count, std::uint32_t key, const DrawConstants& constants) override {
       if (!spritesReady || lost || !recording || (key & keyTextureTarget)) return false;
       if (!count) return true;
-      const VkPipeline pipeline = Pipeline(key, D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, 0, Kind::Sprite);
+      const VkPipeline pipeline = Pipeline(key, TOPOLOGY_TRIANGLESTRIP, 0, Kind::Sprite);
       if (!pipeline) return false;
       // Every texture gets a slot before anything is recorded.
       for (UINT i = 0; i < count; ++i) {
@@ -2282,19 +2282,19 @@ namespace {
       DrawConstants constants = {};
       constants.targetWidth = float(width);
       constants.targetHeight = float(height);
-      constants.stage[0][0] = D3DTOP_SELECTARG1;
-      constants.stage[0][1] = D3DTA_TEXTURE;
-      constants.stage[0][2] = D3DTA_DIFFUSE;
-      constants.stage[0][3] = D3DTOP_SELECTARG1;
-      constants.stage[0][4] = D3DTA_TEXTURE;
-      constants.stage[0][5] = D3DTA_DIFFUSE;
-      constants.stage[1][0] = D3DTOP_DISABLE;
-      constants.stage[1][3] = D3DTOP_DISABLE;
-      constants.address[0] = D3DTADDRESS_CLAMP | (stretched ? 0x100u : 0u);
-      constants.address[1] = D3DTADDRESS_CLAMP;
-      constants.alphaFunction = D3DCMP_ALWAYS;
+      constants.stage[0][0] = STAGEOP_SELECTARG1;
+      constants.stage[0][1] = STAGEARG_TEXTURE;
+      constants.stage[0][2] = STAGEARG_DIFFUSE;
+      constants.stage[0][3] = STAGEOP_SELECTARG1;
+      constants.stage[0][4] = STAGEARG_TEXTURE;
+      constants.stage[0][5] = STAGEARG_DIFFUSE;
+      constants.stage[1][0] = STAGEOP_DISABLE;
+      constants.stage[1][3] = STAGEOP_DISABLE;
+      constants.address[0] = ADDRESS_CLAMP | (stretched ? 0x100u : 0u);
+      constants.address[1] = ADDRESS_CLAMP;
+      constants.alphaFunction = CMP_ALWAYS;
       constants.textureFactor = 0xFFFFFFFFu;
-      Draw(nullptr, D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, 4, quad, 4, sizeof(Vertex), nullptr, std::uint32_t(D3DCULL_NONE) << keyCullShift,
+      Draw(nullptr, TOPOLOGY_TRIANGLESTRIP, 4, quad, 4, sizeof(Vertex), nullptr, std::uint32_t(CULL_NONE) << keyCullShift,
            constants, &source, nullptr);
     }
   };
