@@ -1967,6 +1967,9 @@ SystemTweaks.ShortcutsInWine.description=No Wine (Linux, macOS) o jogo pode recu
 SystemTweaks.IgnoreCheckThemida.label=Ignorar /check_themida
 SystemTweaks.IgnoreCheckThemida.description=O jogo arranca mesmo quando a sua linha de comandos contém "/check_themida", que normalmente o faz sair de imediato.
 
+# FullScreenDX7
+FullScreenDX7.description=Corrige o ecrã inteiro com DirectX 7, que podia ficar preto ou bloquear depois de Alt+Tab ou de uma mudança de mapa: o jogo cobre todo o monitor como uma janela sem margens. A imagem tem no máximo 2048 píxeis de largura e é esticada para o preencher. Não muda nada em janela nem com outra API gráfica.
+
 # LiveResolution
 LiveResolution.description=Definições > Gráficos: uma nova resolução ou ecrã inteiro ligado/desligado aplica-se de imediato, sem reiniciar o jogo nem terminar a sessão. Mudar a API gráfica ou a placa gráfica continua a reiniciar. Ligado por predefinição.
 LiveResolution.DragResize.label=Redimensionar arrastando as margens da janela

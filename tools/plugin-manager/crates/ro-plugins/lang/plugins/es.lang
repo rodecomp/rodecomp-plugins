@@ -1967,6 +1967,9 @@ SystemTweaks.ShortcutsInWine.description=En Wine (Linux, macOS) el juego puede r
 SystemTweaks.IgnoreCheckThemida.label=Ignorar /check_themida
 SystemTweaks.IgnoreCheckThemida.description=El juego se inicia aunque su línea de comandos contenga "/check_themida", que normalmente lo hace cerrarse de inmediato.
 
+# FullScreenDX7
+FullScreenDX7.description=Corrige la pantalla completa con DirectX 7, que podía quedarse en negro o congelarse tras Alt+Tab o un cambio de mapa: el juego cubre todo el monitor como una ventana sin bordes. La imagen tiene como máximo 2048 píxeles de ancho y se estira para llenarlo. No cambia nada en ventana ni con otra API gráfica.
+
 # LiveResolution
 LiveResolution.description=Ajustes > Gráficos: una nueva resolución o la pantalla completa activada/desactivada se aplica al instante, sin reiniciar el juego ni cerrar sesión. Cambiar la API gráfica o la tarjeta gráfica sigue reiniciando. Activado por defecto.
 LiveResolution.DragResize.label=Redimensionar arrastrando los bordes de la ventana

@@ -1,0 +1,9 @@
+name = "FullScreenDX7"
+category = "Window"
+version = "1.0.0"
+unload = "restart"
+description = "Fixes full screen with DirectX 7, which could turn black or freeze after Alt+Tab or a map change: the game covers the whole monitor as a window without borders. The picture is at most 2048 pixels wide and is stretched to fill it. Changes nothing in a window or with another graphics API."
+libs = ["user32.lib"]
+
+[[preview]]
+type = "runtime"
