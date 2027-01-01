@@ -11,6 +11,7 @@ mod media;
 mod model;
 mod search;
 mod sections;
+mod sound;
 #[cfg(windows)]
 mod stills;
 mod theme;
@@ -52,6 +53,7 @@ const KEY_SHOW: &str = "show";
 const KEY_SEEN: &str = "seen_clients";
 /// The language the user picked in the window (`pt-BR`, `en`…); empty while the system's language is followed.
 const KEY_LANGUAGE: &str = "language";
+const KEY_VOLUME: &str = "preview_volume";
 #[cfg(windows)]
 const KEY_PREWARM: &str = "automatic_live_preview";
 /// Preview workers kept at most, the visible ones included: a pair for each kind of scene (room, hud, login; about 300 to
@@ -282,6 +284,7 @@ pub fn run(client: Option<PathBuf>, exe: Option<PathBuf>, build: Option<PathBuf>
             #[cfg(windows)]
             { app.prewarm = text(KEY_PREWARM) != "off"; }
             app.system_language = system;
+            sound::load(&text(KEY_VOLUME));
             app.show = Show::from_key(&text(KEY_SHOW));
             app.seen = text(KEY_SEEN).lines().filter(|line| !line.is_empty()).map(str::to_owned).collect();
             app.first_open();
@@ -3362,6 +3365,7 @@ impl eframe::App for App {
         storage.set_string(KEY_CLIENT_EXE, self.exe.to_string_lossy().into_owned());
         storage.set_string(KEY_BUILD, self.build.to_string_lossy().into_owned());
         storage.set_string(KEY_SHOW, self.show.key().to_owned());
+        storage.set_string(KEY_VOLUME, sound::stored());
         storage.set_string(KEY_SEEN, self.seen.iter().cloned().collect::<Vec<_>>().join("\n"));
         storage.set_string(KEY_LANGUAGE, self.language.map_or_else(String::new, |lang| lang.code().to_owned()));
         #[cfg(windows)]

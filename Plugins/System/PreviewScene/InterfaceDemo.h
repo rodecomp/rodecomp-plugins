@@ -8,6 +8,8 @@ namespace preview {
   bool InstallInterfaceDemo(const RoHostApi* host);
   // Before each scene, also after an in-place switch: `plugin`'s demo starts from the beginning.
   void StartInterfaceDemo(const char* plugin);
+  // Windows' own message sounds have no volume here: they play or they don't.
+  void SilenceBeeps(bool on);
   void InterfaceLoginDemo(const char* plugin);
   void InterfaceDemo(CGameMode* mode, const char* plugin, unsigned elapsedMs);
 

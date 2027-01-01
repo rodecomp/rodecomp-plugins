@@ -91,6 +91,9 @@ preview.look_controls=Click to look around · Esc to release the mouse
 
 preview.prewarm=Automatic live previews
 preview.prewarm_hint=Show the selected plugin in the game client after a short delay. Turn off to use static media only.
+preview.mute=Mute previews
+preview.unmute=Unmute previews
+preview.volume=Preview volume: {percent}%
 preview.with=With the plugin
 preview.without=Without it
 preview.without_hint=The same scene in the game without this plugin

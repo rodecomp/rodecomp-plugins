@@ -1385,13 +1385,14 @@ namespace {
 
   decltype(&::MessageBeep) originalBeep;
   bool beeped;
+  bool beepsSilenced;
   UINT beepType;
   BOOL WINAPI HearBeep(UINT type) {
     if (raising) {
       beeped = true;
       beepType = type;
     }
-    return originalBeep(type);
+    return beepsSilenced ? TRUE : originalBeep(type);
   }
 
   // A warning from the game's own error dialog function: MessageBoxes decides what is left of it.
@@ -1527,6 +1528,8 @@ namespace {
     return {0, 0};
   }
 }
+
+void SilenceBeeps(bool on) { beepsSilenced = on; }
 
 bool InstallInterfaceDemo(const RoHostApi* host) {
   log = host;

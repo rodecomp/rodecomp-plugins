@@ -153,6 +153,7 @@
 ?Open@ReplayFileList@@QAEHHHH@Z 950767adbd87395f
 ?OpenSubChatWindow@UIWindowMgr@@QAEPAVUIWindow@@HHHHH@Z 8814f0fe78da9f4e
 ?Pick@CActorPickNode@@QAEPAUActorPickInfo@@Uvector2d@@@Z 0590cc0a1c8a0bdf
+?PlayWave@CSoundMgr@@QAEXPBDMMMHHMH@Z e0c92a9a201ca3c9
 ?Prepend@CConnection@@QAEXHPBX@Z 0655d0f5f896128b
 ?ProcessEnterKey@UIWindowMgr@@QAE_NXZ fa862b14c6626b01
 ?ProcessFixedKey@UIWindowMgr@@QAE_NHH@Z f01d3d4affdfbb60
@@ -221,7 +222,6 @@
 ?SendMsg@UIChangeNameWnd@@UAEHPAVUIWindow@@HHHHH@Z 2ca2f9d3d813d60f
 ?SendMsg@UINewSelectCharWnd@@UAEHPAVUIWindow@@HHHHH@Z 126a23804126289c
 ?SendNotice@UIWindowMgr@@QAEHHHHHHH@Z 9960217d52950cd5
-?Set3DVolume@CSoundMgr@@QAEXH@Z 7e23409384bbaa20
 ?Set@CActorNameCardHolder@@QAEXIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@00000I@Z 37cab465ac36df37
 ?Set@CPlayerNameDictionary@@QAEXIV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 6a5fc744e1546a1e
 ?Set@ServiceOptions@@SA_NH_N@Z 71f27b3fb395fa3a
@@ -239,17 +239,14 @@
 ?SetRecordName@ReplayFileList@@QAEPADPBD@Z 130fc0d2e0244c06
 ?SetReplay@ReplayFileList@@QAE_NPAVReplay@@@Z ac79ea8b2828eae0
 ?SetResult@CRoulletteMgr@@QAEXGEE@Z 1f09583191904520
-?SetSampleVolume@CSoundMgr@@QAEXH@Z ea99cbcba14dc546
 ?SetScreenSize@UIWindowMgr@@QAEXHH@Z cb038b10aa130c19
 ?SetSearchText@UIItemStoreFindWnd@@QAEXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 59354216224fc55f
 ?SetSize@CRenderer@@QAEXHH@Z cc5b722dfa4d0103
-?SetTargetVolume@CSoundMgr@@QAEXH@Z a04fc92e87e779eb
 ?SetTitle@UIItemStoreFindWnd@@QAEXV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z 663081ea9f0fe499
 ?SetTotal@CUIVScrollBar@@QAEXH@Z 0f6157bb6c5b4e76
 ?SetTraitStat@CSession@@QAEXHH@Z c7f853cd28c95284
 ?SetValues@UIINT64BarGraph@@QAEX_J0@Z 6c21cf9debd235ed
 ?SetVisible@CUIVScrollBar@@QAEXH@Z 1060acfc4cd67ca8
-?SetVolume@CSoundMgr@@QAEXH@Z 88d4535353cd62ca
 ?SetX@CMouse@@QAEXH@Z 697a39ed8f5071e9
 ?SetY@CMouse@@QAEXH@Z 9681b7755ce6327f
 ?ShowErrorDialog@@YAHPBDI@Z db4ea46c2caee7da
@@ -299,7 +296,7 @@ _lua_settop f4f4fbae9484195a
 _lua_tolstring f73b14ff9a8775aa
 _lua_tonumber 7e29dc9defc247d5
 _lua_type b3019664bd51d904
-# source 7c5d63ae68d409c2
+# source 08cae9649c64e33f
 @ ??$?0$$QAH$$Z$$V@?$pair@$$CBHUSubChatWndInfo@@@std@@QAE@Upiecewise_construct_t@1@V?$tuple@$$QAH@1@V?$tuple@$$V@1@@Z 9b80a98707e04c5b
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_Vector_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -409,6 +406,7 @@ _lua_type b3019664bd51d904
 @ ??$Address@P8CRenderer@@AEXHH@Z@ro@@YAPAXP8CRenderer@@AEXHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CSelectPackageItemMgr@@AE_NXZ@ro@@YAPAXP8CSelectPackageItemMgr@@AE_NXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CSession@@AEXXZ@ro@@YAPAXP8CSession@@AEXXZ@Z 93e56a5b52f24625
+@ ??$Address@P8CSoundMgr@@AEXPBDMMMHHMH@Z@ro@@YAPAXP8CSoundMgr@@AEXPBDMMMHHMH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CSoundMgr@@AE_NXZ@ro@@YAPAXP8CSoundMgr@@AE_NXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CUIRegisterMgr@@AE_NXZ@ro@@YAPAXP8CUIRegisterMgr@@AE_NXZ@Z 93e56a5b52f24625
 @ ??$Address@P8CUserHotkeyMgr@@AEXXZ@ro@@YAPAXP8CUserHotkeyMgr@@AEXXZ@Z 93e56a5b52f24625
@@ -1580,7 +1578,7 @@ _lua_type b3019664bd51d904
 @ ?InstallCompiledCache@preview@@YA_NPBURoHostApi@@@Z 8243ae76496b1d29
 @ ?InstallFpsCounter@preview@@YA_NPBURoHostApi@@PBD1@Z 1ffcb28d752282a1
 @ ?InstallGraphicsDemo@preview@@YA_NPBURoHostApi@@@Z 76ab37716a83e774
-@ ?InstallInterfaceDemo@preview@@YA_NPBURoHostApi@@@Z e65123d8b179c37a
+@ ?InstallInterfaceDemo@preview@@YA_NPBURoHostApi@@@Z 956869920877f522
 @ ?InstallLocalPlay@preview@@YA_NPBURoHostApi@@@Z bf1caf45109a2bc2
 @ ?InstallLoginDemo@preview@@YA_NPBURoHostApi@@@Z bd0995d1fcea2eab
 @ ?InstallOverlay@preview@@YA_NPBURoHostApi@@@Z 984d9fd21c38e712
@@ -1622,6 +1620,7 @@ _lua_type b3019664bd51d904
 @ ?ShowsPicture@preview@@YA_NPBD@Z 92b59c607e4bc8ea
 @ ?ShowsRequest@preview@@YA_NPBD@Z 1ee3b1026b137ff9
 @ ?ShowsSizes@preview@@YA_NPBD@Z a496e2cdb671dc00
+@ ?SilenceBeeps@preview@@YAX_N@Z ee9c7ac30a33c933
 @ ?SizesOverlay@preview@@YA_NHHHPAUOverlay@1@@Z a10d89af24822b4d
 @ ?Spawn@CEffectMgr@@QAEPAVCEffect@@HHMMMIHEH@Z e0486ed1fedf147a
 @ ?Spawn@preview@@YA_NAAVCGameMode@@IHH@Z 25ca624b97b81077
@@ -2331,7 +2330,7 @@ _lua_type b3019664bd51d904
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
 @ ?zero@?$duration@_JU?$ratio@$00$0JIJGIA@@std@@@chrono@std@@SA?AV123@XZ 6c4820731ffa6b07
 @ ?zero@?$duration_values@_J@chrono@std@@SA_JXZ 66196a8de8776433
-@ _RoPlugin_Init 50f75880cbf3e84d
+@ _RoPlugin_Init ed8a673c49e803ff
 @ ___local_stdio_printf_options a431d737766799e3
 @ __vswprintf_s_l 97d6eecb9302d0fb
 @ _cosf fcb7210a3d4b70a2
@@ -2390,6 +2389,7 @@ _lua_type b3019664bd51d904
 @ static:??$Hook@P8CRenderObject@@AEXABUSpriteQuad@@PBIHMMH@ZP8NearSprite@?A@@AEX01HMMH@Z@ro@@YA_NPBURoHostApi@@P8CRenderObject@@AEXABUSpriteQuad@@PBIHMMH@ZP8NearSprite@?A@@AEX12HMMH@ZAAP82@AEX12HMMH@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CRenderer@@AEXHH@ZP8ViewportShape@?A@@AEXHH@Z@ro@@YA_NPBURoHostApi@@P8CRenderer@@AEXHH@ZP8ViewportShape@?A@@AEXHH@ZAAP82@AEXHH@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CSession@@AEXXZP8SessionProfile@?A@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CSession@@AEXXZP8SessionProfile@?A@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
+@ static:??$Hook@P8CSoundMgr@@AEXPBDMMMHHMH@ZP8QuietGame@?A@@AEX0MMMHHMH@Z@ro@@YA_NPBURoHostApi@@P8CSoundMgr@@AEXPBDMMMHHMH@ZP8QuietGame@?A@@AEX1MMMHHMH@ZAAP82@AEX1MMMHHMH@Z1@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CSoundMgr@@AE_NXZP8SilentStart@?A@@AE_NXZ@ro@@YA_NPBURoHostApi@@P8CSoundMgr@@AE_NXZP8SilentStart@?A@@AE_NXZAAP82@AE_NXZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8CView@@AEXXZP8RaisedView@?A@preview@@AEXXZ@ro@@YA_NPBURoHostApi@@P8CView@@AEXXZP8RaisedView@?A@preview@@AEXXZAAP82@AEXXZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8PakRegistry@@AEPAXPBDPAI_N@ZP8Files@?A@@AEPAX012@Z@ro@@YA_NPBURoHostApi@@P8PakRegistry@@AEPAXPBDPAI_N@ZP8Files@?A@@AEPAX123@ZAAP82@AEPAX123@Z1@Z 3b9af102a5b8e0b1
@@ -2631,6 +2631,7 @@ _lua_type b3019664bd51d904
 @ static:?AnswerMessageBox@?A@@YGHPAUHWND__@@PBD1I@Z 6fe0fa74e4abfce1
 @ static:?Appearance@?A@@YAXAAVCGameMode@@@Z c9f32d5c27ae3598
 @ static:?ApplySwitch@?A@@YAXXZ 380e6d8f923d9277
+@ static:?ApplyVolume@?A@@YAXPAX@Z aa6de020b91e8449
 @ static:?At@?A@@YA?AUCell@1@HH@Z 1937dc88c2305626
 @ static:?Attacks@?A@@YAIAAVCGameMode@@@Z 9fd5af0c3fcb917e
 @ static:?BackToReplays@LocalLogin@?A@preview@@QAEXXZ 747818fbdb072393
@@ -2745,7 +2746,7 @@ _lua_type b3019664bd51d904
 @ static:?Guild@?A@preview@@YAXXZ da8bfd90e74ec947
 @ static:?GuildName@?A@preview@@YAXXZ f9af40168ebe6e8b
 @ static:?Hat@?A@@YAXIH_N@Z 1718dd218ddd396d
-@ static:?HearBeep@?A@preview@@YGHI@Z 58b280a3b9c86dd1
+@ static:?HearBeep@?A@preview@@YGHI@Z 3bf8b5345633a54c
 @ static:?Height@?A@@YAHXZ d1d87fef604193b4
 @ static:?Height@?A@preview@@YAHXZ d1d87fef604193b4
 @ static:?HideDefaultWindows@?A@@YAXXZ 8894f7253f255b7f
@@ -2763,7 +2764,7 @@ _lua_type b3019664bd51d904
 @ static:?InitClientDataDetour@SessionProfile@?A@@QAEXXZ b569a0f5efd54e6c
 @ static:?InitPreview@?A@@YAHPAUHINSTANCE__@@H@Z 9d0c03b54431bff9
 @ static:?InitializeDetour@LoginPreview@?A@@QAEXPBD@Z 367e1289f3a60e9b
-@ static:?InitializeDetour@SilentStart@?A@@QAE_NXZ d17f005456318f3b
+@ static:?InitializeDetour@SilentStart@?A@@QAE_NXZ e8b34d88b1f8ef75
 @ static:?InitializeDetour@WorldPreview@?A@@QAEXPBD@Z ef46f892fbf70958
 @ static:?InitializeProfiled@?A@@YA?AU?$pair@_NV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@std@@XZ fbbf17be16ac198f
 @ static:?Input@?A@preview@@YAP6A_NHIIHH@ZXZ a07fd375f7e2273f
@@ -2810,6 +2811,7 @@ _lua_type b3019664bd51d904
 @ static:?MakeWindow@?A@preview@@YAPAVUINewMakeCharWnd@@XZ b98ddb2d2547e9c1
 @ static:?MapInfo@?A@preview@@YAHPAUlua_State@@@Z 6b302d1419e18f43
 @ static:?Mark@Gap@?A@@QAEPBDXZ 855bbf22e956b1fc
+@ static:?MasterVolume@?A@@YAHXZ 8fa0461c03964fd9
 @ static:?Measure@?A@preview@@YAXPAUHWND__@@AAUtagRECT@@@Z 2c1917ac50eb8ccc
 @ static:?MeasureChase@?A@@YAXABVCPlayer@@@Z 408c77e8ca90c322
 @ static:?Message@?A@preview@@YAXPBD0HH@Z 5ae1a2abf376b409
@@ -2824,7 +2826,7 @@ _lua_type b3019664bd51d904
 @ static:?Mount@Registry@?A@@QAE_NPBD@Z 273844bb42fe0d8f
 @ static:?MountCompact@Registry@?A@@QAE_NXZ ff48abdf63b868be
 @ static:?MouseInput@?A@@YAXPAUHWND__@@IIJ_N@Z 328a29c3efdce104
-@ static:?Mute@?A@@YAX_N@Z f6457e8c73ee981a
+@ static:?Mute@?A@@YAX_N@Z ee8ea418890bbcbf
 @ static:?Name@?A@preview@@YAXPAVCGameMode@@@Z d75346a1522e5494
 @ static:?Name@?A@preview@@YAXPAVCLoginMode@@@Z be1dbcc04c7a2ca4
 @ static:?Named@?A@@YAXAAVCGameMode@@@Z e08151d63a2c79d2
@@ -2856,6 +2858,7 @@ _lua_type b3019664bd51d904
 @ static:?Place@?A@@YAXPAVUIWindow@@HH@Z 89b44adf17e4dfab
 @ static:?Place@?A@preview@@YAXPAVCGameMode@@EIFHHPBD@Z 98002fd48f68f822
 @ static:?PlayTime@?A@preview@@YAXPAVCGameMode@@@Z 9e2e42452fd35878
+@ static:?PlayWaveDetour@QuietGame@?A@@QAEXPBDMMMHHMH@Z 2e8b7aedaa717f12
 @ static:?Player@?A@@YAXAAVCGameMode@@IHHABULook@1@PBDH@Z 5774c36643dba8e7
 @ static:?Point@?A@@YAXAAVCGameMode@@I@Z 7cf6837f8997b396
 @ static:?Point@?A@@YAXHH@Z 359a67f075c427d2
@@ -2866,7 +2869,7 @@ _lua_type b3019664bd51d904
 @ static:?ProcessDetour@FixedEffect@?A@@QAE_NXZ 88aa5c49a0266b99
 @ static:?Prompt@?A@preview@@YAPAVUIEmailAddressWnd@@XZ f8dd160934b61ca3
 @ static:?Publish@?A@preview@@YAXAAVCLoginMode@@@Z 95154f0ee8e59793
-@ static:?PumpPreview@?A@@YAXXZ 773dff0a7092e999
+@ static:?PumpPreview@?A@@YAXXZ 6a3890c9de5c8e77
 @ static:?PutBack@?A@preview@@YAXXZ 86b138d2d9ef130e
 @ static:?QuickSwitch@?A@@YAIAAVCGameMode@@@Z 50319cca0e38fe85
 @ static:?QuitDetour@Manager@?A@preview@@QAEXXZ 4c33446ad9dc436f
@@ -3315,6 +3318,7 @@ _lua_type b3019664bd51d904
 @ static:__ehhandler$??__Fdrag@?A@preview@@YAXXZ 8ecd0b72006ae25f
 @ static:__ehhandler$?AddDetour@Archives@?A@@QAE_NPBD@Z ee45fed0aa6cb352
 @ static:__ehhandler$?AddItem@?A@preview@@YAAAUITEM_INFO@@AAV?$list@UITEM_INFO@@V?$allocator@UITEM_INFO@@@std@@@std@@H@Z f825259d14f3c44a
+@ static:__ehhandler$?ApplyVolume@?A@@YAXPAX@Z c3f6840e527f545c
 @ static:__ehhandler$?Barter@?A@preview@@YAXXZ ec75a953ba56da0e
 @ static:__ehhandler$?BlockedWindows@?A@preview@@YAXXZ 8a45e9b746da7cf7
 @ static:__ehhandler$?BoldText@?A@preview@@YAXPAVCGameMode@@@Z 0d8dc6cef4027758
@@ -3832,6 +3836,7 @@ _lua_type b3019664bd51d904
 @ static:__unwindfunclet$?AddItem@?A@preview@@YAAAUITEM_INFO@@AAV?$list@UITEM_INFO@@V?$allocator@UITEM_INFO@@@std@@@std@@H@Z$0 f825259d14f3c44a
 @ static:__unwindfunclet$?AddItem@?A@preview@@YAAAUITEM_INFO@@AAV?$list@UITEM_INFO@@V?$allocator@UITEM_INFO@@@std@@@std@@H@Z$1 f825259d14f3c44a
 @ static:__unwindfunclet$?AddItem@?A@preview@@YAAAUITEM_INFO@@AAV?$list@UITEM_INFO@@V?$allocator@UITEM_INFO@@@std@@@std@@H@Z$2 f825259d14f3c44a
+@ static:__unwindfunclet$?ApplyVolume@?A@@YAXPAX@Z$0 c3f6840e527f545c
 @ static:__unwindfunclet$?Barter@?A@preview@@YAXXZ$1 ec75a953ba56da0e
 @ static:__unwindfunclet$?Barter@?A@preview@@YAXXZ$2 ec75a953ba56da0e
 @ static:__unwindfunclet$?Barter@?A@preview@@YAXXZ$3 ec75a953ba56da0e

@@ -8,6 +8,7 @@ use eframe::egui;
 use ro_plugins_core::manifest::Manifest;
 use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink, Source};
 
+use super::super::sound;
 use super::theme;
 
 #[derive(Default)]
@@ -49,6 +50,7 @@ impl Audio {
             self.playing = None;
         }
         ui.horizontal_wrapped(|ui| {
+            sound::control(ui);
             for (modified, file, label) in [(false, before, t!("preview.play_original")), (true, after, t!("preview.play_modified"))] {
                 let active = self.playing.as_ref().is_some_and(|playing| playing.modified == modified);
                 if ui.add(egui::Button::new(label).selected(active)).clicked() {
@@ -65,7 +67,8 @@ impl Audio {
                 ui.ctx().request_repaint();
             }
         });
-        if self.playing.is_some() {
+        if let Some(playing) = &self.playing {
+            playing.sink.set_volume(f32::from(sound::volume()) / 100.0);
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
         if let Some(error) = &self.error {

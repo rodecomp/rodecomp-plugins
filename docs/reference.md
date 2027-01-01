@@ -273,6 +273,9 @@ one at a time, after three seconds without input while at least 4 GiB of memory 
 when less than 2 GiB are. Resting the pointer on such a plugin in the list starts its client at once. The normal game
 archive remains the default.
 
+The speaker under a preview mutes all previews, and the slider beside it sets their volume (50% at first). The manager
+remembers both. The game's own sound settings are not changed.
+
 Turning a plugin on or off keeps the clients, unless it is a renderer. The manager keeps the last picture of each
 plugin's scene in `%TEMP%\ro-plugins-preview-state\pictures` and shows it while a client starts. Only the clients for
 scenes with the game's windows load the item tables.

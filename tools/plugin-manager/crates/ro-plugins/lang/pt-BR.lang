@@ -91,6 +91,9 @@ preview.look_controls=Clique para olhar ao redor · Esc para soltar o mouse
 
 preview.prewarm=Prévias ao vivo automáticas
 preview.prewarm_hint=Mostra o plugin selecionado no cliente após uma breve pausa. Desative para ver apenas mídia estática.
+preview.mute=Silenciar as prévias
+preview.unmute=Ativar o som das prévias
+preview.volume=Volume das prévias: {percent}%
 preview.with=Com o plugin
 preview.without=Sem ele
 preview.without_hint=A mesma cena no jogo sem este plugin

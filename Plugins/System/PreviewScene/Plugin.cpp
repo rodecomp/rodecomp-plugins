@@ -218,20 +218,35 @@ namespace {
   bool InCategory(const char* name) { return std::strcmp(g_category, name) == 0; }
   using Scenario = void (*)(CGameMode*, const char*, unsigned);
   Scenario g_demo;
-  // The game's volumes while Mute holds them at 0.
-  struct Volumes { int effects, positional, music; };
   bool g_muted;
-  Volumes g_volumes;
+  int g_volume = 100;  // the manager's volume for previews, in percent
+  int MasterVolume() { return g_volume * 127 / 100; }
+  // Miles' master volume scales all it plays, what is already playing too, and the game's own volumes stay as they are.
+  void ApplyVolume(void* driver) {
+    const int volume = g_muted ? 0 : g_volume;
+    preview::SilenceBeeps(volume == 0);
+    using SetMaster = void(WINAPI*)(void*, int);
+    static const auto setMaster =
+        reinterpret_cast<SetMaster>(GetProcAddress(GetModuleHandleA("mss32.dll"), "_AIL_set_digital_master_volume@8"));
+    if (driver && setMaster) setMaster(driver, volume ? MasterVolume() : 0);
+  }
+  decltype(&CSoundMgr::PlayWave) g_playWave;
+  struct QuietGame : CSoundMgr {
+    // Miles rounds effect volume * master / 127 down, so a player's low effect volume would be silent well before the
+    // slider's end. For the call, raise it to the least that is still heard.
+    void PlayWaveDetour(const char* name, float x, float y, float z, int maximumDistance, int minimumDistance, float scale,
+                        int unused) {
+      const int own = this->sampleVolume;
+      if (own > 0 && MasterVolume() > 0) this->sampleVolume = (std::max)(own, (126 + MasterVolume()) / MasterVolume());
+      (this->*g_playWave)(name, x, y, z, maximumDistance, minimumDistance, scale, unused);
+      this->sampleVolume = own;
+    }
+  };
   // Silent while hidden, and while the other client of a before/after pair is on screen and plays the same sounds.
   void Mute(bool on) {
     if (!g_soundMgr || on == g_muted) return;
     g_muted = on;
-    if (on) g_volumes = {g_soundMgr->sampleVolume, g_soundMgr->volume3D, g_soundMgr->targetVolume};
-    const Volumes next = on ? Volumes{} : g_volumes;
-    g_soundMgr->SetSampleVolume(next.effects);
-    g_soundMgr->Set3DVolume(next.positional);
-    g_soundMgr->SetTargetVolume(next.music);
-    g_soundMgr->SetVolume(next.music);
+    ApplyVolume(g_soundMgr->driver);
   }
   decltype(&PumpApplicationMessages) g_pump;
   bool g_sceneReady;
@@ -251,7 +266,7 @@ namespace {
     DWORD words[6];
     char info[488];
   };
-  enum Command : DWORD { Hello = 1, Status, Play, Pause, Restart, Shutdown, View, Setting, Restore, Switch, Pair, Focus };
+  enum Command : DWORD { Hello = 1, Status, Play, Pause, Restart, Shutdown, View, Setting, Restore, Switch, Pair, Focus, Volume };
   // Before/after: the manager shows a second client, without the plugin, at the same place, and cuts both at a divider.
   // Pair gives each the other's window (0: alone again) and the tick both start their demo from. The one the user acts
   // on sends its input to the other as kMirror + the message, and its view as kMirrorView + the value's index.
@@ -588,7 +603,7 @@ namespace {
     if (count == sizeof(request) && request[2] == Switch && !g_sceneReady) return;
     if (!ReadFile(g_input, request, sizeof(request), &count, nullptr) || count != sizeof(request) ||
         request[0] != kProtocol || request[1] != g_sequence + 1 ||
-        (request[2] != View && request[2] != Setting && request[2] != Pair && request[2] != Focus &&
+        (request[2] != View && request[2] != Setting && request[2] != Pair && request[2] != Focus && request[2] != Volume &&
          (request[3] || request[4] || request[5])) ||
         (!g_connected && request[2] != Hello)) {
       g_host->Log("%s: invalid control message", kName);
@@ -651,6 +666,12 @@ namespace {
       if (g_sceneReady && std::exchange(g_skipView, false) && !reset) {}
       else if (!g_sceneReady || !g_setView || !g_setView(request[3], request[4], request[5] & 0x3fffffff, (request[5] >> 31) != 0)) error = 1;
       else g_hud = (request[5] >> 31) != 0;
+    } else if (command == Volume) {
+      if (request[3] > 100) error = 1;
+      else {
+        g_volume = static_cast<int>(request[3]);
+        if (g_soundMgr) ApplyVolume(g_soundMgr->driver);
+      }
     } else if (command == Shutdown) {
       ReleaseInput();
       g_modalImmediate = 1;
@@ -683,7 +704,7 @@ namespace {
       error = 1;
     }
     const DWORD flags = (g_sceneReady && g_scenePumps == 2 ? 1u : 0u) | (g_recording[0] ? 2u : 0u) | (g_setView ? 8u : 0u) |
-                        (g_setting || g_graphicsSetting ? 16u : 0u) | (g_setting ? 64u : 0u) |
+                        (g_setting || g_graphicsSetting ? 16u : 0u) | (g_setting ? 64u : 0u) | 128u /* takes Volume */ |
                         (static_cast<DWORD>(g_activeBackend) << 8) |
                         (g_recording[0] && g_sceneReady && Replay::Instance().header.duration > 0 &&
                          Replay::Instance().elapsed >= Replay::Instance().header.duration ? 32u : 0u) |
@@ -1310,7 +1331,10 @@ namespace {
   bool (CSoundMgr::*g_openSound)();
   struct SilentStart : CSoundMgr {
     bool InitializeDetour() {
-      if ((this->*g_openSound)()) return true;
+      if ((this->*g_openSound)()) {
+        ApplyVolume(this->driver);
+        return true;
+      }
       g_host->Log("%s: no audio output, the preview runs without sound", kName);
       g_soundConfiguration.mode = SOUND_MODE_DISABLED;
       return (this->*g_openSound)();
@@ -1375,6 +1399,9 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   if (GetEnvironmentVariableA("RO_PREVIEW_PROVIDER", g_provider, sizeof(g_provider)) >= sizeof(g_provider) ||
       GetEnvironmentVariableA("RO_PREVIEW_CATEGORY", g_category, sizeof(g_category)) >= sizeof(g_category)) return false;
   g_demo = SelectDemo();
+  char volume[4];
+  const DWORD digits = GetEnvironmentVariableA("RO_PREVIEW_VOLUME", volume, sizeof(volume));
+  if (digits && digits < sizeof(volume)) g_volume = std::clamp(std::atoi(volume), 0, 100);
   g_input = GetStdHandle(STD_INPUT_HANDLE);
   g_output = GetStdHandle(STD_OUTPUT_HANDLE);
   // Install the window replacement first, so a failed subsequent hook cannot start a standalone client.
@@ -1384,6 +1411,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
             ro::HookSystem(host, "kernel32.dll", "CreateMutexA", &CreateInstanceMutex, g_createMutex, kName) &&
             ro::HookSystem(host, "user32.dll", "MessageBoxA", &AnswerMessageBox, g_messageBox, kName) &&
             ro::Hook(host, &CSoundMgr::Initialize, &SilentStart::InitializeDetour, g_openSound, kName) &&
+            ro::Hook(host, &CSoundMgr::PlayWave, &QuietGame::PlayWaveDetour, g_playWave, kName) &&
             preview::InstallOverlay(host) &&
             (length || !*g_provider || preview::InstallLoginDemo(host)) &&
             ro::HookNamed(host, "??0CLoginMode@@QAE@XZ", &SceneStart::ConstructDetour, g_loginConstructor, kName) &&

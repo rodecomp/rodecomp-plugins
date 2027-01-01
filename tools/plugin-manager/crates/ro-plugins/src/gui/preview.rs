@@ -41,7 +41,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-use super::theme;
+use super::{sound, theme};
 use egui_phosphor::regular as icon;
 use egui::{RichText, Vec2, Layout, Align, Margin};
 use ro_plugins_core::{manifest, resolve};
@@ -328,7 +328,7 @@ impl Preview {
             };
         }
         let Some(session) = self.session.as_mut() else { return false };
-        if session.embedded && session.control.pending.is_none() {
+        if session.embedded && session.control.pending.is_none() && !session.control.volume_changed() {
             return matches!(session.child.try_wait(), Ok(None));
         }
         match session.update(session.bounds, false) {
@@ -1062,6 +1062,8 @@ impl Preview {
         if info { self.info_line(ui); }
         ui.spacing_mut().interact_size.y = 34.0;
         ui.horizontal_wrapped(|ui| {
+            // First, so that it stays in place whatever the scene shows after it. An older PreviewScene has no volume.
+            if self.session.as_ref().is_none_or(|s| !s.embedded || s.control.flags & Control::TAKES_VOLUME != 0) { sound::control(ui); }
             self.comparison_switch(ui);
             if let Some(session) = self.session.as_mut().filter(|s| s.control.flags & 9 == 9) {
                 if self.provider.as_deref().is_some_and(owns_camera) && ui.button(t!("preview.reset")).clicked() {
@@ -1664,6 +1666,7 @@ struct Control {
     queued: u32,
     camera: Camera,
     sent_camera: Option<Camera>,
+    sent_volume: Option<u8>,
     /// Reset view: the camera applies even where it equals the last one sent, since the user can have dragged it.
     reset_view: bool,
     changes: BTreeMap<String, i32>,
@@ -1677,6 +1680,8 @@ struct Control {
 impl Control {
     const VERSION: u32 = 0x52500003;
     const REPLY: usize = 512;
+    /// In `flags`: the worker knows command 13.
+    const TAKES_VOLUME: u32 = 128;
 
     fn send(&mut self, child: &mut Child, command: u32) -> io::Result<()> {
         self.seq = self.seq.wrapping_add(1);
@@ -1693,6 +1698,11 @@ impl Control {
             let (key, tick) = self.focus.take().unwrap();
             bytes[24..24 + key.len()].copy_from_slice(key.as_bytes());
             words[4] = tick;
+        }
+        if command == 13 {
+            let volume = sound::volume();
+            words[3] = volume.into();
+            self.sent_volume = Some(volume);
         }
         if command == 7 {
             let view = self.camera;
@@ -1721,9 +1731,13 @@ impl Control {
         self.flags & 9 == 9 && (self.reset_view || self.sent_camera != Some(self.camera))
     }
 
+    fn volume_changed(&self) -> bool {
+        self.flags & Self::TAKES_VOLUME != 0 && self.sent_volume != Some(sound::volume())
+    }
+
     /// Whether something waits to be sent.
     fn waiting(&self) -> bool {
-        self.queued != 0 || self.camera_changed() || !self.changes.is_empty() || self.pair.is_some() || self.focus.is_some()
+        self.queued != 0 || self.volume_changed() || self.camera_changed() || !self.changes.is_empty() || self.pair.is_some() || self.focus.is_some()
     }
 
     fn poll(&mut self, child: &mut Child) -> io::Result<()> {
@@ -1731,7 +1745,7 @@ impl Control {
             self.receive(child)?;
             if self.pending.is_some() || !self.waiting() { return Ok(()); }
         }
-        let next = if self.seq == 0 { 1 } else if self.flags & 1 == 0 { 2 } else if self.queued != 0 { std::mem::take(&mut self.queued) }
+        let next = if self.seq == 0 { 1 } else if self.volume_changed() { 13 } else if self.flags & 1 == 0 { 2 } else if self.queued != 0 { std::mem::take(&mut self.queued) }
             else if self.camera_changed() { 7 } else if self.pair.is_some() { 11 } else if self.focus.is_some() { 12 }
             else if !self.changes.is_empty() { 8 } else { 2 };
         self.send(child, next)
@@ -1828,6 +1842,7 @@ impl Order {
             .env("RO_PREVIEW_PARENT", parent.to_string())
             .env("RO_PREVIEW_PID", std::process::id().to_string())
             .env("RO_PREVIEW_STATE", state.path())
+            .env("RO_PREVIEW_VOLUME", sound::volume().to_string())
             .env("RO_PLUGINS_ONLY", &only)
             .env_remove("RO_PLUGINS_ON")
             .env_remove("RO_PLUGINS_OFF")
