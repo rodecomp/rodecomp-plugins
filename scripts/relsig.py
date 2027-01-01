@@ -255,10 +255,11 @@ def own_relsigs(objects) -> dict:
 
 
 def source_hash(files) -> str:
-    """SHA-1 over the names and contents of `files` (a plugin's own sources, the SDK, its dependencies' headers)."""
+    """SHA-1 over the names and contents of `files` (a plugin's own sources, the SDK, its dependencies' headers).
+    CRLF counts as LF: a checkout's line endings are not a source change."""
     digest = hashlib.sha1()
     for path in sorted(Path(f) for f in files):
-        digest.update(path.name.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+        digest.update(path.name.encode("utf-8") + b"\0" + path.read_bytes().replace(b"\r\n", b"\n") + b"\0")
     return digest.hexdigest()[:16]
 
 

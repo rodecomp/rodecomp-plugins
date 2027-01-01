@@ -11,7 +11,7 @@
 ?IsPlayerJob@CSession@@QBEHH@Z f7e52f155a2f7136
 ?ScreenScaleX@CRenderer@@QBEMXZ be4ae968fb69777b
 ?SetRenderInfo@CGameActor@@UAEXPBMMM@Z 73c34f707322fcfa
-# source c4760bd9c1c585c9
+# source c89c0a85d98abe9f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@U?$_List_node@PAUActorPickInfo@@PAX@std@@@std@@V?$_List_val@U?$_List_simple_types@PAUActorPickInfo@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z bc64e68c235b440f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@V?$unique_ptr@$$BY0A@UActorPickInfo@@U?$default_delete@$$BY0A@UActorPickInfo@@@std@@@std@@@std@@V?$_Vector_val@U?$_Simple_types@V?$unique_ptr@$$BY0A@UActorPickInfo@@U?$default_delete@$$BY0A@UActorPickInfo@@@std@@@std@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759

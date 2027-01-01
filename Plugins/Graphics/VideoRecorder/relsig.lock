@@ -6,7 +6,7 @@
 ?Present@DeviceOwnerDX9@@QAEJE@Z c73457dfbbdffe24
 ?ShutdownManagers@@YAXXZ 10b787a4b2b68abe
 ?TakeScreenshot@CMode@@QAEXXZ 2f2d465c70652555
-# source a849f7a7fca64465
+# source 0d901004950c7d31
 @ ??$?0$$TH$0A@@?$pair@PAIH@std@@QAE@$$QA$$T$$QAH@Z be5f43db2daf3062
 @ ??$?0$$V@?$_Compressed_pair@U?$default_delete@VAudio@recorder@@@std@@PAVAudio@recorder@@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 6c36e2d8d3aa11d5
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c

@@ -110,7 +110,7 @@ Plugins ship with the exe they were built against, so the check is at build time
 `Plugins/<Category>/<Name>/relsig.lock`, written by `build.py` and never edited by hand: a header with the
 `relsig-id` (compiler and flags), then `<decorated name> <relsig>` for every exe function the plugin uses (the exe
 symbols it links against, its `ro::HookVirtual` targets, plus the decorated names it passes as string literals to `ro::HookNamed`, `Resolve` or
-`GetProcAddress`), then `# source <hash>` (the plugin's sources and headers, the SDK's and its dependencies' headers)
+`GetProcAddress`), then `# source <hash>` (the plugin's sources and headers, the SDK's and its dependencies' headers; line endings don't count)
 and `@ <symbol> <relsig>` for every function the plugin compiles. A relsig (`scripts/relsig.py`) is the function's
 machine code with relocated fields zeroed plus what each call/reference points at: comments and renamed locals don't
 change it, logic, callees, strings and constants do.

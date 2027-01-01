@@ -5,7 +5,7 @@
 ?ProcessFixedKey@UIWindowMgr@@QAE_NHH@Z f01d3d4affdfbb60
 ?StartSpin@CRoulletteMgr@@QAEXHHHH@Z d2e47e5e05953f42
 ?UpdateButtons@UIRoulletteWnd@@QAEXXZ a1a9d864563f05f8
-# source 255cf292e9e20530
+# source d70f344350808662
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CRoulletteMgr@@AEXHHHH@Z@ro@@YAPAXP8CRoulletteMgr@@AEXHHHH@Z@Z 93e56a5b52f24625
 @ ??$Address@P8UIRoulletteWnd@@AEXXZ@ro@@YAPAXP8UIRoulletteWnd@@AEXXZ@Z 93e56a5b52f24625

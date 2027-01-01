@@ -12,7 +12,7 @@
 ?RhwToDepth@@YAMM@Z 072935b8aff29e88
 ?SpriteScaleFromRhw@CRenderer@@QBEMM@Z 9022ab13d91e79e0
 ?Submit@CRenderer@@QAEXPAURenderCommand@@H@Z c83869d3d8deb365
-# source 9d55bbfbb5b8b02c
+# source c2277e4d316b0a6a
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z 8cf41c6f39883a07
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__5@@CAHAAVCGameMode@@@Z 12fa9d4fd4e1e3e7
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__6@@CAXAAVCGameMode@@H@Z ff4ae2ea919c5201
