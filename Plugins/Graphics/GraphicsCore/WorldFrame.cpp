@@ -23,6 +23,8 @@ namespace enhanced {
     bool g_inWorld;
     void (*g_weather)(const CView&);
     HMODULE g_weatherOwner, g_shadowsOwner;
+    LocalLight g_lights[64];
+    unsigned g_lightCount;
     void (CWorld::*g_exit)();
     struct Cleanup {
       void (*forget)();
@@ -33,6 +35,7 @@ namespace enhanced {
     struct WorldHook : CWorld {
       void OnExitFrameDetour() {
         if (g_shadows.forget) g_shadows.forget();
+        g_lightCount = 0;
         ForgetWindows();
         for (int i = 0; i < g_cleanupCount; ++i) g_cleanup[i].forget();
         (this->*g_exit)();
@@ -86,6 +89,7 @@ namespace enhanced {
         else g_frame.gray = 0.0f;
         const bool effects = g_inWorld && RenderLayer_Active();
         if (!replay) {
+          g_lightCount = 0;
           if (effects && g_shadows.begin) g_shadows.begin();
           (this->*g_render)();
           if (RenderLayer_CapturingWorld()) {
@@ -128,6 +132,23 @@ namespace enhanced {
 
   bool GraphicsCore_InWorldRender() {
     return g_inWorld;
+  }
+
+  void GraphicsCore_AddLocalLight(const LocalLight& light) {
+    if (!g_inWorld || !(light.radius > 0.0f) || !(light.strength > 0.0f)) return;
+    for (unsigned i = 0; i < g_lightCount; ++i) {
+      LocalLight& old = g_lights[i];
+      const float dx = old.x - light.x, dy = old.y - light.y, dz = old.z - light.z;
+      if (dx * dx + dy * dy + dz * dz >= 9.0f) continue;
+      if (light.radius * light.strength > old.radius * old.strength) old = light;
+      return;
+    }
+    if (g_lightCount < _countof(g_lights)) g_lights[g_lightCount++] = light;
+  }
+
+  unsigned GraphicsCore_LocalLights(const LocalLight** lights) {
+    *lights = g_lights;
+    return g_lightCount;
   }
 
   ShadowCallbacks g_shadows;

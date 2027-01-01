@@ -44,7 +44,9 @@ namespace lighting {
 
     void Illuminate(int type, float x, float y, float z, float opacity) {
       const Glow glow = SpellGlow(type);
-      if (glow.radius) AddLight(x, y - 4.f, z, glow.radius, glow.red * opacity, glow.green * opacity, glow.blue * opacity);
+      if (!glow.radius) return;
+      AddLight(x, y - 4.f, z, glow.radius, glow.red * opacity, glow.green * opacity, glow.blue * opacity);
+      enhanced::GraphicsCore_AddLocalLight({x, y - 4.f, z, glow.radius, opacity});
     }
   }
 

@@ -16,7 +16,7 @@
 ?Render3DParticle@CEffectPrim@@QAEXAAUmatrix@@@Z 92c5168bff1a3d37
 ?ScaleByMaster@CEffectPrim@@QBEXAAM@Z ebb44766da0b9832
 ?SpriteScaleFromRhw@CRenderer@@QBEMM@Z 9022ab13d91e79e0
-# source 6766b6a019d7b160
+# source 79db0a5fef099fb2
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAHAAVCGameMode@@@Z 6510bd9579a24252
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAXAAVCGameMode@@H@Z 8cc806f6a0e68ae3
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__4@@CAHAAVCGameMode@@@Z 256eaa733e5813a2
@@ -1213,7 +1213,7 @@
 @ _GameControl_GetPanelV1 d681b6300b8ae674
 @ _GameControl_PageV1 0b8d49c6a9ea8e5a
 @ _PreviewSettingV1 0a4aa6ba85750af2
-@ _RoPlugin_Init 53d922d217f93bbf
+@ _RoPlugin_Init 03c0db01d27fdfef
 @ _RoPlugin_Shutdown efb4ca05d6769184
 @ _TorchFire_Flames 844e2fc88221957d
 @ ___local_stdio_printf_options a431d737766799e3
@@ -1494,17 +1494,17 @@
 @ static:?Noise@?A@torchfire@@YAMNI@Z f476b7cd2776af5a
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Now@?A@torchfire@@YANXZ 8e840243bb7c256d
-@ static:?Prepare@?A@torchfire@@YA_NABURenderLayerFrame@@@Z 49eae2045245b953
+@ static:?Prepare@?A@torchfire@@YA_NABURenderLayerFrame@@@Z 0cabc1899b5aae9f
 @ static:?Publish@?A@torchfire@@YAXPAX@Z 76c9310fca89d18a
 @ static:?Publish@?A@torchfire@@YAXV?$vector@MV?$allocator@M@std@@@std@@@Z 08c244d3ad062f3b
 @ static:?Quad@?A@torchfire@@YAXAAV?$vector@ULightVertex@?A@torchfire@@V?$allocator@ULightVertex@?A@torchfire@@@std@@@std@@ULightVertex@12@MMMM@Z aec3bb774062dc91
 @ static:?Release@?A@torchfire@@YAXPAUdevice@api@reshade@@PAX@Z b9c5d9437f091ffb
 @ static:?ReleaseSized@?A@torchfire@@YAXPAUdevice@api@reshade@@@Z c1f899a7c14b8522
-@ static:?RenderSegmentSprites2Detour@PrimHook@?A@torchfire@@QAEXAAUmatrix@@@Z e31eb8b6fa227c81
+@ static:?RenderSegmentSprites2Detour@PrimHook@?A@torchfire@@QAEXAAUmatrix@@@Z e53ab283827dd6c9
 @ static:?ReplayTorches@?A@torchfire@@YAXXZ d5de5fba15aa32c1
 @ static:?Stage@?A@torchfire@@YAXABURenderLayerFrame@@W4RenderLayerStage@@PAX@Z 1828a4602bd9be78
 @ static:?Take@?A@torchfire@@YA_NABUFlame@2@I@Z fd6c7353c9126e08
-@ static:?UploadBook@?A@torchfire@@YA_NABURenderLayerFrame@@HW4format@api@reshade@@IIII@Z 5f5c2269364b8a86
+@ static:?UploadBook@?A@torchfire@@YA_NABURenderLayerFrame@@HW4format@api@reshade@@IIII@Z 5aa1b9c0c9c4cd30
 @ static:?World@?A@torchfire@@YAXABURenderLayerFrame@@PAX@Z 269eb028692ab425
 @ static:?_Alloc_sentinel_and_proxy@?$list@U?$pair@$$CBIUHolder@?A@torchfire@@@std@@V?$allocator@U?$pair@$$CBIUHolder@?A@torchfire@@@std@@@2@@std@@AAEXXZ ec375800f1b3d274
 @ static:?_Allocate@?$_Alloc_construct_ptr@V?$allocator@U?$_List_node@U?$pair@$$CBIUHolder@?A@torchfire@@@std@@PAX@std@@@std@@@std@@QAEXXZ 5f0a44d3ca73ebe3

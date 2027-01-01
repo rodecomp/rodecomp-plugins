@@ -1,6 +1,6 @@
 name = "RealTimeShadows"
 category = "Graphics"
-version = "3.7.7"
+version = "3.8.0"
 unload = "live"
 description = "Replaces the game's shadows with soft shadows from terrain, buildings, trees and characters, on renderers that support graphics effects. Uses the map's light or follows the sun and moon with DayNightCycle. On by default when enabled."
 
@@ -15,7 +15,7 @@ scene = "village"
 example = { Shadows = 0.8 }
 
 [dependencies]
-GraphicsCore = "^1.11.0"
+GraphicsCore = "^1.13.0"
 RenderLayer = "^0.8.12"
 OptimizeSwitch = "^2.0.0"
 
@@ -27,6 +27,15 @@ type = "float"
 label = "Shadows"
 description = "The ground (hills and cliffs), buildings, trees, characters and monsters cast real shadows from the map's sun onto the ground, the buildings and the characters: sharp where they touch the ground, softer further away. They replace the game's own shadows: the round one under characters, and those painted on the ground (from the next map loaded). With the game's Shadow Display setting off, no shadows are drawn at all, not even the game's round ones. The value is how dark the shadows are; 0 keeps the game's own shadows."
 default = 0.75
+min = 0.0
+max = 1.0
+step = 0.05
+
+[settings.LightShadows]
+type = "float"
+label = "Shadows from torches and spells"
+description = "Characters and monsters near a torch or a bright spell also cast a shadow away from it, which turns as they walk past. The value is how dark it is; 0 leaves only the sun's shadows. Needs TorchFire for torches and DynamicLights for spells. On by default."
+default = 0.7
 min = 0.0
 max = 1.0
 step = 0.05

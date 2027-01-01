@@ -359,7 +359,10 @@ technique Fire {
       if (!data || SizeofResource(module, data) != pitch * rows) return false;
       const void* pixels = LockResource(LoadResource(module, data));
       if (!pixels) return false;
-      const resource_desc desc(width, height, 1, 1, fmt, 1, memory_heap::default_, resource_usage::copy_dest | resource_usage::shader_resource);
+      // On Direct3D 9 copy_dest makes a render target, which a compressed texture cannot be; the upload needs none.
+      const auto usage = frame.device->get_api() == device_api::d3d9 ? resource_usage::shader_resource
+                                                                      : resource_usage::copy_dest | resource_usage::shader_resource;
+      const resource_desc desc(width, height, 1, 1, fmt, 1, memory_heap::default_, usage);
       auto& s = g_state;
       return frame.device->create_resource(desc, nullptr, resource_usage::shader_resource, &s.books[index]) &&
              frame.device->create_resource_view(s.books[index], resource_usage::shader_resource, resource_view_desc(fmt), &s.bookViews[index]) &&

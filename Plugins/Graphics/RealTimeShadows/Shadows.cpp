@@ -30,6 +30,7 @@
 #include "../../System/GameControl/GameControlApi.h"
 
 #include "ModelTriangles.h"
+#include "LocalShadows.h"
 #include "ShadowEffect.h"
 #include "../SmoothTerrain/SmoothTerrainApi.h"
 
@@ -85,6 +86,7 @@ namespace enhanced {
     struct FrameInputs {
       ShadowCasters casters;
       ShadowView view{};
+      LocalShadows local;
       bool ready = false;
     };
 
@@ -370,6 +372,143 @@ namespace enhanced {
       }
     }
 
+    // The cards near a torch or a spell, turned to that light (LocalShadows.h).
+    void BuildLocalShadows(const C3dGround15& ground, const RendererViewport& viewport) {
+      constexpr std::size_t kMaxCards = 768;  // card and light pairs: a crowd around a fire keeps its frame rate
+      const Building& s = g_building;
+      const ShadowView& view = s.frame.view;
+      LocalShadows& out = g_building.frame.local;
+      out.vertices.clear();
+      out.batches.clear();
+      const LocalLight* lights;
+      const unsigned count = g_localOpacity > 0.0f ? GraphicsCore_LocalLights(&lights) : 0;
+      const float scaleX = view.numerator * view.scaleX, scaleY = view.numerator * view.scaleY;
+      if (!count || s.cards.empty() || !viewport.width || !viewport.height || std::fabs(scaleX) < 1e-6f || std::fabs(scaleY) < 1e-6f) return;
+      const float width = static_cast<float>(viewport.width), height = static_cast<float>(viewport.height);
+      const float* m = view.view;
+      const auto turn = [m](float x, float y, float z, float* v) {
+        for (int i = 0; i < 3; ++i) v[i] = m[i] * x + m[i + 3] * y + m[i + 6] * z;
+      };
+      const auto place = [&](float x, float y, float z, float* v) {
+        turn(x, y, z, v);
+        for (int i = 0; i < 3; ++i) v[i] += m[i + 9];
+      };
+      const bool usable = GroundUsable(ground);
+      const Terrain terrain;
+      const float riseSign = m[4] < 0.0f ? -1.0f : 1.0f;
+      struct NearLight {
+        const LocalLight* light;
+        float weight;
+      } nearest[3];
+      unsigned nearCount = 0;
+      const float* last = nullptr;
+      float foot[3] = {}, screenX = 0.0f, screenY = 0.0f, unitX = 0.0f, unitY = 0.0f;
+      for (const Card& card : s.cards) {
+        const float* p = card.pivot;
+        // An actor's layers follow each other and share its point.
+        if (!last || !std::equal(p, p + 3, last)) {
+          last = p;
+          nearCount = 0;
+          // Its strongest lights, and how much of the light there each one is: a second torch fills the first's shadow.
+          float total = 0.08f;
+          for (unsigned i = 0; i < count; ++i) {
+            const LocalLight& light = lights[i];
+            const float dx = light.x - p[0], dy = light.y - p[1], dz = light.z - p[2];
+            const float level = dx * dx + dz * dz, share = (level + dy * dy) / (light.radius * light.radius);
+            if (share >= 1.0f) continue;
+            const float amount = light.strength * (1.0f - share) * (1.0f - share) / (1.0f + 5.0f * share);
+            total += amount;
+            // Right above or under the actor the card has no side to turn to the light.
+            NearLight entry{&light, amount * std::clamp((level - 4.0f) / 12.0f, 0.0f, 1.0f)};
+            for (unsigned k = 0; k < nearCount; ++k) {
+              if (entry.weight > nearest[k].weight) std::swap(entry, nearest[k]);
+            }
+            if (nearCount < std::size(nearest)) nearest[nearCount++] = entry;
+          }
+          for (unsigned k = 0; k < nearCount; ++k) nearest[k].weight /= total;
+          if (nearCount) {
+            float at[3];
+            place(p[0], p[1], p[2], at);
+            if (at[2] <= 0.0f) {
+              nearCount = 0;
+              continue;
+            }
+            unitX = scaleX / at[2], unitY = scaleY / at[2];
+            screenX = at[0] * unitX + view.centerX;
+            screenY = at[1] * unitY + view.centerY;
+            foot[0] = p[0], foot[2] = p[2];
+            foot[1] = std::min(p[1], usable ? GroundHeight(ground, terrain, p[0], p[2], p[1]) : p[1]);
+          }
+        }
+        for (unsigned k = 0; k < nearCount; ++k) {
+          if (nearest[k].weight < 0.04f) continue;
+          if (out.vertices.size() >= kMaxCards * 6) return;
+          const LocalLight& light = *nearest[k].light;
+          const float dx = light.x - p[0], dz = light.z - p[2], length = std::sqrt(dx * dx + dz * dz);
+          // The winding of the sun's cards (BuildCards).
+          const float acrossX = dz / length, acrossZ = -dx / length;
+          LocalShadowVertex v{};
+          place(light.x, light.y, light.z, v.light);
+          v.radius = light.radius;
+          place(foot[0], foot[1], foot[2], v.foot);
+          v.weight = nearest[k].weight;
+          turn(acrossX, 0.0f, acrossZ, v.across);
+          turn(0.0f, -1.0f, 0.0f, v.up);
+          float q[3][2];
+          for (int i = 0; i < 3; ++i) {
+            q[i][0] = (card.corner[i].x - screenX) / unitX;
+            q[i][1] = -(card.corner[i].y - screenY) / unitY * riseSign;
+          }
+          // The card's texture as an affine function of the place on it, from three corners.
+          const float ax = q[1][0] - q[0][0], ay = q[1][1] - q[0][1], bx = q[2][0] - q[0][0], by = q[2][1] - q[0][1];
+          const float area = ax * by - ay * bx;
+          if (std::fabs(area) < 1e-4f) continue;
+          const auto& c = card.corner;
+          const float u1 = c[1].u - c[0].u, u2 = c[2].u - c[0].u, v1 = c[1].v - c[0].v, v2 = c[2].v - c[0].v;
+          v.scale[0] = (u1 * by - u2 * ay) / area, v.scale[1] = (u2 * ax - u1 * bx) / area;
+          v.scale[2] = (v1 * by - v2 * ay) / area, v.scale[3] = (v2 * ax - v1 * bx) / area;
+          v.offsetU = c[0].u - v.scale[0] * q[0][0] - v.scale[1] * q[0][1];
+          v.offsetV = c[0].v - v.scale[2] * q[0][0] - v.scale[3] * q[0][1];
+          v.bounds[0] = std::min({c[0].u, c[1].u, c[2].u, c[3].u}), v.bounds[1] = std::min({c[0].v, c[1].v, c[2].v, c[3].v});
+          v.bounds[2] = std::max({c[0].u, c[1].u, c[2].u, c[3].u}), v.bounds[3] = std::max({c[0].v, c[1].v, c[2].v, c[3].v});
+          // Where it can fall: the card, and its corners carried away from the light as carried as the light reaches.
+          float left = 1.0f, top = 1.0f, right = 0.0f, bottom = 0.0f;
+          for (int i = 0; i < 4; ++i) {
+            const float lateral = (c[i].x - screenX) / unitX, rise = (c[i].y - screenY) / unitY * riseSign;
+            const float wide = lateral + (lateral < 0.0f ? -1.5f : 1.5f);
+            const float from[3] = {foot[0] + acrossX * wide, foot[1] + rise + (rise < -1.0f ? -1.5f : 0.5f), foot[2] + acrossZ * wide};
+            const float away[3] = {from[0] - light.x, from[1] - light.y, from[2] - light.z};
+            const float carried = light.radius / std::max(1.0f, std::sqrt(away[0] * away[0] + away[1] * away[1] + away[2] * away[2]));
+            for (const float reach : {1.0f, std::max(1.0f, carried)}) {
+              float at[3];
+              place(light.x + away[0] * reach, light.y + away[1] * reach, light.z + away[2] * reach, at);
+              const float depth = std::max(at[2], view.offset);
+              const float x = (at[0] / depth * scaleX + view.centerX + 0.5f) / width, y = (at[1] / depth * scaleY + view.centerY + 0.5f) / height;
+              left = std::min(left, x), right = std::max(right, x);
+              top = std::min(top, y), bottom = std::max(bottom, y);
+            }
+          }
+          left = std::max(left, 0.0f), top = std::max(top, 0.0f), right = std::min(right, 1.0f), bottom = std::min(bottom, 1.0f);
+          if (left >= right || top >= bottom) continue;
+          if (out.batches.empty() || out.batches.back().texture != card.texture)
+            out.batches.push_back({card.texture, static_cast<unsigned>(out.vertices.size()), 0});
+          out.batches.back().count += 6;
+          const float corners[6][2] = {{left, top}, {right, top}, {left, bottom}, {left, bottom}, {right, top}, {right, bottom}};
+          for (const auto& corner : corners) {
+            v.u = corner[0], v.v = corner[1];
+            out.vertices.push_back(v);
+          }
+        }
+      }
+      const float screen[4] = {1.0f / width, 1.0f / height, width, height};
+      const float ray[4] = {1.0f / scaleX, -view.centerX / scaleX, 1.0f / scaleY, -view.centerY / scaleY};
+      // By day the sun outshines a fire: its shadows are fainter.
+      const float decode[4] = {view.offset, 1.0067114f * view.numerator, g_localOpacity * (0.7f + 0.3f * GraphicsCore_SkyNight()), 0.0f};
+      std::copy_n(screen, 4, out.screen);
+      std::copy_n(ray, 4, out.ray);
+      std::copy_n(decode, 4, out.decode);
+    }
+
     template <class T>
     bool SameBytes(const std::vector<T>& a, const std::vector<T>& b) {
       return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(T)) == 0);
@@ -467,6 +606,7 @@ namespace enhanced {
       // Swap with the retired slot to reuse its sprite storage for the next frame.
 
       std::swap(out.inputs.casters, s.frame.casters);
+      std::swap(out.inputs.local, s.frame.local);
       out.inputs.view = s.frame.view;
       if (out.fixed != s.fixed) out.fixed = s.fixed;
       out.fixedBatches = s.fixedBatches;
@@ -499,8 +639,19 @@ namespace enhanced {
       }
     }
 
+    bool NeedsLocalShadows(unsigned published, unsigned stage) {
+      const FrameInputs& inputs = g_published[published & 1].inputs;
+      return stage == RenderLayerStage_Opaque && inputs.ready && !inputs.local.batches.empty();
+    }
+
+    // Its own callback, after Stage's: it also runs on a frame whose opaque picture Stage's restore put back.
+    void LocalStage(const RenderLayerFrame& frame, RenderLayerStage stage, void*) {
+      if (NeedsLocalShadows(frame.publishedIndex, stage)) DrawLocalShadows(frame, g_published[frame.publishedIndex & 1].inputs.local);
+    }
+
     void Release(reshade::api::device* device, void*) {
       ReleaseShadowEffect(device);
+      ReleaseLocalShadows(device);
       g_drawnIndex.reset();
       g_unavailable.store(false, std::memory_order_relaxed);
     }
@@ -521,6 +672,8 @@ namespace enhanced {
     s.casters.movingBatches.clear();
     s.casters.receivers.clear();
     s.casters.receiverBatches.clear();
+    s.local.vertices.clear();
+    s.local.batches.clear();
     s.ready = false;
     g_building.gathering = ServiceOptions::Get(TT_LIGHTMAP_ON_OFF);
     g_building.unavailable = g_unavailable.load(std::memory_order_relaxed);
@@ -736,6 +889,7 @@ namespace enhanced {
     const bool optimized = OptimizeSwitch_Enabled();
     BuildCards(ground, s.frame.casters, optimized);
     if (g_verify && optimized) VerifyCards(ground);
+    BuildLocalShadows(ground, viewport);
     s.frame.ready = true;
     RenderLayer_RequestDepth();
   }
@@ -756,7 +910,9 @@ namespace enhanced {
 
   bool InstallShadows(const RoHostApi* host) {
     PrepareShadowEffect();
+    PrepareLocalShadows();
     RenderLayer_SetStageDemand(&Stage, &NeedsShadows);
+    RenderLayer_SetStageDemand(&LocalStage, &NeedsLocalShadows);
     RenderLayer_SetRestore(&Stage, &RestoreOpaque);
     return RenderLayer_AddSnapshot({
                [](auto) {
@@ -772,6 +928,7 @@ namespace enhanced {
            ro::Hook(host, &CRenderObject::DrawShadow, &RenderObjectHook::DrawShadowDetour, g_objectShadow, kName) &&
            ro::Hook(host, &CCharacterRender::BuildShadowPrimitive, &CharacterRenderHook::DrawShadowDetour, g_characterShadow, kName) &&
            RenderLayer_AddPublishCallback(&Publish, nullptr) && RenderLayer_AddStageCallback(&Stage, nullptr) &&
+           RenderLayer_AddStageCallback(&LocalStage, nullptr) &&
            RenderLayer_AddReleaseCallback(&Release, nullptr);
   }
 }

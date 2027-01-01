@@ -171,6 +171,9 @@ namespace torchfire {
         } else if (mode && mode->scene && mode->scene->ground) {
           OutOfWall(*mode->scene->ground, place);
         }
+        // Its light, a little above the flame's base, for the shadows of who stands near.
+        if (g_settings.light > 0 && this->numSegment > 0)
+          enhanced::GraphicsCore_AddLocalLight({place[0], place[1] - 4.0f, place[2], 45.0f, 1.0f});
         const float anchor[3] = {m[0] * place[0] + m[3] * place[1] + m[6] * place[2] + m[9],
                                  m[1] * place[0] + m[4] * place[1] + m[7] * place[2] + m[10],
                                  m[2] * place[0] + m[5] * place[1] + m[8] * place[2] + m[11]};

@@ -6,6 +6,7 @@
 #define GRAPHICSCORE_API __declspec(dllimport)
 #endif
 
+#include "LightApi.h"
 #include "ShadowApi.h"
 #include "SkyApi.h"
 #include "WindowApi.h"
