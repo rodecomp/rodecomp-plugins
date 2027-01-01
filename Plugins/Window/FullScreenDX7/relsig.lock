@@ -4,7 +4,7 @@
 ?Message@CMouse@@QAEXPAUHWND__@@IIJ@Z 9c428212114bf8ab
 ?Present@DeviceOwnerDX7@@QAEJ_N@Z 5ca772066bb2e1ad
 ?RestoreLostSurfaces@DeviceOwnerDX7@@QAEHXZ 34c64e2218e43448
-# source 90872dab9966d94d
+# source 45c40be203cac401
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CMouse@@AEXPAUHWND__@@IIJ@Z@ro@@YAPAXP8CMouse@@AEXPAUHWND__@@IIJ@Z@Z 93e56a5b52f24625
 @ ??$Address@P8DeviceOwnerDX7@@AEHXZ@ro@@YAPAXP8DeviceOwnerDX7@@AEHXZ@Z 93e56a5b52f24625
@@ -112,20 +112,20 @@
 @ ?value@error_code@std@@QBEHXZ afd9af5832996bc9
 @ ?value@error_condition@std@@QBEHXZ afd9af5832996bc9
 @ ?what@exception@std@@UBEPBDXZ 38bb0eff8d2a3fc6
-@ _RoPlugin_Init 1ce5ac924666c506
+@ _RoPlugin_Init bcb98bf093e76bf6
 @ _wmemcpy 5bcc5c06d718b520
 @ static:??$Hook@P8CMouse@@AEXPAUHWND__@@IIJ@ZP8MouseHook@?A@@AEX0IIJ@Z@ro@@YA_NPBURoHostApi@@P8CMouse@@AEXPAUHWND__@@IIJ@ZP8MouseHook@?A@@AEX1IIJ@ZAAP82@AEX1IIJ@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8DeviceOwnerDX7@@AEHXZP8OwnerHook@?A@@AEHXZ@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX7@@AEHXZP8OwnerHook@?A@@AEHXZAAP82@AEHXZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8DeviceOwnerDX7@@AEJPBU_DDSURFACEDESC2@@K@ZP8OwnerHook@?A@@AEJ0K@Z@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX7@@AEJPBU_DDSURFACEDESC2@@K@ZP8OwnerHook@?A@@AEJ1K@ZAAP82@AEJ1K@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??$Hook@P8DeviceOwnerDX7@@AEJ_N@ZP8OwnerHook@?A@@AEJ0@Z@ro@@YA_NPBURoHostApi@@P8DeviceOwnerDX7@@AEJ_N@ZP8OwnerHook@?A@@AEJ1@ZAAP82@AEJ1@ZPBD@Z 3b9af102a5b8e0b1
 @ static:??__Eg_bound@?A@@YAXXZ ec61d4c9c9663221
-@ static:?CreateSurfacesDetour@OwnerHook@?A@@QAEJPBU_DDSURFACEDESC2@@K@Z dca69cf58b8bb72b
+@ static:?CreateSurfacesDetour@OwnerHook@?A@@QAEJPBU_DDSURFACEDESC2@@K@Z 733ba350d26412a1
 @ static:?Lost@?A@@YA_NPAUIDirectDrawSurface7@@@Z dca1fc20d9c812d3
 @ static:?MessageDetour@MouseHook@?A@@QAEXPAUHWND__@@IIJ@Z 4469efc8d74ab69a
 @ static:?Monitor@?A@@YA?AUtagRECT@@PAUHWND__@@@Z e8c264de97788f06
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Place@?A@@YAXPAUHWND__@@HHHH@Z 590cccb856e1299e
-@ static:?PresentDetour@OwnerHook@?A@@QAEJ_N@Z 35e0851c9a65c230
+@ static:?PresentDetour@OwnerHook@?A@@QAEJ_N@Z 820711151f1410e5
 @ static:?RestoreLostDetour@OwnerHook@?A@@QAEHXZ 2266f64a65659c98
 @ static:__ehhandler$??$_Deallocate@$07$0A@@std@@YAXPAXI@Z 181c3af07ec6dfac
 @ static:__ehhandler$??0bad_alloc@std@@AAE@QBD@Z c224bd148281feab

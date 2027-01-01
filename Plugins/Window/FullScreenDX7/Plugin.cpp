@@ -7,7 +7,9 @@
 //   at the largest size of the same shape that fits.
 //   g_configuredFullscreen keeps the player's choice, which is what the game saves and shows in its settings.
 // - DeviceOwnerDX7::Present (hooked): without the wait for the vertical blank the original copies to desktop
-//   coordinates, but the primary of a chosen graphics card starts at its own monitor.
+//   coordinates, but the primary of a chosen graphics card starts at its own monitor. The first frame on new surfaces
+//   also sets the render target again: after LiveResolution changes the resolution, the device otherwise accepts every
+//   call and draws nothing.
 // - CMouse::Message (hooked): the cursor's place in the window becomes its place in the game's picture.
 // - DeviceOwnerDX7::RestoreLostSurfaces (hooked): the original only clears surfacesLost when the primary and the depth
 //   buffer are both still lost, and no frame is shown while it is set. Here it is cleared once nothing is lost.
@@ -29,6 +31,7 @@ namespace {
 
   const RoHostApi* g_host;
   bool g_covering;  // the window covers the monitor in place of exclusive full screen
+  bool g_newSurfaces;  // made since the last frame
 
   HRESULT (DeviceOwnerDX7::*g_createSurfaces)(const DDSURFACEDESC2*, DWORD);
   HRESULT (DeviceOwnerDX7::*g_present)(bool);
@@ -75,6 +78,7 @@ namespace {
       const HRESULT result = (this->*g_createSurfaces)(mode, flags & ~1u);
       if (SUCCEEDED(result)) {
         g_covering = true;
+        g_newSurfaces = true;
         Place(this->window, monitor.left, monitor.top, monitor.right - monitor.left, monitor.bottom - monitor.top);
         g_host->Log("%s: %lux%lu shown on the whole monitor, %ldx%ld", kName, this->width, this->height,
                     monitor.right - monitor.left, monitor.bottom - monitor.top);
@@ -83,6 +87,10 @@ namespace {
     }
 
     HRESULT PresentDetour(bool wait) {
+      if (g_covering && g_newSurfaces && this->device) {
+        g_newSurfaces = false;
+        this->device->SetRenderTarget(this->renderTarget, 0);
+      }
       if (!g_covering || wait) {
         return (this->*g_present)(wait);
       }
