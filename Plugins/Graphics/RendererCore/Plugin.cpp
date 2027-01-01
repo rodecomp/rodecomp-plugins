@@ -272,7 +272,8 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
     if (!InstallSpatialCache(host)) return false;
     host->Log("%s: sprite batching and view culling cache enabled", kName);
   }
-  return host->Replace(FunctionAddress(&EnumerateRenderBackends), FunctionAddress(&AvailableBackends), kName) &&
+  return InstallUpscalingDX7(host) && InstallUpscalingDX9(host) &&
+         host->Replace(FunctionAddress(&EnumerateRenderBackends), FunctionAddress(&AvailableBackends), kName) &&
          host->Replace(FunctionAddress(&EnumerateRenderAdapters), FunctionAddress(&AvailableAdapters), kName) &&
          host->Replace(FunctionAddress(&EnumerateDisplayModes), FunctionAddress(&AvailableModes), kName) &&
          host->Replace(FunctionAddress(&SelectedRenderAdapter), FunctionAddress(&SelectedAdapter), kName) &&

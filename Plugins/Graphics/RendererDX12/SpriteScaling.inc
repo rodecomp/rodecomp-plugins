@@ -1,19 +1,21 @@
 // RendererCore's scaling passes (Upscaling.h) on the drawing thread. They use the game's existing root signature,
 // descriptor ring and command stream. No readback, command-list handoff or wait for the GPU on a cache miss.
-// The filters are RendererCore/ScaleShaders.h's in HLSL: change both.
+// The filters are RendererCore/ScaleShaders.h's in HLSL, shared with DirectX 9 (UpscalingDX9.cpp): change both.
 namespace {
   const char scaleShader[] = R"hlsl(
 Texture2D<float4> src : register(t0);
 Texture2D<float4> aux : register(t1);
 cbuffer Bounds : register(b0) { int2 extent; };
+bool4 Bit(uint4 v, uint bit) { return (v & bit) != 0; }
+int2 Third(int2 p) { return p / 3; }
 float4 Read(int2 p) { return src.Load(int3(clamp(p, 0, extent - 1), 0)); }
 float4 Other(int2 p) { return aux.Load(int3(clamp(p, 0, extent - 1), 0)); }
 float4 Fullscreen(uint id : SV_VertexID) : SV_Position {
   return float4(id == 1 ? 3 : -1, id == 2 ? -3 : 1, 0, 1);
 }
 )hlsl"
-#include "Xbrz.h"
-#include "ScaleFX.h"
+#include "../RendererCore/Xbrz.h"
+#include "../RendererCore/ScaleFX.h"
 R"hlsl(
 #ifdef PASS
 float4 Main(float4 pos : SV_Position) : SV_Target { return PASS(int2(pos.xy)); }

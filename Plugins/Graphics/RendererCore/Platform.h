@@ -1,7 +1,7 @@
 // What the shared renderer asks of the system it runs on. PlatformWindows.cpp and FrameThread.cpp answer here; a client
 // for another system compiles the shared files unchanged and has its own answers.
 // Shared: DrawStates.h, NativeDevice.h, FastDraw.h, QueueBatch.h, NativeWorld.*, Queues.cpp, RenderDevice.*, Renderer.*,
-// RenderSystem.*, Surface.* and Texture.*. Windows only: the other .cpp files.
+// RenderSystem.*, Surface.*, Texture.* and Upscaling.*. Windows only: the other .cpp files.
 #pragma once
 #include <windows.h>
 #include <cstdint>

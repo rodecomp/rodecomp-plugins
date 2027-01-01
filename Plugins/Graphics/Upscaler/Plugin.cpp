@@ -1,4 +1,4 @@
-// Sprites and World select the magnification filters of RendererCore's renderers. GameControl discovers the panel
+// Sprites and World select RendererCore's magnification filters, on every renderer. GameControl discovers the panel
 // and exposes its toggles as MCP properties; no hooks or dependency on the control server are needed.
 #include "RoPlugin.h"
 #include "RendererCoreApi.h"
@@ -36,11 +36,9 @@ namespace {
   const ExtensionPanel panel = {
     L"Upscaler", L"Zoom in to see sharper sprite edges and smoother scenery.", controls, unsigned(std::size(controls)),
     [](CGameMode&, wchar_t* text, unsigned size) {
-      swprintf_s(text, size, L"%ls", RendererCore_Active() ? L"Changes apply next frame" : L"Select DirectX 12, OpenGL or Vulkan in Graphics settings");
+      wcscpy_s(text, size, L"Changes apply next frame");
     }};
-  const ExtensionV2 extension = {nullptr, 0, nullptr, 0, [](CGameMode&) {
-    return RendererCore_Active() ? "{\"active\":true}" : "{\"active\":false}";
-  }};
+  const ExtensionV2 extension = {nullptr, 0, nullptr, 0, [](CGameMode&) { return "{\"active\":true}"; }};
 }
 
 RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {

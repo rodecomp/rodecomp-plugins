@@ -1012,7 +1012,7 @@ Trees.Blossom.label=Blossom in spring
 Trees.Blossom.description=In spring some of the crowns bloom whole, white to pink, by the land: Payon, Alberta and Amatsu in March and April, Prontera, Geffen and Juno in April and May, Rachel in May. Needs Seasons by the land.
 
 # Upscaler
-Upscaler.description=Improves enlarged sprites and scenery. It has no effect with DirectX 9. Change either setting while playing with GameControl.
+Upscaler.description=Improves enlarged sprites and scenery, with every graphics API. Change the settings while playing with GameControl.
 Upscaler.Sprites.label=Sprites
 Upscaler.Sprites.description=Keeps pixel art crisp while smoothing the edges of enlarged characters and effects. On by default.
 Upscaler.Algorithm.label=Sprite algorithm

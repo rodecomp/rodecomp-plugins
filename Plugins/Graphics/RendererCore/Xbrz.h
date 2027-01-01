@@ -79,7 +79,7 @@ float XbrCoverage(uint shape, int2 q) {
 }
 
 float4 XbrOutput(int2 p) {
-    int2 origin = p / 3;
+    int2 origin = Third(p);
     int2 q = p - 3 * origin - 1;
     float4 c = Read(origin);
     if (all(q == 0)) return c;
@@ -88,9 +88,9 @@ float4 XbrOutput(int2 p) {
     float4 result = float4(c.rgb * c.a, c.a);
     int2 u = int2(1, 0), v = int2(0, 1);
     [unroll] for (int k = 0; k < 4; ++k) {
-        float weight = XbrCoverage(flags[k] & 7, q);
+        float weight = XbrCoverage(flags[k] >= 8 ? flags[k] - 8 : flags[k], q);
         if (weight > 0) {
-            float4 sampleColor = Read(origin + ((flags[k] & 8) ? v : u));
+            float4 sampleColor = Read(origin + (flags[k] >= 8 ? v : u));
             sampleColor.rgb *= sampleColor.a;
             result = lerp(result, sampleColor, weight);
         }

@@ -39,7 +39,7 @@ extern "C" RENDERERCORE_API bool RendererCore_Register(int id, const char* label
 // Call after resizing the window, then update the viewport with CRenderer::SetSize.
 extern "C" RENDERERCORE_API long RendererCore_Resize(CRenderSystemBase* system, unsigned width, unsigned height, bool fullscreen);
 
-// (6.0.0) How enlarged sprites and scenery are drawn, on every plugin renderer, from the next frame on.
+// (6.0.0) How enlarged sprites and scenery are drawn, from the next frame on. Since 6.1.0 also with DirectX 7 and 9.
 // RendererCore_RemoveAll puts the game's own sampling back.
 enum class SpriteScaler : unsigned { Sharp, Xbrz, ScaleFX };
 extern "C" RENDERERCORE_API void RendererCore_SetMagnification(bool sprites, bool world, SpriteScaler scaler);

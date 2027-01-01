@@ -10,7 +10,7 @@
 ?GetGameMode@CModeMgr@@QAEPAVCGameMode@@XZ bc7a35d21756db8c
 ?PrepareSprite@CRenderObject@@UAE_NHHMABUSpriteFrameCell@@MMPBMMPAM2PBUSpriteRleImage@@PAUSpriteQuad@@PAUtagRECT@@PAIHH_N@Z 11ef4fb03bc42050
 ?Render@SpriteLayerRenderer@@QAEXPBMHD@Z 3d5a2b6cd900fa99
-# source 154877938c738bc0
+# source bb3bdd9a720a3dce
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$Address@P8CCharacterRender@@BEPAURenderPrimitive@@ABUSpriteQuad@@PBIHMM@Z@ro@@YAPAXP8CCharacterRender@@BEPAURenderPrimitive@@ABUSpriteQuad@@PBIHMM@Z@Z 93e56a5b52f24625
 @ ??$Address@P8CCharacterRender@@BEPAURenderPrimitive@@PBMM@Z@ro@@YAPAXP8CCharacterRender@@BEPAURenderPrimitive@@PBMM@Z@Z 93e56a5b52f24625

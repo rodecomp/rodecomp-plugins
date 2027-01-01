@@ -25,6 +25,23 @@ void RendererCore_SetMagnification(bool sprites, bool world, SpriteScaler scaler
   g_owner = CallerCore(_ReturnAddress());
 }
 
+Magnification CurrentMagnification() {
+  const unsigned magnify = g_magnify.load(std::memory_order_relaxed);
+  return {(magnify & 1) != 0, (magnify & 2) != 0, g_scaler.load(std::memory_order_relaxed)};
+}
+
+MagnifyFilter MagnifyStage(const Magnification& settings, RendererStage stage, bool depthTest) {
+  switch (stage) {
+    case RendererStageOpaque:
+    case RendererStageGround:
+    case RendererStageAuxiliary: return settings.world ? MagnifySmooth : MagnifyNone;
+    case RendererStageSorted: return settings.sprites ? MagnifySharp : MagnifyNone;
+    // The interface is drawn in this stage too, without a depth test.
+    case RendererStageAlpha: return settings.sprites && depthTest ? MagnifySharp : MagnifyNone;
+    default: return MagnifyNone;
+  }
+}
+
 void ForgetMagnificationOf(HMODULE owner) {
   if (g_owner != owner) return;
   g_scaler.store(SpriteScaler::Sharp, std::memory_order_relaxed);
@@ -53,10 +70,10 @@ void SpriteScaling::Redraw() {
 
 void SpriteScaling::BeginFrame() {
   ++m_frame;
-  const unsigned magnify = g_magnify.load(std::memory_order_relaxed);
-  m_sprites = (magnify & 1) != 0;
-  m_world = (magnify & 2) != 0;
-  const auto next = m_sprites ? g_scaler.load(std::memory_order_relaxed) : SpriteScaler::Sharp;
+  const Magnification settings = CurrentMagnification();
+  m_sprites = settings.sprites;
+  m_world = settings.world;
+  const auto next = m_sprites ? settings.scaler : SpriteScaler::Sharp;
   if (next != m_scaler) {
     m_scaler = next;
     if (next == SpriteScaler::Sharp) Release();
@@ -72,15 +89,7 @@ void SpriteScaling::BeginFrame() {
 
 MagnifyFilter SpriteScaling::Filter(RendererStage stage, std::uint32_t key) const {
   if (key & keyTextureTarget) return MagnifyNone;
-  switch (stage) {
-    case RendererStageOpaque:
-    case RendererStageGround:
-    case RendererStageAuxiliary: return m_world ? MagnifySmooth : MagnifyNone;
-    case RendererStageSorted: return m_sprites ? MagnifySharp : MagnifyNone;
-    // The interface is drawn in this stage too, without a depth test.
-    case RendererStageAlpha: return m_sprites && (key & keyZEnable) ? MagnifySharp : MagnifyNone;
-    default: return MagnifyNone;
-  }
+  return MagnifyStage({m_sprites, m_world, m_scaler}, stage, (key & keyZEnable) != 0);
 }
 
 void SpriteScaling::Changed(const GpuResource& source) {

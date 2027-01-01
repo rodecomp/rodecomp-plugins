@@ -107,6 +107,7 @@
 #include "Contents/World/World.h"
 #include "Network/TextEncoding.h"
 #include "Render/Renderer.h"
+#include "Resource/Bitmap/BitmapResource.h"
 #include "UI/Chat/UINewChatWnd.h"
 #include "UI/Edit/UIEditCtrl.h"
 #include "UI/GameSettings/TalkType.h"
@@ -136,6 +137,10 @@
 #include <memory>
 #include <stdexcept>
 #include <timeapi.h>
+
+// Only whether there is one: rodecomp's header needs DirectX 7's.
+class DeviceOwnerDX7;
+extern DeviceOwnerDX7* g_deviceOwnerDX7;
 
 namespace gamecontrol {
 namespace {
@@ -954,7 +959,10 @@ namespace {
         throw std::invalid_argument("path must be representable in the system's ANSI code page.");
       }
     }
-    if (!g_renderer->SaveBitmap(native.c_str(), nullptr)) throw std::runtime_error("The renderer could not save the screenshot.");
+    // DirectX 7 reads the size of the logo without checking that there is one.
+    CBitmapRes none;
+    none.image.width = none.image.height = 0;
+    if (!g_renderer->SaveBitmap(native.c_str(), g_deviceOwnerDX7 ? &none : nullptr)) throw std::runtime_error("The renderer could not save the screenshot.");
 
     std::ifstream file(native, std::ios::binary);
     BITMAPFILEHEADER header;

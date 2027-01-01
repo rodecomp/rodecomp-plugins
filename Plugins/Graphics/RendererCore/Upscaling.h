@@ -14,6 +14,15 @@ enum MagnifyFilter : unsigned {
 };
 inline constexpr unsigned MagnifyShift = 16;
 
+// What RendererCore_SetMagnification asked for. Any thread.
+struct Magnification {
+  bool sprites, world;
+  SpriteScaler scaler;
+};
+Magnification CurrentMagnification();
+// The filter of a draw in this stage, before looking for an enlarged page.
+MagnifyFilter MagnifyStage(const Magnification& settings, RendererStage stage, bool depthTest);
+
 enum class ScalePass : unsigned { XbrCorners, XbrOutput, Metric, Strength, Junctions, Tags, ScaleOutput, Count };
 
 struct ScalePasses {

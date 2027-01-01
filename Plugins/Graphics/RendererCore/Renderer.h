@@ -239,5 +239,8 @@ extern PluginRenderer* g_worldRenderer;
 extern bool g_fastGeometry;
 struct RoHostApi;
 bool InstallSpatialCache(const RoHostApi* host);
+// Magnification (Upscaling.h) on the game's own renderers.
+bool InstallUpscalingDX7(const RoHostApi* host);
+bool InstallUpscalingDX9(const RoHostApi* host);
 
 #endif

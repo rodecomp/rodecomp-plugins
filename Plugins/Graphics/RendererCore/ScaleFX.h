@@ -178,11 +178,11 @@ float4 Tags(int2 p) {
     uint4 H = SfxFlags(p + int2(0, 1)), H0 = SfxFlags(p + int2(0, 2)), H1 = SfxFlags(p + int2(0, 3));
 
     // extract data
-    bool4 Ec = (E & 1u) != 0, Eh = (E & 2u) != 0, Ev = (E & 4u) != 0, Eo = (E & 8u) != 0;
-    bool4 Dc = (D & 1u) != 0, Dh = (D & 2u) != 0, Do = (D & 8u) != 0, D0c = (D0 & 1u) != 0, D0h = (D0 & 2u) != 0, D1h = (D1 & 2u) != 0;
-    bool4 Fc = (F & 1u) != 0, Fh = (F & 2u) != 0, Fo = (F & 8u) != 0, F0c = (F0 & 1u) != 0, F0h = (F0 & 2u) != 0, F1h = (F1 & 2u) != 0;
-    bool4 Bc = (B & 1u) != 0, Bv = (B & 4u) != 0, Bo = (B & 8u) != 0, B0c = (B0 & 1u) != 0, B0v = (B0 & 4u) != 0, B1v = (B1 & 4u) != 0;
-    bool4 Hc = (H & 1u) != 0, Hv = (H & 4u) != 0, Ho = (H & 8u) != 0, H0c = (H0 & 1u) != 0, H0v = (H0 & 4u) != 0, H1v = (H1 & 4u) != 0;
+    bool4 Ec = Bit(E, 1), Eh = Bit(E, 2), Ev = Bit(E, 4), Eo = Bit(E, 8);
+    bool4 Dc = Bit(D, 1), Dh = Bit(D, 2), Do = Bit(D, 8), D0c = Bit(D0, 1), D0h = Bit(D0, 2), D1h = Bit(D1, 2);
+    bool4 Fc = Bit(F, 1), Fh = Bit(F, 2), Fo = Bit(F, 8), F0c = Bit(F0, 1), F0h = Bit(F0, 2), F1h = Bit(F1, 2);
+    bool4 Bc = Bit(B, 1), Bv = Bit(B, 4), Bo = Bit(B, 8), B0c = Bit(B0, 1), B0v = Bit(B0, 4), B1v = Bit(B1, 4);
+    bool4 Hc = Bit(H, 1), Hv = Bit(H, 4), Ho = Bit(H, 8), H0c = Bit(H0, 1), H0v = Bit(H0, 4), H1v = Bit(H1, 4);
 
     // Filter all corners.
     bool lvl1x = Ec.x, lvl1y = Ec.y, lvl1z = Ec.z, lvl1w = Ec.w;
@@ -242,10 +242,10 @@ float4 Tags(int2 p) {
 }
 
 float4 ScaleOutput(int2 p) {
-    uint2 cell = (uint2)p / 3u;
+    uint2 cell = (uint2)Third(p);
     uint2 fp = (uint2)p - cell * 3u;
     uint4 tags = (uint4)round(Read(int2(cell)) * 80.0);
-    uint4 mid = tags / 9u;
+    uint4 mid = (uint4)floor((tags + 0.5) / 9.0);
     uint4 crn = tags - 9u * mid;
     int sp;
     if (fp.y == 0) {
