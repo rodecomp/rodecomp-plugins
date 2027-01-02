@@ -16,6 +16,7 @@
 #include "Contents/World/World.h"
 #include "Resource/ResourceMgr.h"
 #include "Render/Renderer.h"
+#include "Resource/World/TerrainResource.h"
 #include "Resource/World/WorldResource.h"
 #include "Utility/Math/AffineMatrix.h"
 
@@ -326,9 +327,37 @@ namespace enhanced {
     // Every model drawn asks for its own: a flat table, looked up once per draw.
     PointerTable<Floater> g_floaters;
 
+    // Whether characters walk over the water on this model: at least a fifth of the map's cells in its bounds are
+    // walkable, over water, and at a height between its top and the water. A boat moored at a pier shares fewer.
+    bool Carries(const C3dActor& model, const C3dGround15& ground, float level) {
+      const CGameMode* mode = g_modeMgr.GetGameMode();
+      const C3dAttr* terrain = mode && mode->scene ? mode->scene->terrain : nullptr;
+      if (!terrain || terrain->cellSize <= 0) return false;
+      const float size = static_cast<float>(terrain->cellSize);
+      const auto cell = [size](float at, int extent) { return static_cast<int>(std::floor(at / size)) + extent / 2; };
+      const auto middle = [size](int at, int extent) { return (at - extent / 2 + 0.5f) * size; };
+      const int lastColumn = cell(model.bounds.maximum.x, terrain->width), lastRow = cell(model.bounds.maximum.z, terrain->height);
+      int all = 0, deck = 0;
+      for (int row = cell(model.bounds.minimum.z, terrain->height); row <= lastRow; ++row)
+        for (int column = cell(model.bounds.minimum.x, terrain->width); column <= lastColumn; ++column) {
+          ++all;
+          if (!terrain->Walkable(column, row)) continue;
+          const float* heights = terrain->CellAt(column, row)->heights;
+          const float height = (heights[0] + heights[1] + heights[2] + heights[3]) * 0.25f;
+          float cellLevel, bed;
+          if (height < level - 0.5f && height > model.bounds.minimum.y - 1.0f &&
+              WaterAt(ground, middle(column, terrain->width), middle(row, terrain->height), cellLevel, bed))
+            ++deck;
+        }
+      return deck * 5 >= all;
+    }
+
+    constexpr float kDeepestKeel = 15.0f;  // world units; the keels of Alberta's ships reach 7
+
     // A model floats when its hull dips into the water, its middle doesn't reach the bed and most of it lies over
     // water (a boat, even one pulled up to the beach), unlike piers, posts and rocks, which stand on the bed, or
-    // bridges and decks, which never reach the water. Each decision on a model that meets the water is logged once.
+    // bridges and decks. The pillars of a bridge may end above an uneven bed, so a model that characters walk on, or
+    // that reaches deeper than any hull, stays still. Each decision on a model that meets the water is logged once.
     void Judge(const C3dActor& model, const C3dGround15& ground, Floater& out) {
       out.position = model.position;
       out.floats = false;
@@ -369,8 +398,10 @@ namespace enhanced {
       }
       if (out.half[0] > 20.0f * ground.cellSize || out.half[1] > 20.0f * ground.cellSize) refused = "too large";
       else if (bottom > bed - 0.5f) refused = "stands on the bed";
+      else if (bottom - level > kDeepestKeel) refused = "too deep for a hull";
       else if (bottom - level > 0.7f * (bottom - top)) refused = "mostly under water";
       else if (wet < 6) refused = "mostly over land";
+      else if (Carries(model, ground, level)) refused = "characters walk on it";
       out.freedom = std::clamp((bed - bottom) / 6.0f, 0.25f, 1.0f) * (wet / 9.0f);
       out.floats = !refused;
       g_host->Log("%s: model at %.0f,%.0f (%.0f x %.0f, keel %.1f below the water, bed %.1f below): %s", kName,

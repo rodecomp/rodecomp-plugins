@@ -8,10 +8,10 @@
 //   the water is churned white. The water pass reads the slopes, height and churn (WaterEffect.h). Only while
 //   something moves: once the water is still again nothing is simulated or uploaded.
 // - Floating models: C3dActorV1/V2::Draw (hooked) moves a map model that floats, its hull reaching into water deeper
-//   than itself without touching the bed (boats), with the long waves under it (WaterEffect.cpp's WindSea): it rises
-//   and sinks with their mean height over the hull and tilts with their slope. Sea plants (corals, seaweed: map
-//   models named so) standing in water bend to and fro with the same waves. The model's own matrices, bounds and
-//   shadows are unchanged; only its drawing moves.
+//   than itself without touching the bed (boats, not bridges), with the long waves under it (WaterEffect.cpp's
+//   WindSea): it rises and sinks with their mean height over the hull and tilts with their slope. Sea plants (corals,
+//   seaweed: map models named so) standing in water bend to and fro with the same waves. The model's own matrices,
+//   bounds and shadows are unchanged; only its drawing moves.
 #ifndef RAGEXE_PLUGIN_ENHANCEDWATER_WAKE_H
 #define RAGEXE_PLUGIN_ENHANCEDWATER_WAKE_H
 
