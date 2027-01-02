@@ -352,7 +352,7 @@ namespace enhanced {
       return deck * 5 >= all;
     }
 
-    constexpr float kDeepestKeel = 15.0f;  // world units; the keels of Alberta's ships reach 7
+    constexpr float kDeepestKeel = 25.0f;  // world units; the keel of Izlude's ship reaches 21, its bridge's pillars 31
 
     // A model floats when its hull dips into the water, its middle doesn't reach the bed and most of it lies over
     // water (a boat, even one pulled up to the beach), unlike piers, posts and rocks, which stand on the bed, or
@@ -398,10 +398,10 @@ namespace enhanced {
       }
       if (out.half[0] > 20.0f * ground.cellSize || out.half[1] > 20.0f * ground.cellSize) refused = "too large";
       else if (bottom > bed - 0.5f) refused = "stands on the bed";
-      else if (bottom - level > kDeepestKeel) refused = "too deep for a hull";
       else if (bottom - level > 0.7f * (bottom - top)) refused = "mostly under water";
       else if (wet < 6) refused = "mostly over land";
       else if (Carries(model, ground, level)) refused = "characters walk on it";
+      else if (bottom - level > kDeepestKeel) refused = "too deep for a hull";
       out.freedom = std::clamp((bed - bottom) / 6.0f, 0.25f, 1.0f) * (wet / 9.0f);
       out.floats = !refused;
       g_host->Log("%s: model at %.0f,%.0f (%.0f x %.0f, keel %.1f below the water, bed %.1f below): %s", kName,
