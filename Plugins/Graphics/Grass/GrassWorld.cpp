@@ -33,7 +33,7 @@ uniform float4 Vt;
 uniform float4 Proj;    // f0, f1, cx, cy: view x, y per z -> game pixels; the screen's centre
 uniform float4 Decode;  // near z, far scale; target pixels per game pixel across, down
 uniform float4 WindPix; // wind x/z, inverse target dimensions
-uniform float4 Blade;   // tallest tuft, single segment, diagnostic view, unused
+uniform float4 Blade;   // tallest tuft, single segment, diagnostic view, times the blades' colour
 uniform float4 Misc;    // time, steps (1: the grid holds some), flowers' palette, the pass's reach from the target
 uniform float4 Shadow;  // RGB attenuation and inverse shadow map size
 uniform float4 LightU;
@@ -175,7 +175,7 @@ BladeOut buildCorner(float3 root, float4 look, float3 v, float dist, int card, f
   float u = sideOf < 0.0 ? 0.0 : 1.0;
   if (hash12(id + float2(card * 2.3, 4.1)) < 0.5) u = 1.0 - u;
   o.uv = float2((variant + u) * 0.25, 1.0 - upOf);
-  o.colour = rc * (0.94 + 0.12 * own) * lerp(0.92, 1.13, upOf);
+  o.colour = rc * (0.94 + 0.12 * own) * lerp(0.92, 1.13, upOf) * Blade.w;
   if (look.r > 0.5 && card == 0)
     o.head = float4(flowerColour(hash12(id + 17.9), int(Misc.z + 0.5)) * (0.90 + 0.45 * rc.g), 1.0);
   o.fade = coming * saturate((v.z - Decode.x - 1.0) / 2.5);
@@ -816,7 +816,7 @@ technique GrassWorld {
       Set(p, kProj, in.f0, in.f1, in.cx, in.cy);
       Set(p, kDecode, in.nearZ, in.farScale, kx, ky);
       Set(p, kWindPix, in.wind[0], in.wind[1], 1.0f / w, 1.0f / h);
-      Set(p, kBlade, kTallest, 0.0f, float(in.diagnostic), 0.0f);
+      Set(p, kBlade, kTallest, 0.0f, float(in.diagnostic), in.brightness);
       Set(p, kField, in.target[0], in.target[1], in.reach, kCoreFull);
       Set(p, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), 1e9f);
       Set(p, kSteps, in.trample.originX, in.trample.originZ, 1.0f / in.trample.cell, static_cast<float>(TrampleGrid::kSide));
@@ -929,7 +929,7 @@ technique GrassWorld {
       const size_t n = in.draws.size();
       for (unsigned lod = 0; lod < 2; ++lod) {
         if (!(lod ? farTufts : nearTufts)) continue;
-        Set(g_state.draw, kBlade, kTallest, lod ? 1.0f : 0.0f, float(in.diagnostic), 0.0f);
+        Set(g_state.draw, kBlade, kTallest, lod ? 1.0f : 0.0f, float(in.diagnostic), in.brightness);
         Set(g_state.draw, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), 1e9f);
         if (in.diagnostic == 5 || in.diagnostic == 1) {
           RenderLayer_BindPass(g_state.draw.program, frame, 0, g_state.draw.uniforms.data(), drawTextures);
@@ -953,7 +953,7 @@ technique GrassWorld {
       if (nearTufts && !in.diagnostic) {
         RenderLayer_MarkGpu(frame, "grass core");
         // Pass 1 (PSEdge, BlendEnable ON): draw near tufts alone (<= kEdgeReach) back-to-front for velvety blade tips.
-        Set(g_state.draw, kBlade, kTallest, 0.0f, 0.0f, 0.0f);
+        Set(g_state.draw, kBlade, kTallest, 0.0f, 0.0f, in.brightness);
         Set(g_state.draw, kMisc, in.time, held ? 1.0f : 0.0f, static_cast<float>(in.palette), kEdgeReach);
         if (!RenderLayer_BindPassDepth(g_state.draw.program, frame, 1, g_state.draw.uniforms.data(), drawTextures)) {
           Fail(frame.device, "the world's depth cannot be tested");

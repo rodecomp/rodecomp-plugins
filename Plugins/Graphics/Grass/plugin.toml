@@ -1,6 +1,6 @@
 name = "Grass"
 category = "Graphics"
-version = "4.5.5"
+version = "4.6.0"
 unload = "live"
 description = "Grass blades grow out of the green ground of fields and towns, swaying and trodden down where characters walk. Needs a renderer that supports graphics effects. On by default when enabled."
 
@@ -32,6 +32,14 @@ description = "How thick the grass grows. 0 draws none."
 default = 70
 min = 0
 max = 100
+
+[settings.Brightness]
+type = "int"
+label = "Grass brightness"
+description = "How light or dark the grass is, in percent. Lower is darker, higher is lighter. The flowers and the ground keep their colours."
+default = 100
+min = 40
+max = 160
 
 [settings.Flowers]
 type = "bool"

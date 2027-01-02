@@ -2,7 +2,7 @@
 // monsters step, with flowers in patches. DirectX 9 and 12, through RenderLayer; DirectX 7 has none.
 // Hooks game mode end and manager shutdown for cleanup. RenderLayer publishes on the game's thread (Grass.cpp); its
 // opaque stage callback draws, after the map's ground and models and before the characters.
-// Grass and GrassAmount control coverage, Flowers adds blooms, Thin halves the tuft count,
+// Grass and GrassAmount control coverage, Brightness scales the blades' colour, Flowers adds blooms, Thin halves the tuft count,
 // and Distance sets the chunk radius. Foliage supplies the same wind as the trees.
 // The GameControl diagnostic selector isolates placement, depth and shading for the current session.
 #ifndef NOMINMAX
@@ -55,6 +55,8 @@ namespace grass {
        [](CGameMode&, int v) { g_settings.distance = v; }},
       Toggle<&Settings::flowers, true>(L"Flowers"),
       Toggle<&Settings::thin, false>(L"Faster grass"),
+      {L"Brightness (%)", gamecontrol::ControlKind::Range, nullptr, 40, 160, [](CGameMode&) { return g_settings.brightness; },
+       [](CGameMode&, int v) { g_settings.brightness = v; }},
       {L"Diagnostic", gamecontrol::ControlKind::Choice, views, 0, 5,
        [](CGameMode&) { return g_settings.diagnostic; }, [](CGameMode&, int v) { g_settings.diagnostic = v; }},
       {L"Restore startup values", gamecontrol::ControlKind::Action, nullptr, 0, 0, nullptr, Restore},
@@ -74,7 +76,7 @@ RO_PLUGIN_EXPORT const gamecontrol::ExtensionPanel* GameControl_GetPanelV1() {
 }
 
 RO_PLUGIN_EXPORT bool PreviewSettingV1(CGameMode* game, const char* key, int value, bool reset) {
-  static constexpr const char* keys[] = {"Grass", "GrassAmount", "Distance", "Flowers", "Thin", "Diagnostic"};
+  static constexpr const char* keys[] = {"Grass", "GrassAmount", "Distance", "Flowers", "Thin", "Brightness", "Diagnostic"};
   return grass::g_installed && preview::Apply(keys, grass::controls, game, key, value, reset);
 }
 
@@ -105,6 +107,7 @@ RO_PLUGIN_EXPORT bool RoPlugin_Init(const RoHostApi* host) {
   g_settings.profile = GetEnvironmentVariableW(L"GRASS_PROFILE", profile, 2) == 1 && profile[0] == L'1';
   g_settings.flowers = host->SettingBool(kName, "Flowers");
   g_settings.thin = host->SettingBool(kName, "Thin");
+  g_settings.brightness = static_cast<int>(std::clamp<long long>(host->SettingInt(kName, "Brightness"), 40, 160));
   g_settings.distance = static_cast<int>(std::clamp<long long>(host->SettingInt(kName, "Distance"), 16, 96));
   host->Log("%s: world blades, amount %d%%%s%s", kName, g_settings.amount,
             g_settings.flowers ? ", flowers" : "", g_settings.thin ? ", thinned" : "");

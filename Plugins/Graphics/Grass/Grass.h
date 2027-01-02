@@ -21,6 +21,7 @@ namespace grass {
     int amount;    // 0..100
     bool flowers, thin;
     int distance;  // World: ground cells around the camera's target the tufts reach
+    int brightness = 100;  // percent of the blades' colour
     bool shown = true;  // GameControl: hide the grass for this session
     int diagnostic = 0;
     bool profile = false;  // GRASS_PROFILE=1: game-thread time and chunk cache counters
@@ -76,6 +77,7 @@ namespace grass {
   struct GrassFrame {
     bool valid = false;
     int diagnostic = 0;
+    float brightness = 1.0f;  // times the blades' colour
     float fromWorld[12];    // world -> view, row vectors (4 x 3): the game's view matrix
     float f0, f1, cx, cy;   // the game's projection: view x, y per z -> game pixels; the screen's centre
     float nearZ, farScale;  // depth d -> view z: nearZ / (1 - d / farScale)

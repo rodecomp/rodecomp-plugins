@@ -612,6 +612,7 @@ namespace grass {
 
       PublishWorld(out, ground, target, out.flowers);
       out.diagnostic = g_settings.diagnostic;
+      out.brightness = static_cast<float>(g_settings.brightness) / 100.0f;
       out.valid = true;
       RenderLayer_RequestDepth();
     }
