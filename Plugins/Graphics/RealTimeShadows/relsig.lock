@@ -7,7 +7,7 @@
 ?Get@ServiceOptions@@SA_NH@Z 653216127b78a451
 ?Lightmap@CGndRes@@QBEXHPAUGroundLightmapInfo@@@Z 6db75bacf0777150
 ?Render@CMsgEffect@@UAEXH@Z ce2786b107d50477
-# source 26862ca92f50a0ec
+# source b9cd56a5e3b7280f
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@E@std@@V?$_Vector_val@U?$_Simple_types@E@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@ULocalShadowVertex@enhanced@@@std@@V?$_Vector_val@U?$_Simple_types@ULocalShadowVertex@enhanced@@@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z f6455ede031ef759
@@ -532,7 +532,7 @@
 @ ?DrawLocalShadows@enhanced@@YAXABURenderLayerFrame@@ABULocalShadows@1@@Z c4b536bd1bd2e3c6
 @ ?DrawShadows@enhanced@@YA_NABURenderLayerFrame@@ABUShadowView@1@ABUShadowCasters@1@ABUShadowGeometry@1@ABV?$vector@UShadowBatch@enhanced@@V?$allocator@UShadowBatch@enhanced@@@std@@@std@@Uresource_view@api@reshade@@@Z a78863edd776cc01
 @ ?DrawSpriteShadows@enhanced@@YAXABURenderLayerFrame@@ABUShadowView@1@ABUShadowCasters@1@@Z 089692e369157b90
-@ ?FinishShadowFrame@enhanced@@YAXABVCView@@QBMM@Z 99ecccce196d9637
+@ ?FinishShadowFrame@enhanced@@YAXABVCView@@QBMM@Z ade5a39400e3f259
 @ ?ForgetShadowWorld@enhanced@@YAXXZ 95d5ce67917b5544
 @ ?InstallShadows@enhanced@@YA_NPBURoHostApi@@@Z 00f4a161b5388a93
 @ ?OnShadowSubmit@enhanced@@YAXPAURenderCommand@@H@Z a83d5e5e6ebc3bc1
@@ -1031,7 +1031,7 @@
 @ static:?DrawShadowDetour@RenderObjectHook@?A@enhanced@@QAEXHM@Z 071513c93915e5bd
 @ static:?Fail@?A@enhanced@@YAXPAUdevice@api@reshade@@PBD@Z d7e21c62d424e059
 @ static:?Fill@?A@enhanced@@YAXAAUProgram@12@ABURows@12@@Z d61f52079fc9d379
-@ static:?FitDepthMap@?A@enhanced@@YAXAAUShadowView@2@ABURendererViewport@@ABUvector3d@@@Z 5e2adc19f946ee6f
+@ static:?FitDepthMap@?A@enhanced@@YAXAAUShadowView@2@ABURendererViewport@@ABUvector3d@@@Z e446b5dab1684fa3
 @ static:?GameShadows@?A@enhanced@@YA_NXZ 01a48c37d09c9f11
 @ static:?GroundHeight@?A@enhanced@@YAMABVC3dGround15@@ABVTerrain@@MMM@Z fbba6e243394e53c
 @ static:?GroundUsable@?A@enhanced@@YA_NABVC3dGround15@@@Z 3279b76cb02472b8

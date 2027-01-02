@@ -739,6 +739,8 @@ namespace enhanced {
       toWorld(origin, eye);
       // y grows downwards: roofs up to 80 units above the target, dips down to 20 below.
       const float planes[2] = {target.y - 80.0f, target.y + 20.0f};
+      // A close or low camera is itself under the roofs' plane: what it sees then starts at the eye.
+      const bool between = eye[1] > planes[0] && eye[1] < planes[1];
       const float corners[4][2] = {{0.0f, 0.0f},
                                    {static_cast<float>(viewport.width), 0.0f},
                                    {0.0f, static_cast<float>(viewport.height)},
@@ -754,6 +756,7 @@ namespace enhanced {
           if (std::fabs(direction[1]) > 1e-9) {
             const double hit = (plane - eye[1]) / direction[1];
             if (hit > 0.0) t = std::min(t, hit);
+            else if (between) t = 0.0;
           }
           const float p[3] = {static_cast<float>(eye[0] + t * direction[0]), static_cast<float>(eye[1] + t * direction[1]),
                               static_cast<float>(eye[2] + t * direction[2])};
