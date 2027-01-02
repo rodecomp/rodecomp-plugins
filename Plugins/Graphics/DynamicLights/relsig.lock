@@ -2,7 +2,7 @@
 # relsig-id v3-msvc14.29.30133-51ad3900cbd4
 ?GetGameMode@CModeMgr@@QAEPAVCGameMode@@XZ bc7a35d21756db8c
 ?SetRenderInfo@CGameActor@@UAEXPBMMM@Z 73c34f707322fcfa
-# source d1c9c73d62715b8b
+# source 2a839e4eca3eeb44
 @ ??$?0$$V@?$_Compressed_pair@V?$allocator@D@std@@V?$_String_val@U?$_Simple_types@D@std@@@2@$00@std@@QAE@U_Zero_then_variadic_args_t@1@@Z 27115b73df51de7c
 @ ??$?RABMABM@?$less@X@std@@QBE_NABM0@Z 35c0aba5c941a6bf
 @ ??$Address@P8CGameActor@@AEXPBMMM@Z@ro@@YAPAXP8CGameActor@@AEXPBMMM@Z@Z 93e56a5b52f24625
@@ -113,7 +113,7 @@
 @ ?AddActor@lighting@@YAXMMMMMM@Z 25fe72f7c7c71569
 @ ?AddLight@lighting@@YAXMMMMMMM@Z 6965d2a7285dd86a
 @ ?InstallActors@lighting@@YA_NPBURoHostApi@@@Z 3dc75866224f64e4
-@ ?InstallSpells@lighting@@YA_NPBURoHostApi@@@Z a4736514430cc102
+@ ?InstallSpells@lighting@@YA_NPBURoHostApi@@@Z d997242a1efec215
 @ ?_Adjust_manually_vector_aligned@std@@YAXAAPAXAAI@Z 978dd3dcbdfe1495
 @ ?_Alloc_proxy@_Container_base0@std@@QAEXABU_Fake_allocator@2@@Z 6d2a7422bc832ab4
 @ ?_Allocate@_Default_allocate_traits@std@@SAPAXI@Z be65f361e2ed74bc
@@ -278,7 +278,7 @@
 @ static:?Demand@?A@lighting@@YA_NII@Z 8cf47e2f6d59b9b7
 @ static:?FinishLights@?A@lighting@@YAXXZ 9e543238db333f10
 @ static:?Forget@?A@lighting@@YAXXZ 1d59d25aa7ef01b0
-@ static:?Illuminate@?A@lighting@@YAXHMMMM@Z 35345ae91be07891
+@ static:?Illuminate@?A@lighting@@YAXHMMMM@Z 45bf07ff6402322a
 @ static:?Notify@?A@@YGP6GHXZIPAUDelayLoadInfo@@@Z f31d600602b3b2d7
 @ static:?Project@?A@lighting@@YA?AUVertex@12@MMM@Z 0176997fb8eb4d3c
 @ static:?Publish@?A@lighting@@YAXPAX@Z 40f28d2a16c8c169
@@ -286,7 +286,7 @@
 @ static:?Release@?A@lighting@@YAXPAUdevice@api@reshade@@PAX@Z 79dfd640973526e2
 @ static:?Replay@?A@lighting@@YAXXZ 335bec35f515760c
 @ static:?SetRenderInfoDetour@ActorHook@?A@lighting@@QAEXPBMMM@Z c0455436266c52ce
-@ static:?SpellGlow@?A@lighting@@YA?AUGlow@12@H@Z b7673f81ab54049b
+@ static:?SpellGlow@?A@lighting@@YA?AUGlow@12@H@Z 004feeb3c4ab1081
 @ static:?Stage@?A@lighting@@YAXABURenderLayerFrame@@W4RenderLayerStage@@PAX@Z 125175e4b73114c0
 @ static:?_Buy_raw@?$vector@UVertex@?A@lighting@@V?$allocator@UVertex@?A@lighting@@@std@@@std@@AAEXI@Z 3f5e53b5e70c2453
 @ static:?_Calculate_growth@?$vector@UVertex@?A@lighting@@V?$allocator@UVertex@?A@lighting@@@std@@@std@@ABEII@Z d430a068b54ee0ce

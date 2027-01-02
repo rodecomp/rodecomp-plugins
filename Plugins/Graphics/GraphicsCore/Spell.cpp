@@ -2,6 +2,7 @@
 #include "Settings.h"
 #include "RoPlugin.h"
 #include "Contents/Effects/Core/RagEffect.h"
+#include "Contents/Effects/Particles/EZ2STREffect.h"
 
 namespace enhanced {
   namespace {
@@ -9,6 +10,12 @@ namespace enhanced {
     HMODULE g_owners[8];
     unsigned g_count;
     decltype(&CRagEffect::RenderAniClip) g_clip;
+    decltype(&CEZ2STREffect::Render) g_strRender;
+    void Notify(int effect, const vector3d& p, float alpha) {
+      if (alpha < 1.f) return;
+      const float opacity = alpha >= 255.f ? 1.f : alpha / 255.f;
+      for (unsigned i = 0; i < g_count; ++i) g_callbacks[i](effect, p.x, p.y, p.z, opacity);
+    }
     struct SpellHook : CRagEffect {
       void Clip(EZeffectClip* clip, const EZeffectTransform* transform, int index, const matrix& view) {
         (this->*g_clip)(clip, transform, index, view);
@@ -19,10 +26,20 @@ namespace enhanced {
         for (int i = 1; i < this->resourceData->clipCount && alpha < 255.f; ++i) {
           if (this->layerDrawn[i] && this->transforms[i].crA > alpha) alpha = this->transforms[i].crA;
         }
-        if (alpha < 1.f) return;
-        const auto& p = this->parent->placement.position;
-        const float opacity = alpha >= 255.f ? 1.f : alpha / 255.f;
-        for (unsigned i = 0; i < g_count; ++i) g_callbacks[i](this->type, p.x, p.y, p.z, opacity);
+        Notify(this->type, this->parent->placement.position, alpha);
+      }
+    };
+    // The effect manager's own STR effects, such as the simpler spells of the reduced effects option.
+    struct StrHook : CEZ2STREffect {
+      void RenderDetour() {
+        (this->*g_strRender)();
+        const auto* p = this->particle;
+        if (!g_count || !p || !p->m_data || !p->m_visible || !GraphicsCore_InWorldRender()) return;
+        float alpha = 0.f;
+        for (int i = 1; i < p->m_data->clipCount && alpha < 255.f; ++i) {
+          if (p->m_active[i] && p->m_transforms[i].crA > alpha) alpha = p->m_transforms[i].crA;
+        }
+        Notify(this->id, this->positionVector, alpha * p->m_alpha);
       }
     };
   }
@@ -30,6 +47,7 @@ namespace enhanced {
     if (!callback || g_count == _countof(g_callbacks)) return false;
     // Installed once, by the first subscriber ever: it stays when the subscribers leave.
     if (!g_clip && !ro::Hook(g_host, &CRagEffect::RenderAniClip, &SpellHook::Clip, g_clip, kName)) return false;
+    if (!g_strRender && !ro::HookVirtual<&CEZ2STREffect::Render>(g_host, &StrHook::RenderDetour, g_strRender, kName)) return false;
     g_owners[g_count] = Caller(_ReturnAddress());
     g_callbacks[g_count++] = callback;
     return true;

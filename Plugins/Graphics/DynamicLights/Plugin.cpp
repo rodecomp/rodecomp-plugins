@@ -1,5 +1,5 @@
 // Rim: CGameActor::SetRenderInfo supplies the visible player and monster bounds. SpellLight:
-// CRagEffect::RenderAniClip supplies visible spell anchors. RenderLayer draws their light together
+// GraphicsCore supplies visible spell anchors. RenderLayer draws their light together
 // after the world sprites, before additive effects and UI. Neither hook changes the game's drawing.
 #include "Lighting.h"
 #include "LightingShader.h"

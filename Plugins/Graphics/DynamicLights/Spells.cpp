@@ -9,7 +9,7 @@ namespace lighting {
       float radius, red, green, blue;
     };
 
-    // Only effects backed by animated STR layers in CRagEffect::Init.
+    // Only effects backed by animated STR layers: CRagEffect's, and CEZ2STREffect's for the last two spells of the reduced effects option.
     Glow SpellGlow(int type) {
       switch (type) {
         case EF_FIREHIT:
@@ -22,16 +22,19 @@ namespace lighting {
           return {16.0f, 1.0f, 0.39f, 0.08f};
         case EF_FIREPILLARBOMB:
         case EF_METEORSTORM:
+        case EF_METEOR_STORM_VISUAL:
           return {30.0f, 1.0f, 0.48f, 0.14f};
         case EF_ICECRASH:
         case EF_FREEZE:
           return {15.0f, 0.22f, 0.72f, 1.0f};
         case EF_STORMGUST:
+        case EF_STORM_MIN:
           return {32.0f, 0.32f, 0.75f, 1.0f};
         case EF_LIGHTBOLT:
           return {20.0f, 0.62f, 0.69f, 1.0f};
         case EF_THUNDERSTORM:
         case EF_LORD:
+        case EF_LORD_OF_VERMILLION_VISUAL:
           return {32.0f, 0.58f, 0.52f, 1.0f};
         case EF_WINDHIT:
           return {13.0f, 0.35f, 1.0f, 0.78f};
