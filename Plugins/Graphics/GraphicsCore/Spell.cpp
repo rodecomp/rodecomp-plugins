@@ -19,8 +19,12 @@ namespace enhanced {
     struct SpellHook : CRagEffect {
       void Clip(EZeffectClip* clip, const EZeffectTransform* transform, int index, const matrix& view) {
         (this->*g_clip)(clip, transform, index, view);
-        // Render checks global and party visibility, then numbers the first drawn layer zero.
-        if (index || this->stateCnt < 0 || this->stateCnt >= this->duration || !GraphicsCore_InWorldRender()) return;
+        // Render checks global and party visibility. Once per effect: at its first drawn layer. The game ignores the
+        // number it passes for that, so a compiler may drop it; the layers themselves tell.
+        for (int i = 1; i < transform - this->transforms; ++i) {
+          if (this->layerDrawn[i]) return;
+        }
+        if (this->stateCnt < 0 || this->stateCnt >= this->duration || !GraphicsCore_InWorldRender()) return;
         // Animation duration is often a sentinel. Follow the brightest active layer instead.
         float alpha = transform->crA;
         for (int i = 1; i < this->resourceData->clipCount && alpha < 255.f; ++i) {

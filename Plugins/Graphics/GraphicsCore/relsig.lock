@@ -132,7 +132,7 @@
 ?TextWidth@UIWindow@@QAEHPBDIHHEE@Z ae0fcdd4ba883a60
 ?Unlock@CRes@@QAEIXZ 99c2d17fceb46550
 ?Update@UIWindow@@UAE_NH@Z de812a3fe5e6a0bd
-# source 25cbf123d42ebfa1
+# source e6dd5646a4a3aac4
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__10@@CAXAAVCGameMode@@H@Z 277263c1107b46f4
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__11@@CAHAAVCGameMode@@@Z 9f40deb969a8c12b
 @ ?<lambda_invoker_cdecl>@_Closure_wrapper__12@@CAXAAVCGameMode@@H@Z aab450b80fe69191
@@ -1605,7 +1605,7 @@
 @ _GraphicsCore_RegisterSettings 78c8a755d337fde5
 @ _GraphicsCore_RegisterShadows e1259cf03327a8c9
 @ _GraphicsCore_RegisterSky 119494c627e7ca84
-@ _GraphicsCore_RegisterSpell 444a4fddfb8ad6c5
+@ _GraphicsCore_RegisterSpell a2d065cc0b498c67
 @ _GraphicsCore_RegisterSpriteDepth 576825252c816393
 @ _GraphicsCore_RegisterWater 90939ac632aeba9e
 @ _GraphicsCore_RegisterWeather 543d4fb413690d11
@@ -1995,7 +1995,7 @@
 @ static:?Arrow@GraphicsPanel@?A@enhanced@@QAEPAVCUIImageButton@@HHPBDH@Z 8ea3977fbc9712d2
 @ static:?Backend@?A@enhanced@@YAHXZ 67fcbcb494c17214
 @ static:?Button@GraphicsPanel@?A@enhanced@@QAEPAVCUIBasicButton@@PBDHV?$function@$$A6AXXZ@std@@@Z be81d720f8cc65c1
-@ static:?Clip@SpellHook@?A@enhanced@@QAEXPAUEZeffectClip@@PBUEZeffectTransform@@HABUmatrix@@@Z 575fd75475c99496
+@ static:?Clip@SpellHook@?A@enhanced@@QAEXPAUEZeffectClip@@PBUEZeffectTransform@@HABUmatrix@@@Z 3021cf64943f7052
 @ static:?Commit@GraphicsPanel@?A@enhanced@@QAEXXZ 7d810bb14afa4648
 @ static:?CreateBloom@?A@enhanced@@YA_NABURenderLayerFrame@@@Z 71c2be7817eb1cd7
 @ static:?CreateLuts@?A@enhanced@@YA_NPAUdevice@api@reshade@@@Z e2a9e59c57ada530
